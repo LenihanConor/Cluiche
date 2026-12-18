@@ -1,4 +1,4 @@
-#include <DiaUtilityAI/ResponseCurve.h>
+#include <DiaMaths/Core/ResponseCurve.h>
 
 #include <cmath>
 #include <cstring>
@@ -28,7 +28,7 @@ namespace
 
 namespace Dia
 {
-    namespace UtilityAI
+    namespace Maths
     {
         ResponseCurve::ResponseCurve()
             : mShape(CurveShape::kLinear)
@@ -166,5 +166,5 @@ namespace Dia
             return mShape;
         }
 
-    } // namespace UtilityAI
+    } // namespace Maths
 } // namespace Dia

@@ -145,6 +145,9 @@
     <ClInclude Include="Noise\FractalNoise.h">
       <Filter>Noise</Filter>
     </ClInclude>
+    <ClInclude Include="Core\ResponseCurve.h">
+      <Filter>Core</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Vector\Vector2D.cpp">
@@ -233,6 +236,9 @@
     </None>
     <ClCompile Include="Noise\FractalNoise.cpp">
       <Filter>Noise</Filter>
+    </ClCompile>
+    <ClCompile Include="Core\ResponseCurve.cpp">
+      <Filter>Core</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

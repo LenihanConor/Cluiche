@@ -77,7 +77,6 @@
     <None Include="Docs\dia.diautilityai.architecture.module.md" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="ResponseCurve.h" />
     <ClInclude Include="ScorerDef.h" />
     <ClInclude Include="ActionDef.h" />
     <ClInclude Include="GroupConsiderationContext.h" />
@@ -87,7 +86,6 @@
     <ClInclude Include="Testing\UtilityTestHelpers.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="ResponseCurve.cpp" />
     <ClCompile Include="GroupConsiderationContext.cpp" />
     <ClCompile Include="PersonalityProfile.cpp" />
     <ClCompile Include="UtilitySet.cpp" />
@@ -96,6 +94,10 @@
   <ItemGroup>
     <ProjectReference Include="..\DiaCore\DiaCore.vcxproj">
       <Project>{8D41CBE3-C493-428D-95F3-627E56500667}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\DiaMaths\DiaMaths.vcxproj">
+      <Project>{2BBA0AD3-D449-4C0E-8C84-ACFA8BCA456B}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>
     <ProjectReference Include="..\DiaCondition\DiaCondition.vcxproj">

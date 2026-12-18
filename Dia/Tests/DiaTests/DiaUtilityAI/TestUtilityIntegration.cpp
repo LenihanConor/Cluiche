@@ -4,7 +4,7 @@
 #include <DiaUtilityAI/UtilitySetComponent.h>
 #include <DiaUtilityAI/PersonalityProfile.h>
 #include <DiaUtilityAI/GroupConsiderationContext.h>
-#include <DiaUtilityAI/ResponseCurve.h>
+#include <DiaMaths/Core/ResponseCurve.h>
 #include <DiaUtilityAI/Testing/UtilityTestHelpers.h>
 #include <DiaCondition/Testing/ConditionTestHelpers.h>
 #include <DiaCondition/ConditionRegistry.h>

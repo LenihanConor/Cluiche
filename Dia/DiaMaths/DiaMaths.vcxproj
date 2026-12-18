@@ -111,6 +111,7 @@
     <ClInclude Include="Noise\SimplexNoise.h" />
     <ClInclude Include="Noise\Noise3D.h" />
     <ClInclude Include="Noise\FractalNoise.h" />
+    <ClInclude Include="Core\ResponseCurve.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Vector\Vector2D.cpp" />
@@ -142,6 +143,7 @@
     <ClCompile Include="Noise\Noise3D.cpp" />
     <None Include="Noise\FractalNoise.inl" />
     <ClCompile Include="Noise\FractalNoise.cpp" />
+    <ClCompile Include="Core\ResponseCurve.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Vector\Vector2D.inl" />

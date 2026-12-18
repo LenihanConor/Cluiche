@@ -1,7 +1,7 @@
 #pragma once
 
 #include <DiaUtilityAI/UtilitySet.h>
-#include <DiaUtilityAI/ResponseCurve.h>
+#include <DiaMaths/Core/ResponseCurve.h>
 #include <DiaUtilityAI/PersonalityProfile.h>
 #include <DiaCondition/IConditionContext.h>
 #include <DiaRules/RuleActionRegistry.h>
@@ -39,7 +39,7 @@ namespace Dia { namespace UtilityAI { namespace Testing {
 
     // Evaluate a single ResponseCurve and assert output within tolerance.
     inline void AssertCurveOutput(
-        const Dia::UtilityAI::ResponseCurve& curve,
+        const Dia::Maths::ResponseCurve& curve,
         float input,
         float expectedOutput,
         float tolerance = 0.001f)

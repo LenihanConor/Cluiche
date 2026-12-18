@@ -2,7 +2,7 @@
 
 #include <DiaUtilityAI/Testing/UtilityTestHelpers.h>
 #include <DiaUtilityAI/UtilitySet.h>
-#include <DiaUtilityAI/ResponseCurve.h>
+#include <DiaMaths/Core/ResponseCurve.h>
 #include <DiaCondition/Testing/ConditionTestHelpers.h>
 #include <DiaRules/RuleActionRegistry.h>
 #include <DiaCore/CRC/StringCRC.h>
@@ -66,7 +66,7 @@ TEST(DiaUtilityAI_TestHelpers, AssertNoSelection_EmptySet_NoFailure)
 TEST(DiaUtilityAI_TestHelpers, AssertCurveOutput_Linear_Half_NoFailure)
 {
     Json::Value curveNode = ParseJson(R"({ "shape": "linear" })");
-    Dia::UtilityAI::ResponseCurve curve = Dia::UtilityAI::ResponseCurve::LoadFromJson(curveNode);
+    Dia::Maths::ResponseCurve curve = Dia::Maths::ResponseCurve::LoadFromJson(curveNode);
 
     // Should pass without triggering any EXPECT failure
     Dia::UtilityAI::Testing::AssertCurveOutput(curve, 0.5f, 0.5f, 0.001f);

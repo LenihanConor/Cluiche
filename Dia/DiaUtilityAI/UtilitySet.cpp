@@ -1,6 +1,6 @@
 ﻿#include <DiaUtilityAI/UtilitySet.h>
 #include <DiaUtilityAI/PersonalityProfile.h>
-#include <DiaUtilityAI/ResponseCurve.h>
+#include <DiaMaths/Core/ResponseCurve.h>
 #include <DiaCondition/ConditionExpr.h>
 #include <DiaRules/RuleActionRegistry.h>
 #include <DiaSimTime/IOneShotWork.h>
@@ -306,7 +306,7 @@ namespace Dia
 
                         if (scorerNode.isMember("curve"))
                         {
-                            scorer.curve = ResponseCurve::LoadFromJson(scorerNode["curve"]);
+                            scorer.curve = Maths::ResponseCurve::LoadFromJson(scorerNode["curve"]);
                         }
 
                         def.scorers.Add(scorer);

@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include <DiaUtilityAI/ResponseCurve.h>
+#include <DiaMaths/Core/ResponseCurve.h>
 #include <DiaCore/Json/external/json/json.h>
 
 // ---------------------------------------------------------------------------
@@ -19,10 +19,10 @@ namespace
         return root;
     }
 
-    Dia::UtilityAI::ResponseCurve LoadCurve(const char* json)
+    Dia::Maths::ResponseCurve LoadCurve(const char* json)
     {
         Json::Value root = ParseJson(json);
-        return Dia::UtilityAI::ResponseCurve::LoadFromJson(root);
+        return Dia::Maths::ResponseCurve::LoadFromJson(root);
     }
 }
 
@@ -32,8 +32,8 @@ namespace
 
 TEST(DiaUtilityAI_ResponseCurve, DefaultConstructor_ShapeIsLinear)
 {
-    Dia::UtilityAI::ResponseCurve curve;
-    EXPECT_EQ(curve.GetShape(), Dia::UtilityAI::CurveShape::kLinear);
+    Dia::Maths::ResponseCurve curve;
+    EXPECT_EQ(curve.GetShape(), Dia::Maths::CurveShape::kLinear);
 }
 
 // ---------------------------------------------------------------------------
@@ -42,19 +42,19 @@ TEST(DiaUtilityAI_ResponseCurve, DefaultConstructor_ShapeIsLinear)
 
 TEST(DiaUtilityAI_ResponseCurve, Linear_Evaluate_Zero)
 {
-    Dia::UtilityAI::ResponseCurve curve;
+    Dia::Maths::ResponseCurve curve;
     EXPECT_NEAR(curve.Evaluate(0.0f), 0.0f, kTol);
 }
 
 TEST(DiaUtilityAI_ResponseCurve, Linear_Evaluate_Half)
 {
-    Dia::UtilityAI::ResponseCurve curve;
+    Dia::Maths::ResponseCurve curve;
     EXPECT_NEAR(curve.Evaluate(0.5f), 0.5f, kTol);
 }
 
 TEST(DiaUtilityAI_ResponseCurve, Linear_Evaluate_One)
 {
-    Dia::UtilityAI::ResponseCurve curve;
+    Dia::Maths::ResponseCurve curve;
     EXPECT_NEAR(curve.Evaluate(1.0f), 1.0f, kTol);
 }
 
@@ -64,13 +64,13 @@ TEST(DiaUtilityAI_ResponseCurve, Linear_Evaluate_One)
 
 TEST(DiaUtilityAI_ResponseCurve, Quadratic_Exp2_Half)
 {
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "quadratic", "exponent": 2.0 })");
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "quadratic", "exponent": 2.0 })");
     EXPECT_NEAR(curve.Evaluate(0.5f), 0.25f, kTol);
 }
 
 TEST(DiaUtilityAI_ResponseCurve, Quadratic_Exp2_One)
 {
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "quadratic", "exponent": 2.0 })");
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "quadratic", "exponent": 2.0 })");
     EXPECT_NEAR(curve.Evaluate(1.0f), 1.0f, kTol);
 }
 
@@ -80,19 +80,19 @@ TEST(DiaUtilityAI_ResponseCurve, Quadratic_Exp2_One)
 
 TEST(DiaUtilityAI_ResponseCurve, Exponential_K4_Zero)
 {
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "exponential", "k": 4.0 })");
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "exponential", "k": 4.0 })");
     EXPECT_NEAR(curve.Evaluate(0.0f), 0.0f, kTol);
 }
 
 TEST(DiaUtilityAI_ResponseCurve, Exponential_K4_One)
 {
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "exponential", "k": 4.0 })");
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "exponential", "k": 4.0 })");
     EXPECT_NEAR(curve.Evaluate(1.0f), 1.0f, kTol);
 }
 
 TEST(DiaUtilityAI_ResponseCurve, Exponential_K4_Half_InRange)
 {
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "exponential", "k": 4.0 })");
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "exponential", "k": 4.0 })");
     const float v = curve.Evaluate(0.5f);
     EXPECT_GT(v, 0.0f);
     EXPECT_LT(v, 1.0f);
@@ -104,20 +104,20 @@ TEST(DiaUtilityAI_ResponseCurve, Exponential_K4_Half_InRange)
 
 TEST(DiaUtilityAI_ResponseCurve, Sine_Evaluate_Zero)
 {
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "sine" })");
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "sine" })");
     EXPECT_NEAR(curve.Evaluate(0.0f), 0.0f, kTol);
 }
 
 TEST(DiaUtilityAI_ResponseCurve, Sine_Evaluate_One)
 {
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "sine" })");
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "sine" })");
     EXPECT_NEAR(curve.Evaluate(1.0f), 1.0f, kTol);
 }
 
 TEST(DiaUtilityAI_ResponseCurve, Sine_Evaluate_Half)
 {
     // sin(0.5 * PI/2) = sin(PI/4) ≈ 0.7071
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "sine" })");
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "sine" })");
     EXPECT_NEAR(curve.Evaluate(0.5f), 0.7071f, 0.002f);
 }
 
@@ -127,19 +127,19 @@ TEST(DiaUtilityAI_ResponseCurve, Sine_Evaluate_Half)
 
 TEST(DiaUtilityAI_ResponseCurve, Step_Threshold05_BelowThreshold)
 {
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "step", "threshold": 0.5 })");
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "step", "threshold": 0.5 })");
     EXPECT_NEAR(curve.Evaluate(0.49f), 0.0f, kTol);
 }
 
 TEST(DiaUtilityAI_ResponseCurve, Step_Threshold05_AtThreshold)
 {
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "step", "threshold": 0.5 })");
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "step", "threshold": 0.5 })");
     EXPECT_NEAR(curve.Evaluate(0.5f), 1.0f, kTol);
 }
 
 TEST(DiaUtilityAI_ResponseCurve, Step_Threshold05_AtOne)
 {
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "step", "threshold": 0.5 })");
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "step", "threshold": 0.5 })");
     EXPECT_NEAR(curve.Evaluate(1.0f), 1.0f, kTol);
 }
 
@@ -149,19 +149,19 @@ TEST(DiaUtilityAI_ResponseCurve, Step_Threshold05_AtOne)
 
 TEST(DiaUtilityAI_ResponseCurve, Logistic_NearZeroAtZero)
 {
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "logistic" })");
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "logistic" })");
     EXPECT_NEAR(curve.Evaluate(0.0f), 0.0f, 0.01f);
 }
 
 TEST(DiaUtilityAI_ResponseCurve, Logistic_NearOneAtOne)
 {
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "logistic" })");
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "logistic" })");
     EXPECT_NEAR(curve.Evaluate(1.0f), 1.0f, 0.01f);
 }
 
 TEST(DiaUtilityAI_ResponseCurve, Logistic_NearHalfAtHalf)
 {
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "logistic" })");
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "logistic" })");
     EXPECT_NEAR(curve.Evaluate(0.5f), 0.5f, 0.01f);
 }
 
@@ -171,7 +171,7 @@ TEST(DiaUtilityAI_ResponseCurve, Logistic_NearHalfAtHalf)
 
 TEST(DiaUtilityAI_ResponseCurve, Invert_Linear_PointThree)
 {
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "linear", "invert": true })");
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "linear", "invert": true })");
     EXPECT_NEAR(curve.Evaluate(0.3f), 0.7f, kTol);
 }
 
@@ -181,13 +181,13 @@ TEST(DiaUtilityAI_ResponseCurve, Invert_Linear_PointThree)
 
 TEST(DiaUtilityAI_ResponseCurve, Clamp_NegativeInput_ReturnsZero)
 {
-    Dia::UtilityAI::ResponseCurve curve;
+    Dia::Maths::ResponseCurve curve;
     EXPECT_NEAR(curve.Evaluate(-0.5f), 0.0f, kTol);
 }
 
 TEST(DiaUtilityAI_ResponseCurve, Clamp_OverOneInput_ReturnsOne)
 {
-    Dia::UtilityAI::ResponseCurve curve;
+    Dia::Maths::ResponseCurve curve;
     EXPECT_NEAR(curve.Evaluate(1.5f), 1.0f, kTol);
 }
 
@@ -197,14 +197,14 @@ TEST(DiaUtilityAI_ResponseCurve, Clamp_OverOneInput_ReturnsOne)
 
 TEST(DiaUtilityAI_ResponseCurve, LoadFromJson_QuadraticExp3_ShapeCorrect)
 {
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "quadratic", "exponent": 3.0 })");
-    EXPECT_EQ(curve.GetShape(), Dia::UtilityAI::CurveShape::kQuadratic);
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "quadratic", "exponent": 3.0 })");
+    EXPECT_EQ(curve.GetShape(), Dia::Maths::CurveShape::kQuadratic);
 }
 
 TEST(DiaUtilityAI_ResponseCurve, LoadFromJson_QuadraticExp3_EvaluateHalf)
 {
     // 0.5^3 = 0.125
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "quadratic", "exponent": 3.0 })");
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "quadratic", "exponent": 3.0 })");
     EXPECT_NEAR(curve.Evaluate(0.5f), 0.125f, kTol);
 }
 
@@ -214,13 +214,13 @@ TEST(DiaUtilityAI_ResponseCurve, LoadFromJson_QuadraticExp3_EvaluateHalf)
 
 TEST(DiaUtilityAI_ResponseCurve, LoadFromJson_StepThreshold07_BelowThreshold)
 {
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "step", "threshold": 0.7 })");
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "step", "threshold": 0.7 })");
     EXPECT_NEAR(curve.Evaluate(0.69f), 0.0f, kTol);
 }
 
 TEST(DiaUtilityAI_ResponseCurve, LoadFromJson_StepThreshold07_AboveThreshold)
 {
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "step", "threshold": 0.7 })");
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "step", "threshold": 0.7 })");
     EXPECT_NEAR(curve.Evaluate(0.71f), 1.0f, kTol);
 }
 
@@ -230,8 +230,8 @@ TEST(DiaUtilityAI_ResponseCurve, LoadFromJson_StepThreshold07_AboveThreshold)
 
 TEST(DiaUtilityAI_ResponseCurve, LoadFromJson_UnknownShape_DefaultsToLinear)
 {
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "unknown_curve" })");
-    EXPECT_EQ(curve.GetShape(), Dia::UtilityAI::CurveShape::kLinear);
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "unknown_curve" })");
+    EXPECT_EQ(curve.GetShape(), Dia::Maths::CurveShape::kLinear);
 }
 
 // ---------------------------------------------------------------------------
@@ -240,6 +240,6 @@ TEST(DiaUtilityAI_ResponseCurve, LoadFromJson_UnknownShape_DefaultsToLinear)
 
 TEST(DiaUtilityAI_ResponseCurve, LoadFromJson_InvertTrue_LinearAtZeroIsOne)
 {
-    Dia::UtilityAI::ResponseCurve curve = LoadCurve(R"({ "shape": "linear", "invert": true })");
+    Dia::Maths::ResponseCurve curve = LoadCurve(R"({ "shape": "linear", "invert": true })");
     EXPECT_NEAR(curve.Evaluate(0.0f), 1.0f, kTol);
 }

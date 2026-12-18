@@ -4,7 +4,7 @@
 
 namespace Dia
 {
-    namespace UtilityAI
+    namespace Maths
     {
         enum class CurveShape
         {
@@ -38,5 +38,5 @@ namespace Dia
             bool  mInvert;
         };
 
-    } // namespace UtilityAI
+    } // namespace Maths
 } // namespace Dia
