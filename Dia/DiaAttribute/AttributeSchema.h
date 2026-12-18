@@ -38,7 +38,8 @@ namespace Dia::Attribute {
     };
 
     // Storage is always a float; the kind says how to read it.
-    enum class AttributeKind : uint8_t { Float, Int, Bool, Enum };
+    // Curve is the kind of a CURVE ENTRY only (ParamBinding kind checks, command output); a stored column is never Curve.
+    enum class AttributeKind : uint8_t { Float, Int, Bool, Enum, Curve };
 
     // A constraint resolved to attribute indices (schema order).
     struct ConstraintIdx
@@ -84,6 +85,16 @@ namespace Dia::Attribute {
         uint32_t             enumIdCount  = 0;
         // Sidecar key (map columns: "<key>.<mapKey>"); diagnostics and ToJson.
         Dia::Core::Containers::String128 fullKey;
+        // Curve columns: 0 none, 1 shape, 2 param, 3 width, 4 invert (see CurveShapeTable.h).
+        uint8_t              curveRole = 0;
+    };
+
+    // One curve entry of the sidecar: its four columns are contiguous from firstIndex (shape, p, w, invert).
+    struct CurveEntry
+    {
+        Dia::Core::StringCRC             key;
+        Dia::Core::Containers::String128 fullKey;
+        uint32_t                         firstIndex = 0;
     };
 
     // -----------------------------------------------------------------------
@@ -122,6 +133,11 @@ namespace Dia::Attribute {
         unsigned int                GetAttributeCount() const;
         const AttributeDefinition&  GetAttributeByIndex(unsigned int index) const;
 
+        // Curve entries (each expands to four contiguous columns). FindCurve returns nullptr if absent.
+        unsigned int      GetCurveCount() const;
+        const CurveEntry& GetCurve(unsigned int index) const;
+        const CurveEntry* FindCurve(Dia::Core::StringCRC key) const;
+
         Dia::Core::StringCRC GetSchemaName() const;
         bool                 IsValid() const;
 
@@ -139,11 +155,13 @@ namespace Dia::Attribute {
     private:
         bool BuildColumn(const Dia::ValueSchema::ValueInfo& e, int valueType, const char* fullKey,
                          bool useNumber, double number, const char* text, SchemaError& err);
+        bool BuildCurve(const Dia::ValueSchema::ValueInfo& e, SchemaError& err);
         void CopyPools(const AttributeSchema& other);
 
         Dia::Core::StringCRC                                      mSchemaName;
         Dia::Core::Containers::DynamicArray<AttributeDefinition>  mAttributes;
         Dia::Core::Containers::DynamicArray<ConstraintIdx>        mConstraints;
+        Dia::Core::Containers::DynamicArray<CurveEntry>           mCurves;
         Dia::Core::Containers::DynamicArray<Dia::Core::Containers::String64> mEnumIdPool;
         unsigned int                                              mBandSchemaVersion;
         bool                                                      mIsValid;

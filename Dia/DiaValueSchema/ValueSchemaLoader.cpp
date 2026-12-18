@@ -492,6 +492,19 @@ namespace Dia::ValueSchema
 						return v.mMapValueType == ValueType::Float || v.mMapValueType == ValueType::Int;
 					}
 				}
+				else if (v.mType == ValueType::Curve)
+				{
+					// A curve entry expands to the columns <key>.shape|.p|.w|.invert; only .p and .w are numeric.
+					if (operand.size() > key.size() + 1 && operand.compare(0, key.size(), key) == 0 && operand[key.size()] == '.')
+					{
+						const std::string col = operand.substr(key.size() + 1);
+						if (col == "shape" || col == "p" || col == "w" || col == "invert")
+						{
+							found = true;
+							return col == "p" || col == "w";
+						}
+					}
+				}
 				else if (key == operand)
 				{
 					found = true;

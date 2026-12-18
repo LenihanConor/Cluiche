@@ -136,6 +136,7 @@ dependencies:
     - dia.condition
     - dia.savegame
     - dia.valueschema
+    - dia.maths
   optional: []
   forbidden:
     - dia.statemachine

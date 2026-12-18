@@ -149,6 +149,20 @@ namespace Dia::Attribute::Testing {
         return s + "}";
     }
 
+    // Curve entry; defaultJson is the verbatim `default` object, e.g. R"({"shape":"quadratic","exponent":2.0})".
+    inline std::string SidecarCurve(const char* key, const char* defaultJson)
+    {
+        return std::string("{\"key\":\"") + key + "\",\"kind\":\"parameter\",\"label\":\"l\",\"description\":\"d\",\"type\":\"curve\",\"default\":"
+            + defaultJson + "}";
+    }
+
+    // One-curve sidecar text, with optional constraints; mirrors MakeSidecarText.
+    inline std::string MakeCurveSidecarText(const char* key, const char* defaultJson, const char* constraintsJson = nullptr,
+                                            const char* forName = "test.params")
+    {
+        return MakeSidecarText({ SidecarCurve(key, defaultJson) }, constraintsJson, forName);
+    }
+
     // A non-parameter entry (kind: metric) for the "ignored kinds" cases.
     inline std::string SidecarMetric(const char* key)
     {

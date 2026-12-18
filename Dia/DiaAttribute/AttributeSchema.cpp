@@ -1,4 +1,5 @@
 #include <DiaAttribute/AttributeSchema.h>
+#include <DiaAttribute/CurveShapeTable.h>
 
 #include <DiaCore/Json/external/json/json.h>
 #include <DiaObservation/Log/DiaLog.h>
@@ -12,6 +13,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <string>
 
 namespace Dia::Attribute {
 
@@ -36,6 +38,12 @@ namespace Dia::Attribute {
             if (mConstraints.Capacity() < cc) mConstraints.Reserve(cc);
             for (unsigned int i = 0; i < cc; ++i) mConstraints.Add(other.mConstraints[i]);
         }
+        const unsigned int vc = other.mCurves.Size();
+        if (vc > 0)
+        {
+            if (mCurves.Capacity() < vc) mCurves.Reserve(vc);
+            for (unsigned int i = 0; i < vc; ++i) mCurves.Add(other.mCurves[i]);
+        }
         const unsigned int ec = other.mEnumIdPool.Size();
         if (ec > 0)
         {
@@ -53,6 +61,7 @@ namespace Dia::Attribute {
         : mSchemaName(other.mSchemaName)
         , mAttributes()
         , mConstraints()
+        , mCurves()
         , mEnumIdPool()
         , mBandSchemaVersion(other.mBandSchemaVersion)
         , mIsValid(other.mIsValid)
@@ -79,6 +88,7 @@ namespace Dia::Attribute {
         mIsValid             = tmp.mIsValid;
 
         mConstraints.RemoveAll();
+        mCurves.RemoveAll();
         mEnumIdPool.RemoveAll();
         CopyPools(tmp);
         mAttributes.RemoveAll();
@@ -186,6 +196,55 @@ namespace Dia::Attribute {
             out = static_cast<float>(number);
             return true;
         }
+
+        // Strict parse of a curve default object (same rules as the ValueSchema loader, one table in CurveShapeTable.h).
+        // Produces the four canonical column values; unused columns are exactly +0.0.
+        struct CurveColumns { int shape = 0; double p = 0.0; double w = 0.0; bool invert = false; };
+
+        bool ParseCurveDefault(const Json::Value& d, const char* key, SchemaError& err, CurveColumns& out)
+        {
+            if (!d.isObject() || !d.isMember("shape") || !d["shape"].isString())
+                return Fail(err, key, "curve default must be an object with a string 'shape'");
+            const std::string shape = d["shape"].asString();
+            int idx = -1;
+            for (int i = 0; i < 7; ++i) if (shape == kCurveShapeIds[i]) { idx = i; break; }
+            if (idx < 0) return Fail(err, key, "curve default has unknown shape '%s'", shape.c_str());
+            const CurveShapeInfo& info = kCurveShapes[idx];
+
+            for (const std::string& n : d.getMemberNames())
+            {
+                if (n == "shape" || n == "invert") continue;
+                bool allowed = false;
+                for (int i = 0; i < info.memberCount; ++i) allowed = allowed || n == info.members[i].name;
+                if (!allowed) return Fail(err, key, "curve member '%s' is not valid for shape '%s'", n.c_str(), shape.c_str());
+            }
+            out = CurveColumns();
+            out.shape = idx;
+            if (d.isMember("invert"))
+            {
+                if (!d["invert"].isBool()) return Fail(err, key, "curve member 'invert' must be a boolean");
+                out.invert = d["invert"].asBool();
+            }
+            double vals[2] = { 0.0, 0.0 };
+            for (int i = 0; i < info.memberCount; ++i)
+            {
+                const CurveMemberInfo& m = info.members[i];
+                double x = m.def;
+                if (d.isMember(m.name))
+                {
+                    const Json::Value& v = d[m.name];
+                    if (!v.isNumeric() || v.isBool()) return Fail(err, key, "curve member '%s' must be a number", m.name);
+                    x = v.asDouble();
+                    const bool low = m.loExclusive ? x > m.lo : x >= m.lo;
+                    if (!std::isfinite(x) || !low || x > m.hi)
+                        return Fail(err, key, "curve member '%s' is out of range for shape '%s'", m.name, shape.c_str());
+                }
+                vals[i] = x == 0.0 ? 0.0 : x;   // -0.0 -> +0.0
+            }
+            out.p = vals[0];
+            out.w = vals[1];
+            return true;
+        }
     }
 
     bool AttributeSchema::BuildColumn(const Dia::ValueSchema::ValueInfo& e, int valueTypeInt, const char* fullKey,
@@ -252,6 +311,59 @@ namespace Dia::Attribute {
         return true;
     }
 
+    bool AttributeSchema::BuildCurve(const Dia::ValueSchema::ValueInfo& e, SchemaError& err)
+    {
+        const char* key = e.mKey.AsCStr();
+        CurveColumns c;
+        if (!ParseCurveDefault(e.mDefaultCurve, key, err, c)) return false;
+
+        const uint32_t first = mAttributes.Size();
+        char full[256];
+
+        // shape (enum of the seven ids, CurveShape order)
+        {
+            ValueInfo col;
+            col.mType = ValueType::Enum;
+            col.mEnumValues.Reserve(7);
+            for (int i = 0; i < 7; ++i)
+            {
+                Dia::ValueSchema::EnumValue ev;
+                SetText(ev.mId, kCurveShapeIds[i]);
+                col.mEnumValues.Add(ev);
+            }
+            snprintf(full, sizeof(full), "%s.shape", key);
+            if (!BuildColumn(col, static_cast<int>(ValueType::Enum), full, false, 0.0, kCurveShapeIds[c.shape], err)) return false;
+            mAttributes[mAttributes.Size() - 1].curveRole = kCurveRoleShape;
+        }
+        struct NumCol { const char* suffix; double lo, hi; double value; uint8_t role; };
+        const NumCol cols[2] = { { "p", -20.0, 100.0, c.p, kCurveRoleParam }, { "w", 0.0, 1.0, c.w, kCurveRoleWidth } };
+        for (const NumCol& nc : cols)
+        {
+            ValueInfo col;
+            col.mType = ValueType::Float;
+            col.mHasMin = col.mHasMax = true;
+            col.mMin = nc.lo;
+            col.mMax = nc.hi;
+            snprintf(full, sizeof(full), "%s.%s", key, nc.suffix);
+            if (!BuildColumn(col, static_cast<int>(ValueType::Float), full, true, nc.value, "", err)) return false;
+            mAttributes[mAttributes.Size() - 1].curveRole = nc.role;
+        }
+        {
+            ValueInfo col;
+            col.mType = ValueType::Bool;
+            snprintf(full, sizeof(full), "%s.invert", key);
+            if (!BuildColumn(col, static_cast<int>(ValueType::Bool), full, true, c.invert ? 1.0 : 0.0, "", err)) return false;
+            mAttributes[mAttributes.Size() - 1].curveRole = kCurveRoleInvert;
+        }
+
+        CurveEntry ce;
+        ce.key = Dia::Core::StringCRC(key);
+        SetText(ce.fullKey, key);
+        ce.firstIndex = first;
+        mCurves.Add(ce);
+        return true;
+    }
+
     void EnumMapKeys::Assign(const ValueInfo& enumEntry)
     {
         mIds.clear();
@@ -308,11 +420,18 @@ namespace Dia::Attribute {
         // (DynamicArray growth memcpy-moves elements, which is unsafe for elements owning heap memory).
         unsigned int defCount = 0;
         unsigned int enumPoolCount = 0;
+        unsigned int curveCount = 0;
         for (unsigned int i = 0; i < sidecar.mEntries.Size(); ++i)
         {
             const ValueInfo& e = sidecar.mEntries[i];
             if (e.mKind != ValueKind::Parameter) continue;
             unsigned int columns = 1;
+            if (e.mType == ValueType::Curve)
+            {
+                columns = 4;
+                enumPoolCount += 7;
+                ++curveCount;
+            }
             if (e.mType == ValueType::Map)
             {
                 EnumMapKeys storage;
@@ -331,12 +450,19 @@ namespace Dia::Attribute {
         built.mBandSchemaVersion = sidecar.mBandSchemaVersion;
         if (defCount > 0) built.mAttributes.Reserve(defCount);
         if (enumPoolCount > 0) built.mEnumIdPool.Reserve(enumPoolCount);
+        if (curveCount > 0) built.mCurves.Reserve(curveCount);
 
         // Pass 2: definitions in file order
         for (unsigned int i = 0; i < sidecar.mEntries.Size(); ++i)
         {
             const ValueInfo& e = sidecar.mEntries[i];
             if (e.mKind != ValueKind::Parameter) continue;
+
+            if (e.mType == ValueType::Curve)
+            {
+                if (!built.BuildCurve(e, err)) return false;
+                continue;
+            }
 
             if (e.mType != ValueType::Map)
             {
@@ -504,6 +630,21 @@ namespace Dia::Attribute {
     {
         DIA_ASSERT(index < mAttributes.Size(), "AttributeSchema::GetAttributeByIndex: index out of range");
         return mAttributes[index];
+    }
+
+    unsigned int AttributeSchema::GetCurveCount() const { return mCurves.Size(); }
+
+    const CurveEntry& AttributeSchema::GetCurve(unsigned int index) const
+    {
+        DIA_ASSERT(index < mCurves.Size(), "AttributeSchema::GetCurve: index out of range");
+        return mCurves[index];
+    }
+
+    const CurveEntry* AttributeSchema::FindCurve(Dia::Core::StringCRC key) const
+    {
+        for (unsigned int i = 0; i < mCurves.Size(); ++i)
+            if (mCurves[i].key == key) return &mCurves[i];
+        return nullptr;
     }
 
     Dia::Core::StringCRC AttributeSchema::GetSchemaName() const
