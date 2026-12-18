@@ -22,10 +22,13 @@ intent: >
 
 responsibilities:
   - RuleActionRegistry — explicit handler table mapping StringCRC action names to callbacks
-  - RuleDef — ConditionExpr guard + DynamicArrayC of action StringCRCs + optional rule ID
-  - RuleSet — JSON-loadable immutable collection; all-matching Evaluate() returns count of rules fired
+  - RuleDef — ConditionExpr guard + DynamicArrayC of action StringCRCs + optional rule ID; per-rule on_fail actions; optional counter block (increment, decay, threshold, on_trigger reset|hold); opaque extra members preserved per rule
+  - RuleSet — JSON-loadable immutable collection; all-matching Evaluate() returns count of rules fired; on_fail actions fired per rule on guard fail
+  - RuleSet::EvaluateBatch — evaluate a rule subset over an instance range with IInstanceCursor, caller-owned SoA counter state (state in, state out, no allocation)
+  - RuleSet batch accessors — FindRuleIndex, GetRuleExtra, GetCounter, StateSize, DocumentExtra()
   - RuleSetComponent — IComponent attaching a RuleSet + RuleActionRegistry to a DiaEntity entity
-  - Test utilities under DiaRules/Testing/: FireRuleSet, AssertActionsFired, AssertActionNotFired
+  - Test utilities under DiaRules/Testing/: FireRuleSet, AssertActionsFired, AssertActionNotFired; MockInstanceContext (table-backed context plus cursor)
+  - Debug-only ExplainRule — DIA_DEBUG per-rule leaf trace (combined bool result equals Evaluate)
 
 non_responsibilities:
   - Per-action cooldowns or rate limiting — DiaUtilityAI
@@ -45,6 +48,7 @@ public_api:
     - Dia/DiaRules/RuleDef.h
     - Dia/DiaRules/RuleSet.h
     - Dia/DiaRules/RuleSetComponent.h
+    - Dia/DiaRules/RuleBatch.h
     - Dia/DiaRules/Testing/RulesTestHelpers.h
   namespaces:
     - Dia::Rules
