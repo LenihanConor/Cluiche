@@ -689,7 +689,8 @@ def manifest(ctx: click.Context, target_path: str | None, verbose: bool) -> None
     files = [f for f in files if not any(part in _EXCLUDE_DIRS for part in f.relative_to(repo_root).parts)]
     # Test fixtures hold deliberately invalid manifests; skip them in repo-wide scans only.
     if not target_path:
-        files = [f for f in files if "Fixtures" not in f.relative_to(repo_root).parts]
+        files = [f for f in files
+                 if "fixtures" not in (part.lower() for part in f.relative_to(repo_root).parts)]
 
     if not files:
         click.echo("No manifest files found.")
