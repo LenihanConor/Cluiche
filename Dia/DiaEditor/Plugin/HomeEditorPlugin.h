@@ -21,6 +21,10 @@ namespace Dia
 					false
 				})
 			{}
+
+		protected:
+			void OnPluginLoad() override;
+			void OnPluginUnload() override;
 		};
 	}
 }

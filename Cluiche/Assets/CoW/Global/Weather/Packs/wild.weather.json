@@ -1,0 +1,8 @@
+{
+    "format": "draoi.weather_params",
+    "version": 1,
+    "storm.rate_stormy": 1.0,
+    "storm.rate_calm": 0.05,
+    "storm.max_active": 6,
+    "fronts.amplitude": 0.15
+}

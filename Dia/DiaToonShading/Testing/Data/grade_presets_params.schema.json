@@ -1,0 +1,207 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "dia.toon_grade_presets_params",
+  "entries": [
+    {
+      "key": "gradePresets.preset0.mode",
+      "kind": "parameter",
+      "label": "gradePresets.preset0.mode",
+      "description": "Grade preset 0 blend mode: 0 screen, 1 multiply.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "gradePresets.preset0.r",
+      "kind": "parameter",
+      "label": "gradePresets.preset0.r",
+      "description": "Grade preset 0 colour, r channel.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5
+    },
+    {
+      "key": "gradePresets.preset0.g",
+      "kind": "parameter",
+      "label": "gradePresets.preset0.g",
+      "description": "Grade preset 0 colour, g channel.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5
+    },
+    {
+      "key": "gradePresets.preset0.b",
+      "kind": "parameter",
+      "label": "gradePresets.preset0.b",
+      "description": "Grade preset 0 colour, b channel.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5
+    },
+    {
+      "key": "gradePresets.preset0.strength",
+      "kind": "parameter",
+      "label": "gradePresets.preset0.strength",
+      "description": "Grade preset 0 strength. 0 makes the preset inert (the default).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "gradePresets.preset1.mode",
+      "kind": "parameter",
+      "label": "gradePresets.preset1.mode",
+      "description": "Grade preset 1 blend mode: 0 screen, 1 multiply.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "gradePresets.preset1.r",
+      "kind": "parameter",
+      "label": "gradePresets.preset1.r",
+      "description": "Grade preset 1 colour, r channel.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5
+    },
+    {
+      "key": "gradePresets.preset1.g",
+      "kind": "parameter",
+      "label": "gradePresets.preset1.g",
+      "description": "Grade preset 1 colour, g channel.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5
+    },
+    {
+      "key": "gradePresets.preset1.b",
+      "kind": "parameter",
+      "label": "gradePresets.preset1.b",
+      "description": "Grade preset 1 colour, b channel.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5
+    },
+    {
+      "key": "gradePresets.preset1.strength",
+      "kind": "parameter",
+      "label": "gradePresets.preset1.strength",
+      "description": "Grade preset 1 strength. 0 makes the preset inert (the default).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "gradePresets.preset2.mode",
+      "kind": "parameter",
+      "label": "gradePresets.preset2.mode",
+      "description": "Grade preset 2 blend mode: 0 screen, 1 multiply.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "gradePresets.preset2.r",
+      "kind": "parameter",
+      "label": "gradePresets.preset2.r",
+      "description": "Grade preset 2 colour, r channel.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5
+    },
+    {
+      "key": "gradePresets.preset2.g",
+      "kind": "parameter",
+      "label": "gradePresets.preset2.g",
+      "description": "Grade preset 2 colour, g channel.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5
+    },
+    {
+      "key": "gradePresets.preset2.b",
+      "kind": "parameter",
+      "label": "gradePresets.preset2.b",
+      "description": "Grade preset 2 colour, b channel.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5
+    },
+    {
+      "key": "gradePresets.preset2.strength",
+      "kind": "parameter",
+      "label": "gradePresets.preset2.strength",
+      "description": "Grade preset 2 strength. 0 makes the preset inert (the default).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "gradePresets.preset3.mode",
+      "kind": "parameter",
+      "label": "gradePresets.preset3.mode",
+      "description": "Grade preset 3 blend mode: 0 screen, 1 multiply.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "gradePresets.preset3.r",
+      "kind": "parameter",
+      "label": "gradePresets.preset3.r",
+      "description": "Grade preset 3 colour, r channel.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5
+    },
+    {
+      "key": "gradePresets.preset3.g",
+      "kind": "parameter",
+      "label": "gradePresets.preset3.g",
+      "description": "Grade preset 3 colour, g channel.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5
+    },
+    {
+      "key": "gradePresets.preset3.b",
+      "kind": "parameter",
+      "label": "gradePresets.preset3.b",
+      "description": "Grade preset 3 colour, b channel.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5
+    },
+    {
+      "key": "gradePresets.preset3.strength",
+      "kind": "parameter",
+      "label": "gradePresets.preset3.strength",
+      "description": "Grade preset 3 strength. 0 makes the preset inert (the default).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0
+    }
+  ]
+}

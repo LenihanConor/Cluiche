@@ -11,7 +11,7 @@
 #include <DiaUtilityAI/UtilitySet.h>
 #include <DiaRules/RuleSet.h>
 #include <DiaRules/RuleActionRegistry.h>
-#include <DiaTriggerScript/TriggerScriptModule.h>
+#include "Modules/EngineModules/TriggerScriptModule.h"
 #include <DiaTriggerScript/TriggerActionRegistry.h>
 #include <DiaTriggerScript/ITriggerActionHandler.h>
 #include <DiaObjective/ObjectiveSet.h>
@@ -21,7 +21,7 @@
 #include <DiaMaths/Vector/Vector2D.h>
 #include <DiaObservation/Metric/MetricRegistry.h>
 #include <DiaApplicationFlow/ModuleRefV2.h>
-#include <DiaSimTime/DiaSimTimeModule.h>
+#include "Modules/DiaSimTimeModule.h"
 #include <DiaSimTime/ISimTimeBudgetedSystem.h>
 
 #include <functional>
@@ -32,6 +32,8 @@ namespace Dia::Observation::Metric { class Gauge; }
 
 #ifdef DIA_DEBUG
 #include "Modules/VisualDebuggerModule.h"
+#include "Modules/BlackboardInspectorModule.h"
+#include <DiaBlackboard/BlackboardRegistry.h>
 #include "Modules/Camera2DModule.h"
 #include <DiaCore/DebugDraw/IVisualDebugger.h>
 #include <DiaCore/DebugDraw/IDebugDraw.h>
@@ -344,6 +346,11 @@ private:
     // since Camera2DModule is global (not stage-scoped) and other stages share it.
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::Camera2DModule> mCameraRef{this};
     float mSavedCameraZoom = 1.0f;
+
+    // Inspector registration of mGlobalBlackboard. The registry pointer is cached at start because
+    // ModuleRef::Get() returns nullptr during OnStop (all outgoing modules leave kActive together).
+    Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::BlackboardInspectorModule> mBlackboardInspectorRef{this};
+    Dia::Blackboard::BlackboardRegistry* mBlackboardRegistry = nullptr;
 #endif
 };
 

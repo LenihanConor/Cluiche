@@ -4,8 +4,8 @@ import { initialPipelineState } from './types';
 import type { HistoryRun } from './types';
 
 const sampleHistory: HistoryRun[] = [
-    { target: 'googletest', config: 'Debug', passCount: 5, failCount: 0, totalDurationMs: 3000, startTimestamp: 1000, interrupted: false },
-    { target: 'cluichetest', config: 'Release', passCount: 2, failCount: 1, totalDurationMs: 5000, startTimestamp: 900, interrupted: false },
+    { target: 'googletest', config: 'Debug', passCount: 5, failCount: 0, totalDurationMs: 3000, startTimestamp: 1000, interrupted: false, stageDurationsMs: {} },
+    { target: 'cluichetest', config: 'Release', passCount: 2, failCount: 1, totalDurationMs: 5000, startTimestamp: 900, interrupted: false, stageDurationsMs: {} },
 ];
 
 describe('pipelineReducer — history actions', () => {
@@ -71,7 +71,7 @@ describe('pipelineReducer — history actions', () => {
             historyRuns: sampleHistory,
         };
         const newHistory: HistoryRun[] = [
-            { target: 'newtest', config: 'Debug', passCount: 1, failCount: 0, totalDurationMs: 100, startTimestamp: 2000, interrupted: false },
+            { target: 'newtest', config: 'Debug', passCount: 1, failCount: 0, totalDurationMs: 100, startTimestamp: 2000, interrupted: false, stageDurationsMs: {} },
         ];
         const state = pipelineReducer(stateWithHistory, {
             type: 'SET_HISTORY',

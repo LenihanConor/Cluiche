@@ -1,0 +1,22 @@
+#pragma once
+
+#include <DiaEditor/Plugin/EditorPluginBase.h>
+
+namespace Dia::Editor {
+
+class {{Class}} final : public EditorPluginBase
+{
+public:
+    {{Class}}();
+
+protected:
+    void OnPluginLoad()   override;
+    void OnPluginUnload() override;
+
+private:
+    Json::Value HandleGetState(const Json::Value& params);
+
+    bool mLoaded = false;
+};
+
+} // namespace Dia::Editor

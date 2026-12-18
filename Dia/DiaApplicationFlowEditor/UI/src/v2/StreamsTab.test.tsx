@@ -26,7 +26,7 @@ const mockUseLive = useLiveStoreV2 as unknown as ReturnType<typeof vi.fn>;
 function makeStream(overrides: Partial<StreamV2> = {}): StreamV2 {
     return {
         id: 'stream1',
-        kind: 'spsc',
+        kind: 'EventStream',
         payloadType: 'MyPayload',
         fromPU: 'pu1',
         toPU: 'pu2',
@@ -184,7 +184,7 @@ describe('StreamsTab', () => {
             const sel = screen.getByTestId('stream-overflow-select') as HTMLSelectElement;
             fireEvent.change(sel, { target: { value: 'fail-loud' } });
 
-            expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', {
+            expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', {
                 commandType: 'SetStreamOverflow',
                 streamId: 'evt',
                 value: 'fail-loud',
@@ -203,7 +203,7 @@ describe('StreamsTab', () => {
             const cb = screen.getByTestId('stream-multiwriter-checkbox') as HTMLInputElement;
             fireEvent.click(cb);
 
-            expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', {
+            expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', {
                 commandType: 'SetStreamMultiWriter',
                 streamId: 'frm',
                 value: true,
@@ -258,7 +258,7 @@ describe('StreamsTab', () => {
             const sel = screen.getByTestId('stream-kind-select') as HTMLSelectElement;
             fireEvent.change(sel, { target: { value: 'EventStream' } });
 
-            expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', {
+            expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', {
                 commandType: 'SetStreamKind',
                 streamId: 'frm',
                 value: 'EventStream',

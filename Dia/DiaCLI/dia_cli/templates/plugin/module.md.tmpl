@@ -1,0 +1,28 @@
+---
+schema: dia.module.v1
+module_id: dia.{{Lower}}
+name: {{Project}}
+layer: tools/editor
+path: Dia/{{Project}}
+dependencies:
+  required:
+    - dia.core.crc
+    - dia.editor
+    - dia.observation
+  optional: []
+  forbidden: []
+public_api:
+  namespace: Dia::Editor
+  headers:
+    - {{Project}}/{{Class}}.h
+  entry_points:
+    - {{Class}} - EditorPluginBase subclass registered via REGISTER_EDITOR_PLUGIN
+responsibilities:
+  - Implement {{Class}} (EditorPluginBase) for CluicheEditor
+  - Register the observe action "{{Lower}}.get_state" and deregister it on unload
+  - Provide the dockable/fullscreen HTML panel built from UI/ (Vite + TypeScript + Vitest)
+non_responsibilities:
+  - TODO - list what this plug-in deliberately does not do
+decisions:
+  - Plugin URL is dia://plugins/{{Lower}}/index.html
+---

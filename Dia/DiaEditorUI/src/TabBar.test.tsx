@@ -102,4 +102,10 @@ describe('TabBar', () => {
     expect(screen.getByTestId('tab-bar')).toBeTruthy();
     expect(screen.queryAllByRole('tab')).toHaveLength(0);
   });
+  it('testIdPrefix puts data-testid=<prefix><id> on each tab button; absent by default', () => {
+    const { rerender } = render(<TabBar tabs={TABS} activeTab="beta" onTabChange={vi.fn()} testIdPrefix="x-tab-" />);
+    expect(screen.getByRole('tab', { name: 'Beta' }).getAttribute('data-testid')).toBe('x-tab-beta');
+    rerender(<TabBar tabs={TABS} activeTab="beta" onTabChange={vi.fn()} />);
+    expect(screen.getByRole('tab', { name: 'Beta' }).hasAttribute('data-testid')).toBe(false);
+  });
 });

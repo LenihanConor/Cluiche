@@ -1,0 +1,17 @@
+{
+  "format": "cow.scenario",
+  "version": 1,
+  "id": "weather_testbed_p_rain_shadow",
+  "world": "coast_range",
+  "setup": [ "cow.weather.load_preset name=rain_shadow" ],
+  "watch": "The rain shadow preset starts in autumn with moist air everywhere and the wind forced across the range. Rain on the near side, dry air on the far side.",
+  "checks": [
+    "weather_testbed.t2.shadow_present",
+    "weather_testbed.t2.windward_gt_leeward",
+    "weather_testbed.t2.shadow_repeatable"
+  ],
+  "walkthrough": [
+    { "overlays": ["wind"], "text": "The wind crosses the range head on." },
+    { "overlays": ["precipitation"], "text": "Compare rain either side of the ridge." }
+  ]
+}

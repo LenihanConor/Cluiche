@@ -10,8 +10,8 @@
 #include <fstream>
 #include <sstream>
 #include <string>
-#include <DiaEditor/EditorAPI/EditorActionRegistryService.h>
-#include <DiaEditor/EditorAPI/EditorActionDescriptor.h>
+#include <DiaEditor/EditorActions/EditorActionRegistryService.h>
+#include <DiaEditor/EditorActions/EditorActionDescriptor.h>
 
 using namespace Dia::SceneEditor;
 
@@ -40,6 +40,8 @@ namespace Dia
 				else mDiagameDir[0] = '\0';
 			}
 
+			ReloadSchema();
+
 			if (ctx.IsValid())
 			{
 				mStageList = mProjectContextManager.BuildStageListJson(ctx.diagamePath);
@@ -60,6 +62,27 @@ namespace Dia
 			}
 		}
 
+		// Loads <diagame dir>/registeredtypes.diaschema for property-row metadata.
+		// Missing/malformed file leaves an empty reader (rows render without metadata).
+		void DiaSceneEditorPlugin::ReloadSchema()
+		{
+			mPropertyController.SetSchema(nullptr);
+			mSchemaReader.Clear();
+			if (mDiagamePath[0] == '\0') return;
+
+			char schemaPath[512] = {};
+			strncpy_s(schemaPath, sizeof(schemaPath), mDiagamePath, _TRUNCATE);
+			char* lastSep = nullptr;
+			for (char* p = schemaPath; *p; ++p)
+				if (*p == '/' || *p == '\\') lastSep = p;
+			if (lastSep) *(lastSep + 1) = '\0'; else schemaPath[0] = '\0';
+			strncat_s(schemaPath, sizeof(schemaPath), "registeredtypes.diaschema", _TRUNCATE);
+
+			mSchemaReader.LoadFromFile(schemaPath);
+			if (mSchemaReader.IsLoaded())
+				mPropertyController.SetSchema(&mSchemaReader);
+		}
+
 		void DiaSceneEditorPlugin::OnPluginLoad()
 		{
 			DIA_LOG_INFO("Editor", "DiaSceneEditorPlugin: OnPluginLoad");
@@ -74,6 +97,7 @@ namespace Dia
 				          proj.IsValid() ? proj.diagamePath : "", _TRUNCATE);
 				if (proj.IsValid())
 					mStageList = mProjectContextManager.BuildStageListJson(proj.diagamePath);
+				ReloadSchema();
 			}
 			else
 				DIA_LOG_WARNING("Editor", "DiaSceneEditorPlugin: OnPluginLoad — model is null");
@@ -628,6 +652,20 @@ namespace Dia
 					return result;
 				});
 
+			// <prefix>.get_state (read-only): the minimum the F7 smoke journey asserts.
+			RegisterHandler(
+				Dia::Core::StringCRC("scene_editor.get_state"),
+				[this](const Json::Value& /*data*/) -> Json::Value
+				{
+					Json::Value result;
+					result["loaded"]       = true;
+					result["scene_loaded"] = !mLoadedSceneRoot.isNull();
+					result["scene_path"]   = mLoadedScenePath;
+					result["selection"]    = mHierarchyController.GetSelectionJson();
+					result["dirty"]        = IsDirty();
+					return result;
+				});
+
 			RegisterHandler(
 				Dia::Core::StringCRC("scene_editor.get_dirty_state"),
 				[this](const Json::Value& /*data*/) -> Json::Value
@@ -1039,8 +1077,8 @@ namespace Dia
 					DIA_TRACE_ZONE("scene_editor.new_scene_shortcut", Dia::Observation::Trace::Category::kNone);
 					if (GetPluginLoader())
 						GetPluginLoader()->LoadPlugin(
-							Dia::Core::StringCRC("DiaAssetCatalogueEditorPlugin"),
-							Dia::Core::StringCRC("DiaAssetCatalogueEditorPlugin"));
+							Dia::Core::StringCRC("DiaAssetCatalogueEditor"),
+							Dia::Core::StringCRC("DiaAssetCatalogueEditor"));
 
 					if (GetBridge())
 					{
@@ -1060,8 +1098,8 @@ namespace Dia
 					DIA_TRACE_ZONE("scene_editor.create_asset", Dia::Observation::Trace::Category::kNone);
 					if (GetPluginLoader())
 						GetPluginLoader()->LoadPlugin(
-							Dia::Core::StringCRC("DiaAssetCatalogueEditorPlugin"),
-							Dia::Core::StringCRC("DiaAssetCatalogueEditorPlugin"));
+							Dia::Core::StringCRC("DiaAssetCatalogueEditor"),
+							Dia::Core::StringCRC("DiaAssetCatalogueEditor"));
 
 					if (GetBridge())
 					{
@@ -1214,34 +1252,36 @@ namespace Dia
 
 			auto reg = [&](const char* name, const char* description,
 			               Dia::Editor::DispatchThread dispatch,
+			               Dia::API::CommandEffect effect,
 			               Dia::Editor::EditorActionParam* paramsArr = nullptr,
 			               unsigned int paramCount = 0)
 			{
 				Dia::Core::StringCRC handlerKey(name);
 				Dia::Editor::EditorActionDescriptor d;
 				d.name           = handlerKey;
-				d.description    = description;
-				d.category       = "scene_editor";
-				d.owner          = "DiaSceneEditorPlugin";
-				d.dispatchThread = dispatch;
+				d.meta.description = description;
+				d.meta.category    = "scene_editor";
+				d.meta.owner       = "DiaSceneEditorPlugin";
+				d.meta.effect      = effect;
+				d.dispatchThread   = dispatch;
 				d.handler        = [this, handlerKey](const Json::Value& data) -> Json::Value {
 					if (!GetBridge()) { Json::Value e; e["success"]=false; e["error"]="bridge not available"; return e; }
 					return GetBridge()->InvokeRequestHandler(handlerKey, data);
 				};
-				for (unsigned int i = 0; i < paramCount; ++i)
-					d.params.params.Add(paramsArr[i]);
+				d.meta.params     = paramsArr;
+				d.meta.paramCount = paramCount;
 				api->RegisterAction(d);
 			};
 
 			// get_project_state
 			reg("scene_editor.get_project_state",
 			    "Returns the current scene editor project state including whether a .diagame project is loaded and its path.",
-			    DT::kCallerThread);
+			    DT::kCallerThread, Dia::API::CommandEffect::kObserve);
 
 			// get_stage_list
 			reg("scene_editor.get_stage_list",
 			    "Returns the list of stages defined in the currently loaded .diagame project.",
-			    DT::kCallerThread);
+			    DT::kCallerThread, Dia::API::CommandEffect::kObserve);
 
 			// load_stage_scene
 			{
@@ -1250,7 +1290,7 @@ namespace Dia
 				p.description="Path to the .diastage file.";
 				reg("scene_editor.load_stage_scene",
 				    "Loads the scene associated with the specified stage into the scene editor.",
-				    DT::kMainThread, &p, 1);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, &p, 1);
 			}
 
 			// load_scene
@@ -1260,7 +1300,7 @@ namespace Dia
 				p.description="Absolute path to the .diascene file.";
 				reg("scene_editor.load_scene",
 				    "Loads a .diascene file directly by absolute path into the scene editor.",
-				    DT::kMainThread, &p, 1);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, &p, 1);
 			}
 
 			// save_scene
@@ -1270,13 +1310,18 @@ namespace Dia
 				params[1].name="scene"; params[1].type="object"; params[1].required=false; params[1].description="Optional scene JSON to save.";
 				reg("scene_editor.save_scene",
 				    "Saves the currently loaded scene to disk. Optionally accepts a path or scene override.",
-				    DT::kMainThread, params, 2);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 2);
 			}
 
 			// get_dirty_state
+			reg("scene_editor.get_state",
+			    "Returns { loaded, scene_loaded, scene_path, selection {type,id}, dirty } for the Scene Editor. "
+			    "Read-only; used by the editor smoke journey.",
+			    DT::kCallerThread, Dia::API::CommandEffect::kObserve);
+
 			reg("scene_editor.get_dirty_state",
 			    "Returns whether the currently loaded scene has unsaved changes.",
-			    DT::kCallerThread);
+			    DT::kCallerThread, Dia::API::CommandEffect::kObserve);
 		}
 
 		void DiaSceneEditorPlugin::RegisterHierarchyCRUDActions(Dia::Editor::EditorActionRegistry* api)
@@ -1285,22 +1330,24 @@ namespace Dia
 
 			auto reg = [&](const char* name, const char* description,
 			               Dia::Editor::DispatchThread dispatch,
+			               Dia::API::CommandEffect effect,
 			               Dia::Editor::EditorActionParam* paramsArr = nullptr,
 			               unsigned int paramCount = 0)
 			{
 				Dia::Core::StringCRC handlerKey(name);
 				Dia::Editor::EditorActionDescriptor d;
 				d.name           = handlerKey;
-				d.description    = description;
-				d.category       = "scene_editor";
-				d.owner          = "DiaSceneEditorPlugin";
-				d.dispatchThread = dispatch;
+				d.meta.description = description;
+				d.meta.category    = "scene_editor";
+				d.meta.owner       = "DiaSceneEditorPlugin";
+				d.meta.effect      = effect;
+				d.dispatchThread   = dispatch;
 				d.handler        = [this, handlerKey](const Json::Value& data) -> Json::Value {
 					if (!GetBridge()) { Json::Value e; e["success"]=false; e["error"]="bridge not available"; return e; }
 					return GetBridge()->InvokeRequestHandler(handlerKey, data);
 				};
-				for (unsigned int i = 0; i < paramCount; ++i)
-					d.params.params.Add(paramsArr[i]);
+				d.meta.params     = paramsArr;
+				d.meta.paramCount = paramCount;
 				api->RegisterAction(d);
 			};
 
@@ -1311,7 +1358,7 @@ namespace Dia
 				p.description="Path to the .diascene file to load hierarchy from.";
 				reg("scene_editor.get_hierarchy",
 				    "Loads and returns the enriched hierarchy tree for a .diascene file.",
-				    DT::kCallerThread, &p, 1);
+				    DT::kCallerThread, Dia::API::CommandEffect::kObserve, &p, 1);
 			}
 
 			// get_hierarchy_filtered
@@ -1321,7 +1368,7 @@ namespace Dia
 				p.description="Filter string to narrow hierarchy results.";
 				reg("scene_editor.get_hierarchy_filtered",
 				    "Returns the hierarchy of the currently loaded scene filtered by the given string.",
-				    DT::kCallerThread, &p, 1);
+				    DT::kCallerThread, Dia::API::CommandEffect::kObserve, &p, 1);
 			}
 
 			// get_properties
@@ -1331,7 +1378,7 @@ namespace Dia
 				params[1].name="selectionId";   params[1].type="string"; params[1].required=true; params[1].description="The item ID.";
 				reg("scene_editor.get_properties",
 				    "Returns property data for the selected scene item (entity, camera, or light).",
-				    DT::kCallerThread, params, 2);
+				    DT::kCallerThread, Dia::API::CommandEffect::kObserve, params, 2);
 			}
 
 			// set_selection
@@ -1341,7 +1388,7 @@ namespace Dia
 				params[1].name="id";   params[1].type="string"; params[1].required=false; params[1].description="Item ID to select.";
 				reg("scene_editor.set_selection",
 				    "Sets the current selection in the hierarchy to the specified item type and ID.",
-				    DT::kMainThread, params, 2);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 2);
 			}
 
 			// add_item
@@ -1352,7 +1399,7 @@ namespace Dia
 				params[2].name="id";               params[2].type="string"; params[2].required=false; params[2].description="Optional explicit item ID.";
 				reg("scene_editor.add_item",
 				    "Adds a new item (entity, camera, or light) to the loaded scene using the given template.",
-				    DT::kMainThread, params, 3);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 3);
 			}
 
 			// duplicate_item
@@ -1362,7 +1409,7 @@ namespace Dia
 				params[1].name="itemId";   params[1].type="string"; params[1].required=true; params[1].description="ID of the item to duplicate.";
 				reg("scene_editor.duplicate_item",
 				    "Duplicates an existing item in the scene, creating a copy with a new ID.",
-				    DT::kMainThread, params, 2);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 2);
 			}
 
 			// delete_item
@@ -1372,7 +1419,7 @@ namespace Dia
 				params[1].name="itemId";   params[1].type="string"; params[1].required=true; params[1].description="ID of the item to delete.";
 				reg("scene_editor.delete_item",
 				    "Deletes an item (entity, camera, or light) from the loaded scene by ID.",
-				    DT::kMainThread, params, 2);
+				    DT::kMainThread, Dia::API::CommandEffect::kDestructive, params, 2);
 			}
 
 			// rename_item
@@ -1383,7 +1430,7 @@ namespace Dia
 				params[2].name="newId";    params[2].type="string"; params[2].required=true; params[2].description="New item ID.";
 				reg("scene_editor.rename_item",
 				    "Renames an item in the loaded scene by changing its ID.",
-				    DT::kMainThread, params, 3);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 3);
 			}
 
 			// set_enabled
@@ -1394,23 +1441,23 @@ namespace Dia
 				params[2].name="enabled";  params[2].type="bool";   params[2].required=true; params[2].description="True to enable, false to disable.";
 				reg("scene_editor.set_enabled",
 				    "Enables or disables an item in the loaded scene.",
-				    DT::kMainThread, params, 3);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 3);
 			}
 
 			// mark_dirty
 			reg("scene_editor.mark_dirty",
 			    "Marks the scene as dirty and triggers an autosave.",
-			    DT::kMainThread);
+			    DT::kMainThread, Dia::API::CommandEffect::kControl);
 
 			// validate
 			reg("scene_editor.validate",
 			    "Validates the currently loaded scene and returns validation results.",
-			    DT::kCallerThread);
+			    DT::kCallerThread, Dia::API::CommandEffect::kObserve);
 
 			// get_scene_properties
 			reg("scene_editor.get_scene_properties",
 			    "Returns scene-level properties including world bounds, counts of entities/cameras/lights/layers, and validation status.",
-			    DT::kCallerThread);
+			    DT::kCallerThread, Dia::API::CommandEffect::kObserve);
 
 			// set_world_bounds
 			{
@@ -1419,7 +1466,7 @@ namespace Dia
 				p.description="World bounds object to set on the scene.";
 				reg("scene_editor.set_world_bounds",
 				    "Sets the world bounds of the currently loaded scene.",
-				    DT::kMainThread, &p, 1);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, &p, 1);
 			}
 
 			// set_camera_active
@@ -1429,25 +1476,25 @@ namespace Dia
 				p.description="ID of the camera to make active.";
 				reg("scene_editor.set_camera_active",
 				    "Sets the specified camera as the active camera in the loaded scene.",
-				    DT::kMainThread, &p, 1);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, &p, 1);
 			}
 
 			// get_entities (new action — custom handler)
 			{
 				Dia::Editor::EditorActionDescriptor d;
 				d.name           = Dia::Core::StringCRC("scene_editor.get_entities");
-				d.description    = "Returns a flat list of all entity entries in the currently loaded scene. "
+				d.meta.description = "Returns a flat list of all entity entries in the currently loaded scene. "
 				                   "Each entry includes id, templateId, enabled, layerId, and overrides. "
 				                   "Use type param to filter: 'entity', 'camera', or 'light'.";
-				d.category       = "scene_editor";
-				d.owner          = "DiaSceneEditorPlugin";
+				d.meta.category    = "scene_editor";
+				d.meta.owner       = "DiaSceneEditorPlugin";
+				d.meta.effect      = Dia::API::CommandEffect::kObserve;
 				d.dispatchThread = DT::kCallerThread;
-				{
-					Dia::Editor::EditorActionParam p;
-					p.name="type"; p.type="string"; p.required=false;
-					p.description="Item type to filter: 'entity', 'camera', or 'light'. Omit for all.";
-					d.params.params.Add(p);
-				}
+				Dia::Editor::EditorActionParam p;
+				p.name="type"; p.type="string"; p.required=false;
+				p.description="Item type to filter: 'entity', 'camera', or 'light'. Omit for all.";
+				d.meta.params     = &p;
+				d.meta.paramCount = 1;
 				d.handler = [this](const Json::Value& data) -> Json::Value {
 					if (mLoadedSceneRoot.isNull())
 					{
@@ -1509,22 +1556,24 @@ namespace Dia
 
 			auto reg = [&](const char* name, const char* description,
 			               Dia::Editor::DispatchThread dispatch,
+			               Dia::API::CommandEffect effect,
 			               Dia::Editor::EditorActionParam* paramsArr = nullptr,
 			               unsigned int paramCount = 0)
 			{
 				Dia::Core::StringCRC handlerKey(name);
 				Dia::Editor::EditorActionDescriptor d;
 				d.name           = handlerKey;
-				d.description    = description;
-				d.category       = "scene_editor";
-				d.owner          = "DiaSceneEditorPlugin";
-				d.dispatchThread = dispatch;
+				d.meta.description = description;
+				d.meta.category    = "scene_editor";
+				d.meta.owner       = "DiaSceneEditorPlugin";
+				d.meta.effect      = effect;
+				d.dispatchThread   = dispatch;
 				d.handler        = [this, handlerKey](const Json::Value& data) -> Json::Value {
 					if (!GetBridge()) { Json::Value e; e["success"]=false; e["error"]="bridge not available"; return e; }
 					return GetBridge()->InvokeRequestHandler(handlerKey, data);
 				};
-				for (unsigned int i = 0; i < paramCount; ++i)
-					d.params.params.Add(paramsArr[i]);
+				d.meta.params     = paramsArr;
+				d.meta.paramCount = paramCount;
 				api->RegisterAction(d);
 			};
 
@@ -1535,7 +1584,7 @@ namespace Dia
 				p.description="ID of the new layer to add.";
 				reg("scene_editor.add_layer",
 				    "Adds a new layer to the currently loaded scene.",
-				    DT::kMainThread, &p, 1);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, &p, 1);
 			}
 
 			// delete_layer
@@ -1545,7 +1594,7 @@ namespace Dia
 				p.description="ID of the layer to delete.";
 				reg("scene_editor.delete_layer",
 				    "Deletes a layer from the currently loaded scene.",
-				    DT::kMainThread, &p, 1);
+				    DT::kMainThread, Dia::API::CommandEffect::kDestructive, &p, 1);
 			}
 
 			// reorder_layer
@@ -1555,7 +1604,7 @@ namespace Dia
 				params[1].name="newIndex";  params[1].type="int";    params[1].required=true; params[1].description="New zero-based index for the layer.";
 				reg("scene_editor.reorder_layer",
 				    "Moves a layer to a new position in the layer stack.",
-				    DT::kMainThread, params, 2);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 2);
 			}
 
 			// update_layer
@@ -1565,7 +1614,7 @@ namespace Dia
 				params[1].name="fields";  params[1].type="object"; params[1].required=true; params[1].description="Fields to update on the layer.";
 				reg("scene_editor.update_layer",
 				    "Updates fields on an existing layer in the loaded scene.",
-				    DT::kMainThread, params, 2);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 2);
 			}
 		}
 
@@ -1575,22 +1624,24 @@ namespace Dia
 
 			auto reg = [&](const char* name, const char* description,
 			               Dia::Editor::DispatchThread dispatch,
+			               Dia::API::CommandEffect effect,
 			               Dia::Editor::EditorActionParam* paramsArr = nullptr,
 			               unsigned int paramCount = 0)
 			{
 				Dia::Core::StringCRC handlerKey(name);
 				Dia::Editor::EditorActionDescriptor d;
 				d.name           = handlerKey;
-				d.description    = description;
-				d.category       = "scene_editor";
-				d.owner          = "DiaSceneEditorPlugin";
-				d.dispatchThread = dispatch;
+				d.meta.description = description;
+				d.meta.category    = "scene_editor";
+				d.meta.owner       = "DiaSceneEditorPlugin";
+				d.meta.effect      = effect;
+				d.dispatchThread   = dispatch;
 				d.handler        = [this, handlerKey](const Json::Value& data) -> Json::Value {
 					if (!GetBridge()) { Json::Value e; e["success"]=false; e["error"]="bridge not available"; return e; }
 					return GetBridge()->InvokeRequestHandler(handlerKey, data);
 				};
-				for (unsigned int i = 0; i < paramCount; ++i)
-					d.params.params.Add(paramsArr[i]);
+				d.meta.params     = paramsArr;
+				d.meta.paramCount = paramCount;
 				api->RegisterAction(d);
 			};
 
@@ -1603,7 +1654,7 @@ namespace Dia
 				params[3].name="defaultValue"; params[3].type="any";    params[3].required=true;  params[3].description="Default value for the override.";
 				reg("scene_editor.add_override",
 				    "Adds an instance_data override to a scene item.",
-				    DT::kMainThread, params, 4);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 4);
 			}
 
 			// remove_override
@@ -1614,7 +1665,7 @@ namespace Dia
 				params[2].name="overrideKey"; params[2].type="string"; params[2].required=true; params[2].description="Override key to remove.";
 				reg("scene_editor.remove_override",
 				    "Removes an instance_data override from a scene item.",
-				    DT::kMainThread, params, 3);
+				    DT::kMainThread, Dia::API::CommandEffect::kDestructive, params, 3);
 			}
 
 			// update_override
@@ -1626,7 +1677,7 @@ namespace Dia
 				params[3].name="value";       params[3].type="any";    params[3].required=true; params[3].description="New value for the override.";
 				reg("scene_editor.update_override",
 				    "Updates the value of an existing instance_data override on a scene item.",
-				    DT::kMainThread, params, 4);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 4);
 			}
 		}
 
@@ -1636,22 +1687,24 @@ namespace Dia
 
 			auto reg = [&](const char* name, const char* description,
 			               Dia::Editor::DispatchThread dispatch,
+			               Dia::API::CommandEffect effect,
 			               Dia::Editor::EditorActionParam* paramsArr = nullptr,
 			               unsigned int paramCount = 0)
 			{
 				Dia::Core::StringCRC handlerKey(name);
 				Dia::Editor::EditorActionDescriptor d;
 				d.name           = handlerKey;
-				d.description    = description;
-				d.category       = "scene_editor";
-				d.owner          = "DiaSceneEditorPlugin";
-				d.dispatchThread = dispatch;
+				d.meta.description = description;
+				d.meta.category    = "scene_editor";
+				d.meta.owner       = "DiaSceneEditorPlugin";
+				d.meta.effect      = effect;
+				d.dispatchThread   = dispatch;
 				d.handler        = [this, handlerKey](const Json::Value& data) -> Json::Value {
 					if (!GetBridge()) { Json::Value e; e["success"]=false; e["error"]="bridge not available"; return e; }
 					return GetBridge()->InvokeRequestHandler(handlerKey, data);
 				};
-				for (unsigned int i = 0; i < paramCount; ++i)
-					d.params.params.Add(paramsArr[i]);
+				d.meta.params     = paramsArr;
+				d.meta.paramCount = paramCount;
 				api->RegisterAction(d);
 			};
 
@@ -1662,7 +1715,7 @@ namespace Dia
 				params[1].name="itemType";         params[1].type="string"; params[1].required=true; params[1].description="Item type: 'entity', 'camera', or 'light'.";
 				reg("scene_editor.get_entity_template_defaults",
 				    "Returns the default component values for the given entity template.",
-				    DT::kCallerThread, params, 2);
+				    DT::kCallerThread, Dia::API::CommandEffect::kObserve, params, 2);
 			}
 
 			// get_available_entity_templates
@@ -1672,7 +1725,7 @@ namespace Dia
 				p.description="Item type to filter templates by (entity, camera, light).";
 				reg("scene_editor.get_available_entity_templates",
 				    "Returns a list of available entity templates from the asset catalogue, optionally filtered by item type.",
-				    DT::kCallerThread, &p, 1);
+				    DT::kCallerThread, Dia::API::CommandEffect::kObserve, &p, 1);
 			}
 
 			// analyse_change_entity_template
@@ -1683,7 +1736,7 @@ namespace Dia
 				params[2].name="newEntityTemplateId"; params[2].type="string"; params[2].required=true; params[2].description="New template ID to analyse changing to.";
 				reg("scene_editor.analyse_change_entity_template",
 				    "Analyses the impact of changing an item's entity template without applying the change.",
-				    DT::kCallerThread, params, 3);
+				    DT::kCallerThread, Dia::API::CommandEffect::kObserve, params, 3);
 			}
 
 			// change_entity_template
@@ -1694,7 +1747,7 @@ namespace Dia
 				params[2].name="newEntityTemplateId"; params[2].type="string"; params[2].required=true; params[2].description="New template ID to change to.";
 				reg("scene_editor.change_entity_template",
 				    "Changes the entity template for a scene item and applies the resulting overrides.",
-				    DT::kMainThread, params, 3);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 3);
 			}
 		}
 
@@ -1704,22 +1757,24 @@ namespace Dia
 
 			auto reg = [&](const char* name, const char* description,
 			               Dia::Editor::DispatchThread dispatch,
+			               Dia::API::CommandEffect effect,
 			               Dia::Editor::EditorActionParam* paramsArr = nullptr,
 			               unsigned int paramCount = 0)
 			{
 				Dia::Core::StringCRC handlerKey(name);
 				Dia::Editor::EditorActionDescriptor d;
 				d.name           = handlerKey;
-				d.description    = description;
-				d.category       = "scene_editor";
-				d.owner          = "DiaSceneEditorPlugin";
-				d.dispatchThread = dispatch;
+				d.meta.description = description;
+				d.meta.category    = "scene_editor";
+				d.meta.owner       = "DiaSceneEditorPlugin";
+				d.meta.effect      = effect;
+				d.dispatchThread   = dispatch;
 				d.handler        = [this, handlerKey](const Json::Value& data) -> Json::Value {
 					if (!GetBridge()) { Json::Value e; e["success"]=false; e["error"]="bridge not available"; return e; }
 					return GetBridge()->InvokeRequestHandler(handlerKey, data);
 				};
-				for (unsigned int i = 0; i < paramCount; ++i)
-					d.params.params.Add(paramsArr[i]);
+				d.meta.params     = paramsArr;
+				d.meta.paramCount = paramCount;
 				api->RegisterAction(d);
 			};
 
@@ -1730,7 +1785,7 @@ namespace Dia
 				params[1].name="layerIds"; params[1].type="string[]";  params[1].required=true; params[1].description="Array of layer IDs the light should affect.";
 				reg("scene_editor.set_light_affects_layers",
 				    "Sets which layers a light affects in the loaded scene.",
-				    DT::kMainThread, params, 2);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 2);
 			}
 
 			// set_light_type
@@ -1740,7 +1795,7 @@ namespace Dia
 				params[1].name="type";    params[1].type="string"; params[1].required=true; params[1].description="Light type string.";
 				reg("scene_editor.set_light_type",
 				    "Sets the type of a light in the loaded scene.",
-				    DT::kMainThread, params, 2);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 2);
 			}
 
 			// open_entity_template
@@ -1750,7 +1805,7 @@ namespace Dia
 				params[1].name="itemType";         params[1].type="string"; params[1].required=false; params[1].description="Item type hint for resolving the template.";
 				reg("scene_editor.open_entity_template",
 				    "Opens an entity template in the entity template editor plugin.",
-				    DT::kMainThread, params, 2);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 2);
 			}
 
 			// associate_scene_to_stage
@@ -1760,27 +1815,27 @@ namespace Dia
 				params[1].name="scenePath"; params[1].type="string"; params[1].required=true; params[1].description="Absolute path to the .diascene file.";
 				reg("scene_editor.associate_scene_to_stage",
 				    "Associates a .diascene file with a .diastage file by writing the relative path into the stage.",
-				    DT::kMainThread, params, 2);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 2);
 			}
 
 			// place_entity (new action — custom handler)
 			{
 				Dia::Editor::EditorActionDescriptor d;
 				d.name           = Dia::Core::StringCRC("scene_editor.place_entity");
-				d.description    = "High-level: adds an entity to the scene with optional position and overrides in one call. "
+				d.meta.description = "High-level: adds an entity to the scene with optional position and overrides in one call. "
 				                   "Combines add_item and update_override. Auto-saves after inserting.";
-				d.category       = "scene_editor";
-				d.owner          = "DiaSceneEditorPlugin";
+				d.meta.category    = "scene_editor";
+				d.meta.owner       = "DiaSceneEditorPlugin";
+				d.meta.effect      = Dia::API::CommandEffect::kControl;
 				d.dispatchThread = DT::kMainThread;
-				{
-					Dia::Editor::EditorActionParam params[5];
-					params[0].name="templateId"; params[0].type="string"; params[0].required=true;  params[0].description="Entity template asset ID.";
-					params[1].name="position";   params[1].type="object"; params[1].required=false; params[1].description="Position override, e.g. { 'x': 100, 'y': 200 }.";
-					params[2].name="overrides";  params[2].type="object"; params[2].required=false; params[2].description="Additional instance_data overrides as { fieldPath: value } pairs.";
-					params[3].name="layerId";    params[3].type="string"; params[3].required=false; params[3].description="Layer to place into.";
-					params[4].name="id";         params[4].type="string"; params[4].required=false; params[4].description="Explicit entity ID. Auto-generated if omitted.";
-					for (int pi = 0; pi < 5; ++pi) d.params.params.Add(params[pi]);
-				}
+				Dia::Editor::EditorActionParam params[5];
+				params[0].name="templateId"; params[0].type="string"; params[0].required=true;  params[0].description="Entity template asset ID.";
+				params[1].name="position";   params[1].type="object"; params[1].required=false; params[1].description="Position override, e.g. { 'x': 100, 'y': 200 }.";
+				params[2].name="overrides";  params[2].type="object"; params[2].required=false; params[2].description="Additional instance_data overrides as { fieldPath: value } pairs.";
+				params[3].name="layerId";    params[3].type="string"; params[3].required=false; params[3].description="Layer to place into.";
+				params[4].name="id";         params[4].type="string"; params[4].required=false; params[4].description="Explicit entity ID. Auto-generated if omitted.";
+				d.meta.params     = params;
+				d.meta.paramCount = 5;
 				d.handler = [this](const Json::Value& data) -> Json::Value {
 					if (!GetBridge()) { Json::Value e; e["success"]=false; e["error"]="bridge not available"; return e; }
 					// Step 1: add_item
@@ -1863,16 +1918,16 @@ namespace Dia
 			{
 				Dia::Editor::EditorActionDescriptor d;
 				d.name           = Dia::Core::StringCRC("scene_editor.remove_entity");
-				d.description    = "Removes an entity from the scene by ID. Convenience wrapper around delete_item with itemType='entity'. Auto-saves.";
-				d.category       = "scene_editor";
-				d.owner          = "DiaSceneEditorPlugin";
+				d.meta.description = "Removes an entity from the scene by ID. Convenience wrapper around delete_item with itemType='entity'. Auto-saves.";
+				d.meta.category    = "scene_editor";
+				d.meta.owner       = "DiaSceneEditorPlugin";
+				d.meta.effect      = Dia::API::CommandEffect::kDestructive;
 				d.dispatchThread = DT::kMainThread;
-				{
-					Dia::Editor::EditorActionParam p;
-					p.name="entityId"; p.type="string"; p.required=true;
-					p.description="ID of the entity to remove.";
-					d.params.params.Add(p);
-				}
+				Dia::Editor::EditorActionParam p;
+				p.name="entityId"; p.type="string"; p.required=true;
+				p.description="ID of the entity to remove.";
+				d.meta.params     = &p;
+				d.meta.paramCount = 1;
 				d.handler = [this](const Json::Value& data) -> Json::Value {
 					Json::Value req(Json::objectValue);
 					req["itemType"] = "entity";
@@ -1886,18 +1941,18 @@ namespace Dia
 			{
 				Dia::Editor::EditorActionDescriptor d;
 				d.name           = Dia::Core::StringCRC("scene_editor.create_scene");
-				d.description    = "Creates a new scene asset record and stub .diascene file without opening any dialog, "
+				d.meta.description = "Creates a new scene asset record and stub .diascene file without opening any dialog, "
 				                   "then immediately loads the new scene into the scene editor.";
-				d.category       = "scene_editor";
-				d.owner          = "DiaSceneEditorPlugin";
+				d.meta.category    = "scene_editor";
+				d.meta.owner       = "DiaSceneEditorPlugin";
+				d.meta.effect      = Dia::API::CommandEffect::kControl;
 				d.dispatchThread = DT::kMainThread;
-				{
-					Dia::Editor::EditorActionParam params[3];
-					params[0].name="id";          params[0].type="string";   params[0].required=true;  params[0].description="Unique scene asset ID.";
-					params[1].name="source_path"; params[1].type="string";   params[1].required=true;  params[1].description="Relative path for the new .diascene file.";
-					params[2].name="tags";        params[2].type="string[]"; params[2].required=false; params[2].description="Tag list.";
-					for (int pi = 0; pi < 3; ++pi) d.params.params.Add(params[pi]);
-				}
+				Dia::Editor::EditorActionParam params[3];
+				params[0].name="id";          params[0].type="string";   params[0].required=true;  params[0].description="Unique scene asset ID.";
+				params[1].name="source_path"; params[1].type="string";   params[1].required=true;  params[1].description="Relative path for the new .diascene file.";
+				params[2].name="tags";        params[2].type="string[]"; params[2].required=false; params[2].description="Tag list.";
+				d.meta.params     = params;
+				d.meta.paramCount = 3;
 				d.handler = [this](const Json::Value& data) -> Json::Value {
 					if (!GetBridge()) { Json::Value e; e["success"]=false; e["error"]="bridge not available"; return e; }
 					// Build create_scene request for asset_catalogue
@@ -1928,19 +1983,19 @@ namespace Dia
 			{
 				Dia::Editor::EditorActionDescriptor d;
 				d.name           = Dia::Core::StringCRC("scene_editor.create_asset");
-				d.description    = "Creates a new asset record and stub source file of any type without opening any dialog. "
+				d.meta.description = "Creates a new asset record and stub source file of any type without opening any dialog. "
 				                   "Does not auto-load the asset. Use asset_catalogue.open_in_editor to open it.";
-				d.category       = "scene_editor";
-				d.owner          = "DiaSceneEditorPlugin";
+				d.meta.category    = "scene_editor";
+				d.meta.owner       = "DiaSceneEditorPlugin";
+				d.meta.effect      = Dia::API::CommandEffect::kControl;
 				d.dispatchThread = DT::kMainThread;
-				{
-					Dia::Editor::EditorActionParam params[4];
-					params[0].name="assetType";   params[0].type="string";   params[0].required=true;  params[0].description="Asset type ID.";
-					params[1].name="id";          params[1].type="string";   params[1].required=true;  params[1].description="Unique asset ID.";
-					params[2].name="source_path"; params[2].type="string";   params[2].required=true;  params[2].description="Relative path for the new source file.";
-					params[3].name="tags";        params[3].type="string[]"; params[3].required=false; params[3].description="Tag list.";
-					for (int pi = 0; pi < 4; ++pi) d.params.params.Add(params[pi]);
-				}
+				Dia::Editor::EditorActionParam params[4];
+				params[0].name="assetType";   params[0].type="string";   params[0].required=true;  params[0].description="Asset type ID.";
+				params[1].name="id";          params[1].type="string";   params[1].required=true;  params[1].description="Unique asset ID.";
+				params[2].name="source_path"; params[2].type="string";   params[2].required=true;  params[2].description="Relative path for the new source file.";
+				params[3].name="tags";        params[3].type="string[]"; params[3].required=false; params[3].description="Tag list.";
+				d.meta.params     = params;
+				d.meta.paramCount = 4;
 				d.handler = [this](const Json::Value& data) -> Json::Value {
 					if (!GetBridge()) { Json::Value e; e["success"]=false; e["error"]="bridge not available"; return e; }
 					return GetBridge()->InvokeRequestHandler(

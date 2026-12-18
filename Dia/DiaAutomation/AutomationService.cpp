@@ -191,7 +191,8 @@ namespace Dia { namespace Automation {
 
     void AutomationService::ReleaseNavigationHold(const Dia::Core::StringCRC& target,
                                                     bool* outSuccess,
-                                                    const char** outError)
+                                                    const char** outError,
+                                                    const Dia::Core::StringCRC& preset)
     {
         if (!mHolding)
         {
@@ -201,7 +202,7 @@ namespace Dia { namespace Automation {
         }
 
         // Validate target stage
-        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 32> stages;
+        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 64> stages;
         mApp.GetAllStages(stages);
         bool found = false;
         for (unsigned int i = 0; i < stages.Size(); ++i)
@@ -220,8 +221,21 @@ namespace Dia { namespace Automation {
             return;
         }
 
+        // Already at the target with nothing in flight: there is nothing to release the hold for. Releasing here would
+        // consume a hold a stage just re-armed on its own return to this stage (a client's trailing navigate_to(current)
+        // arriving after the commit), and the client's next real navigation would then be swallowed.
+        if (mApp.GetCurrentStage() == target && !mApp.IsTransitioning())
+        {
+            DIA_LOG_INFO("Automation", "ReleaseNavigationHold: already at '%s', hold kept", target.AsChar());
+            if (outSuccess) *outSuccess = true;
+            return;
+        }
+
         mHolding = false;
-        mApp.TransitionTo(target);
+        if (preset.Value() != 0)
+            mApp.TransitionTo(target, preset);
+        else
+            mApp.TransitionTo(target);
 
         Dia::ApplicationFlow::LifecycleEvent ev;
         ev.kind    = Dia::ApplicationFlow::LifecycleEventKind::kAutomationHoldReleased;
@@ -295,9 +309,10 @@ namespace Dia { namespace Automation {
         {
             Dia::API::CommandInfoJson cmd;
             cmd.name        = Dia::Core::StringCRC("dia.automation.navigate_to");
-            cmd.description = "Release navigation hold and transition to target stage";
-            cmd.category    = Dia::Core::StringCRC("dia.automation");
-            cmd.owner       = "DiaAutomation";
+            cmd.meta.description = "Release navigation hold and transition to target stage";
+            cmd.meta.category    = "dia.automation";
+            cmd.meta.owner       = "DiaAutomation";
+            cmd.meta.effect = Dia::API::CommandEffect::kControl;
             cmd.callback    = [this](const Json::Value& params) -> Json::Value {
                 ResetHeartbeat();
                 if (!params.isMember("target") || !params["target"].isString())
@@ -326,9 +341,10 @@ namespace Dia { namespace Automation {
         {
             Dia::API::CommandInfoJson cmd;
             cmd.name        = Dia::Core::StringCRC("dia.automation.pause");
-            cmd.description = "Pause all registered pause callbacks";
-            cmd.category    = Dia::Core::StringCRC("dia.automation");
-            cmd.owner       = "DiaAutomation";
+            cmd.meta.description = "Pause all registered pause callbacks";
+            cmd.meta.category    = "dia.automation";
+            cmd.meta.owner       = "DiaAutomation";
+            cmd.meta.effect = Dia::API::CommandEffect::kControl;
             cmd.callback    = [this](const Json::Value&) -> Json::Value {
                 ResetHeartbeat();
                 Pause();
@@ -342,9 +358,10 @@ namespace Dia { namespace Automation {
         {
             Dia::API::CommandInfoJson cmd;
             cmd.name        = Dia::Core::StringCRC("dia.automation.resume");
-            cmd.description = "Resume all registered resume callbacks";
-            cmd.category    = Dia::Core::StringCRC("dia.automation");
-            cmd.owner       = "DiaAutomation";
+            cmd.meta.description = "Resume all registered resume callbacks";
+            cmd.meta.category    = "dia.automation";
+            cmd.meta.owner       = "DiaAutomation";
+            cmd.meta.effect = Dia::API::CommandEffect::kControl;
             cmd.callback    = [this](const Json::Value&) -> Json::Value {
                 ResetHeartbeat();
                 Resume();
@@ -358,9 +375,10 @@ namespace Dia { namespace Automation {
         {
             Dia::API::CommandInfoJson cmd;
             cmd.name        = Dia::Core::StringCRC("dia.automation.validate");
-            cmd.description = "Run a named checkpoint and return pass/fail result";
-            cmd.category    = Dia::Core::StringCRC("dia.automation");
-            cmd.owner       = "DiaAutomation";
+            cmd.meta.description = "Run a named checkpoint and return pass/fail result";
+            cmd.meta.category    = "dia.automation";
+            cmd.meta.owner       = "DiaAutomation";
+            cmd.meta.effect = Dia::API::CommandEffect::kObserve;
             cmd.callback    = [this](const Json::Value& params) -> Json::Value {
                 ResetHeartbeat();
                 if (!params.isMember("checkpoint") || !params["checkpoint"].isString())
@@ -391,9 +409,10 @@ namespace Dia { namespace Automation {
         {
             Dia::API::CommandInfoJson cmd;
             cmd.name        = Dia::Core::StringCRC("dia.automation.list_checkpoints");
-            cmd.description = "List all currently registered checkpoint names";
-            cmd.category    = Dia::Core::StringCRC("dia.automation");
-            cmd.owner       = "DiaAutomation";
+            cmd.meta.description = "List all currently registered checkpoint names";
+            cmd.meta.category    = "dia.automation";
+            cmd.meta.owner       = "DiaAutomation";
+            cmd.meta.effect = Dia::API::CommandEffect::kObserve;
             cmd.callback    = [this](const Json::Value&) -> Json::Value {
                 ResetHeartbeat();
                 Json::Value data;
@@ -411,9 +430,10 @@ namespace Dia { namespace Automation {
         {
             Dia::API::CommandInfoJson cmd;
             cmd.name        = Dia::Core::StringCRC("dia.automation.get_metric");
-            cmd.description = "Query a live metric value by name";
-            cmd.category    = Dia::Core::StringCRC("dia.automation");
-            cmd.owner       = "DiaAutomation";
+            cmd.meta.description = "Query a live metric value by name";
+            cmd.meta.category    = "dia.automation";
+            cmd.meta.owner       = "DiaAutomation";
+            cmd.meta.effect = Dia::API::CommandEffect::kObserve;
             cmd.callback    = [this](const Json::Value& params) -> Json::Value {
                 ResetHeartbeat();
                 if (!params.isMember("name") || !params["name"].isString())
@@ -504,9 +524,10 @@ namespace Dia { namespace Automation {
         {
             Dia::API::CommandInfoJson cmd;
             cmd.name        = Dia::Core::StringCRC("dia.automation.abort_stage");
-            cmd.description = "Ask the current test stage to exit immediately via $lifecycle event";
-            cmd.category    = Dia::Core::StringCRC("dia.automation");
-            cmd.owner       = "DiaAutomation";
+            cmd.meta.description = "Ask the current test stage to exit immediately via $lifecycle event";
+            cmd.meta.category    = "dia.automation";
+            cmd.meta.owner       = "DiaAutomation";
+            cmd.meta.effect = Dia::API::CommandEffect::kDestructive;
             cmd.callback    = [this](const Json::Value&) -> Json::Value {
                 ResetHeartbeat();
                 Dia::ApplicationFlow::LifecycleEvent ev;

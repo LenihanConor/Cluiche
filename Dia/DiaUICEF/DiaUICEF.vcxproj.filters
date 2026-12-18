@@ -35,6 +35,7 @@
     <ClInclude Include="CEFUtils.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="CEFDevToolsPort.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CEFUISystem.cpp">

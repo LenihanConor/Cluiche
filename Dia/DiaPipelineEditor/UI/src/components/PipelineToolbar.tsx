@@ -138,6 +138,7 @@ export const PipelineToolbar: FC<PipelineToolbarProps> = ({
                 <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                     <span style={{ color: '#888', fontSize: 12 }}>Config:</span>
                     <select
+                        data-testid="pl-config"
                         value={selectedConfig}
                         onChange={e => setSelectedConfig(e.target.value)}
                         disabled={isRunning}
@@ -154,7 +155,9 @@ export const PipelineToolbar: FC<PipelineToolbarProps> = ({
                 {/* Force */}
                 <label style={{ display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
                     <input
+                        data-testid="pl-force"
                         type="checkbox"
+                        aria-checked={force}
                         checked={force}
                         onChange={e => setForce(e.target.checked)}
                         disabled={isRunning}
@@ -182,6 +185,7 @@ export const PipelineToolbar: FC<PipelineToolbarProps> = ({
                     </button>
                 ) : (
                     <button
+                        data-testid="pl-build"
                         onClick={handleBuild}
                         disabled={buildDisabled}
                         title="Build"

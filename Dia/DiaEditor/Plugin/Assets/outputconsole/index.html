@@ -86,23 +86,23 @@
   </style>
 </head>
 <body>
-  <div id="toolbar">
+  <div id="toolbar" data-testid="oc-root">
     <button class="tab active" data-tab="editor">Editor</button>
     <button class="tab" data-tab="game">Game</button>
 
     <div class="separator"></div>
 
-    <button class="filter-btn f-debug" data-level="debug">Debug</button>
-    <button class="filter-btn f-info active" data-level="info">Info</button>
-    <button class="filter-btn f-warning active" data-level="warning">Warn</button>
-    <button class="filter-btn f-error active" data-level="error">Error</button>
+    <button class="filter-btn f-debug" data-level="debug" data-testid="oc-filter-debug" aria-pressed="false">Debug</button>
+    <button class="filter-btn f-info active" data-level="info" data-testid="oc-filter-info" aria-pressed="true">Info</button>
+    <button class="filter-btn f-warning active" data-level="warning" data-testid="oc-filter-warning" aria-pressed="true">Warn</button>
+    <button class="filter-btn f-error active" data-level="error" data-testid="oc-filter-error" aria-pressed="true">Error</button>
 
     <div class="toolbar-spacer"></div>
 
     <button class="action-btn" id="btnCopy">Copy</button>
-    <button class="action-btn" id="btnClear">Clear</button>
+    <button class="action-btn" id="btnClear" data-testid="oc-clear">Clear</button>
   </div>
-  <div id="log"><div class="empty">No output yet.</div></div>
+  <div id="log" data-testid="oc-log"><div class="empty">No output yet.</div></div>
 
   <script>
     (function () {
@@ -131,6 +131,7 @@
           var btn = filterBtns[i];
           if (btn.getAttribute("data-level") === level) {
             btn.classList.toggle("active", levelFilters[level]);
+            btn.setAttribute("aria-pressed", levelFilters[level] ? "true" : "false");
           }
         }
         rebuildLog();
@@ -153,6 +154,7 @@
       function createEntryEl(entry) {
         var div = document.createElement("div");
         div.className = "entry " + (entry.level || "info");
+        div.setAttribute("data-testid", "oc-entry-" + (entry.level || "info"));
         var ts = document.createElement("span");
         ts.className = "ts";
         ts.textContent = "[" + (entry.timestamp || "") + "]";

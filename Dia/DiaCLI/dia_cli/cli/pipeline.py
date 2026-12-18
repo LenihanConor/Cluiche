@@ -1,6 +1,7 @@
 """dia pipeline command group."""
 import sys
 import click
+from dia_cli.utils.session_lock import with_session_lock
 from loguru import logger
 from pathlib import Path
 
@@ -13,7 +14,7 @@ _VALID_CONFIGS = {"Debug", "Release", "Both"}
 @click.option("--config", default=None, metavar="CONFIG",
               help="Build configuration: Debug, Release, or Both. Default from pipeline.toml.")
 @click.option("--target", default=None, metavar="TARGET",
-              help="Build target (googletest, cluichetest, cluicheeditor). Default from pipeline.toml.")
+              help="Build target (any [targets.*] in pipeline.toml). Default from pipeline.toml.")
 @click.option("--stage", default=None, metavar="STAGES",
               help="Comma-separated stages to run. Default: all stages for target.")
 @click.option("--force", is_flag=True, default=False,
@@ -21,6 +22,7 @@ _VALID_CONFIGS = {"Debug", "Release", "Both"}
 @click.option("--docker", is_flag=True, default=False,
               help="Re-invoke all stages inside Docker container.")
 @click.pass_context
+@with_session_lock("dia pipeline")
 def cli(ctx, config, target, stage, force, docker):
     """Run the Cluiche build pipeline."""
     if ctx.invoked_subcommand is not None:

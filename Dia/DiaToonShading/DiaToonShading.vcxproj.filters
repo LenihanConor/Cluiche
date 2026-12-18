@@ -1,0 +1,85 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClInclude Include="ToonShading.h">
+      <Filter>Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing\NoiseReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing\NoiseFixedPoints.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing\ColourReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="ToonParams.h" />
+    <ClInclude Include="Testing\SampleParams.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing\ParamsReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing\ToonGoldenHarness.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="InkParams.h" />
+    <ClInclude Include="Testing\InkReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="LineParams.h" />
+    <ClInclude Include="Testing\LineReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="BoilParams.h" />
+    <ClInclude Include="Testing\BoilReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="LightParams.h" />
+    <ClInclude Include="Testing\LightReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="HatchParams.h" />
+    <ClInclude Include="Testing\HatchReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="PaletteParams.h" />
+    <ClInclude Include="MarkParams.h" />
+    <ClInclude Include="Testing\PaletteReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing\MarkReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="OverlayParams.h" />
+    <ClInclude Include="Testing\OverlayReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="BandGradeParams.h" />
+    <ClInclude Include="GradePresetsParams.h" />
+    <ClInclude Include="Testing\GradeReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="GrainParams.h" />
+    <ClInclude Include="Testing\GrainReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="ShadowParams.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="ToonShading.cpp">
+      <Filter>Source</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="Source">
+      <UniqueIdentifier>{11111111-1111-1111-1111-311111111111}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Headers">
+      <UniqueIdentifier>{22222222-2222-2222-2222-322222222222}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Testing">
+      <UniqueIdentifier>{fd4b19e5-bbb6-47a2-97d8-9fe847300cd8}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

@@ -13,7 +13,7 @@ The application flow editor has a rich command surface — load/save manifests, 
 
 ## Goals
 
-1. Expose all 10 selected handlers through DiaEditorAPI with correct thread dispatch.
+1. Expose all 10 selected handlers through Editor Actions with correct thread dispatch.
 2. No existing WebUIBridge behaviour changes — dual-registration only.
 3. `DeregisterActionsForOwner` wired up on plugin unload.
 
@@ -264,7 +264,7 @@ returns:   { "ok": true, "hasRisk": bool, "condition"?: string, "description"?: 
 
 ## Binding Decisions
 
-No binding constraints beyond the DiaEditorAPI system spec (EAPI-001 through EAPI-009) apply.
+No binding constraints beyond the Editor Actions system spec (EAPI-001 through EAPI-009) apply.
 
 ## Open Design Questions
 

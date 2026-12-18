@@ -1,0 +1,17 @@
+{
+  "format": "cow.scenario",
+  "version": 1,
+  "id": "weather_testbed_t8_boundary",
+  "world": "coast_range",
+  "setup": [ "cow.weather.params action=set key=boundary.edge_inflow value=0" ],
+  "watch": "Edge inflow is switched off, so the map edge no longer feeds in moisture. Compare the edge cells with the interior. The comparison against an inflow-on run is made by the GoogleTest.",
+  "checks": [
+    "weather_testbed.t8.edge_on_gt_off",
+    "weather_testbed.t8.interior_tolerance",
+    "weather_testbed.t8.toggle_effective"
+  ],
+  "walkthrough": [
+    { "overlays": ["moisture", "wind"], "text": "Look along the upwind edge. With inflow off, it no longer holds extra moisture." },
+    { "overlays": ["precipitation"], "text": "The interior should look the same as with inflow on." }
+  ]
+}

@@ -5,11 +5,11 @@
 
 ## Problem Space Overview
 
-CluicheEditor needs a first-class AI assistant experience that lives inside the editor as a dockable plugin panel. The DiaEditorAPI system (Phase 2, not yet built) will expose all scriptable editor actions as MCP tool definitions — but that only solves the **tool surface**. What's missing is the **chat orchestrator**: the layer that connects a conversational LLM (Ollama, Claude, Gemini) to that tool surface, renders the conversation in the editor UI, and feeds the AI enough knowledge about the codebase that its answers and actions are accurate.
+CluicheEditor needs a first-class AI assistant experience that lives inside the editor as a dockable plugin panel. The Editor Actions system (Phase 2, not yet built) will expose all scriptable editor actions as MCP tool definitions — but that only solves the **tool surface**. What's missing is the **chat orchestrator**: the layer that connects a conversational LLM (Ollama, Claude, Gemini) to that tool surface, renders the conversation in the editor UI, and feeds the AI enough knowledge about the codebase that its answers and actions are accurate.
 
 The core loop is: user types a message → plugin sends it to an LLM with tool definitions available → LLM optionally calls tools (editor actions) → results flow back into the conversation → LLM replies. This is a standard tool-augmented LLM conversation loop, but embedded inside a C++/CEF desktop editor rather than a web app or CLI.
 
-There are three distinct design problems bundled together: (1) which LLM backends to support and how to abstract them, (2) how tool call execution flows from the LLM back into DiaEditorAPI without redundant network hops, and (3) how engine/editor knowledge is packaged into the system prompt so the AI gives accurate, project-aware answers rather than generic game-engine advice.
+There are three distinct design problems bundled together: (1) which LLM backends to support and how to abstract them, (2) how tool call execution flows from the LLM back into Editor Actions without redundant network hops, and (3) how engine/editor knowledge is packaged into the system prompt so the AI gives accurate, project-aware answers rather than generic game-engine advice.
 
 ## Existing Approaches
 
@@ -17,7 +17,7 @@ There are three distinct design problems bundled together: (1) which LLM backend
 - **OpenAI-compatible API** — Ollama exposes an OpenAI-compatible endpoint at `/v1/chat/completions`; Claude and Gemini also have compatible adapters; single client code covers all three if you target this format
 - **Claude API native** — Anthropic's `tool_use` content blocks; requires API key + internet; strongest tool-calling reliability; no local option
 - **Gemini API** — Google's function calling API; similar to Claude; requires API key; good for when user wants cloud quality without Anthropic billing
-- **MCP (Model Context Protocol)** — Anthropic's open protocol for LLM ↔ tool server communication; DiaEditorAPI Phase 2 already specced to serve `tools/list` + `tools/call` on port 7777; Ollama can connect to MCP servers natively in recent versions
+- **MCP (Model Context Protocol)** — Anthropic's open protocol for LLM ↔ tool server communication; Editor Actions Phase 2 already specced to serve `tools/list` + `tools/call` on port 7777; Ollama can connect to MCP servers natively in recent versions
 - **LangChain / LlamaIndex** — Python orchestration frameworks; heavy dependency but handle multi-step agent loops, RAG, context windows well; possible via DiaPython
 - **Embedded chat in game editors** — Unity Muse, Unreal AI Assistant, Godot Copilot all embed chat panels with project-aware context; all are cloud-only; none expose a pluggable backend
 
@@ -44,7 +44,7 @@ There are three distinct design problems bundled together: (1) which LLM backend
 
 ## Known Pitfalls (C++ / game engine context)
 
-- **Thread safety**: LLM calls are async/long-running; must not block the editor's 30hz frame loop; responses need to marshal back to the main thread for UI updates (same problem as DiaEditorAPI's EditorActionQueue)
+- **Thread safety**: LLM calls are async/long-running; must not block the editor's 30hz frame loop; responses need to marshal back to the main thread for UI updates (same problem as Editor Actions's EditorActionQueue)
 - **Token budget management**: Local Ollama models often have small context windows (4k-8k tokens); naively including all knowledge files will overflow; need to measure and trim
 - **Tool call loops**: A poorly prompted LLM can enter a tool-call loop (call → result → call → result → ...) with no termination; need a max-depth guard
 - **CEF + streaming**: SSE streaming from a C++ background thread to a React/CEF frontend requires careful IPC (postMessage or WebSocket bridge to the panel); can't call CEF JS from an arbitrary thread
@@ -58,7 +58,7 @@ There are three distinct design problems bundled together: (1) which LLM backend
 
 | Module | Relevance |
 |--------|-----------|
-| DiaEditorAPI (Phase 2) | Serves `tools/list` + `tools/call` on port 7777 — the tool surface the LLM will call; already specced |
+| Editor Actions (Phase 2) | Serves `tools/list` + `tools/call` on port 7777 — the tool surface the LLM will call; already specced |
 | DiaPython | Embedded Python runtime in the editor; can run `ollama`/`anthropic`/`google-generativeai` libs without writing C++ HTTP client |
 | DiaWebSocket | Transport for MCP server and potentially for streaming SSE proxy; already in the editor stack |
 | DiaEditor / IEditorPlugin | Chat plugin is an `IEditorPlugin` subclass; gets docked panel, lifecycle hooks, EditorModel access |
@@ -75,13 +75,13 @@ There are three distinct design problems bundled together: (1) which LLM backend
 | PD-007 C++20 | Can use `std::span`, coroutines if helpful for async streaming |
 | AED-001 DiaEditor is a pure library | Chat plugin lives in `CluicheEditor` or a new `DiaChatPlugin` Dia module, not embedded in DiaEditor |
 | AED-005 React + CEF | Chat UI must be React/TypeScript rendered in CEF; no alternative UI stack |
-| EAPI-003 AI adapter is protocol-agnostic | Plugin should not hard-code MCP format; the DiaEditorAPI manifest is the source of tool definitions |
+| EAPI-003 AI adapter is protocol-agnostic | Plugin should not hard-code MCP format; the Editor Actions manifest is the source of tool definitions |
 | EAPI-007 MCP server on port 7777 | If plugin routes through MCP, it knows the port; but direct C++ call avoids the network hop entirely |
 
 ## Open Questions for Ideation
 
 - Should the LLM client live in C++ (as part of the plugin) or in DiaPython (using existing LLM libraries)? DiaPython is already embedded and has `ollama`/`anthropic` packages available — this could be the fastest path.
-- Should the plugin call EditorActionRegistry directly (C++ call, no network) or route through the MCP server (consistent with external agent, but roundtrip to self)? This affects whether Phase 2 of DiaEditorAPI must ship before the chat plugin.
+- Should the plugin call EditorActionRegistry directly (C++ call, no network) or route through the MCP server (consistent with external agent, but roundtrip to self)? This affects whether Phase 2 of Editor Actions must ship before the chat plugin.
 - What is the minimum viable knowledge context? A single curated `editor_knowledge.md` file checked into the repo? Or a structured set of files with a defined update workflow?
 - Should the chat plugin support agentic multi-step plans (e.g. "create entity X, add component Y, set field Z") or just single-turn tool calls? Multi-step requires planning/loop logic; single-turn is simpler but less powerful.
 - How do streaming tokens from a background Python/HTTP call get to the React UI without blocking the 30hz frame loop? Is a WebSocket from C++ to CEF the right bridge, or can DiaPython call into CEF directly?

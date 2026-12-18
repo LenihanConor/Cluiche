@@ -38,19 +38,40 @@
       <Filter>ApplicationFlow\Modules</Filter>
     </ClCompile>
     <ClCompile Include="ApplicationFlow\Modules\ObservationModule.cpp">
+      <Filter>ApplicationFlow\Modules</Filter>
+    </ClCompile>
     <ClCompile Include="ApplicationFlow\Modules\EditorActionModule.cpp">
+      <Filter>ApplicationFlow</Filter>
+    </ClCompile>
     <ClCompile Include="Plugins\DiaChatPlugin\DiaChatPlugin.cpp">
+      <Filter>Plugins\DiaChatPlugin</Filter>
+    </ClCompile>
     <ClCompile Include="Plugins\DiaChatPlugin\ChatPanelBridge.cpp">
       <Filter>Plugins\DiaChatPlugin</Filter>
     </ClCompile>
-    <ClCompile Include="Plugins\DiaVisualDebuggerPlugin\DebugLayerPanelPlugin.cpp">
-      <Filter>Plugins\DiaVisualDebuggerPlugin</Filter>
+    <ClCompile Include="ApplicationFlow\Modules\EditorGateway.cpp">
+      <Filter>ApplicationFlow\Modules</Filter>
     </ClCompile>
-      <Filter>Plugins\DiaChatPlugin</Filter>
+    <ClCompile Include="ApplicationFlow\Modules\EditorGatewayModule.cpp">
+      <Filter>ApplicationFlow\Modules</Filter>
     </ClCompile>
+    <ClCompile Include="ApplicationFlow\Modules\EditorAutomation.cpp">
+      <Filter>ApplicationFlow\Modules</Filter>
+    </ClCompile>
+    <ClCompile Include="ApplicationFlow\Modules\EditorAutomationModule.cpp">
+      <Filter>ApplicationFlow\Modules</Filter>
+    </ClCompile>
+    <ClCompile Include="ApplicationFlow\EditorLaunchOptions.cpp">
       <Filter>ApplicationFlow</Filter>
     </ClCompile>
+    <ClCompile Include="ApplicationFlow\EditorReadiness.cpp">
+      <Filter>ApplicationFlow</Filter>
+    </ClCompile>
+    <ClCompile Include="ApplicationFlow\Modules\EditorReadinessModule.cpp">
       <Filter>ApplicationFlow\Modules</Filter>
+    </ClCompile>
+    <ClCompile Include="ApplicationFlow\EditorPaths.cpp">
+      <Filter>ApplicationFlow</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -73,19 +94,40 @@
       <Filter>ApplicationFlow\Modules</Filter>
     </ClInclude>
     <ClInclude Include="ApplicationFlow\Modules\ObservationModule.h">
+      <Filter>ApplicationFlow\Modules</Filter>
+    </ClInclude>
     <ClInclude Include="ApplicationFlow\Modules\EditorActionModule.h">
+      <Filter>ApplicationFlow</Filter>
+    </ClInclude>
     <ClInclude Include="Plugins\DiaChatPlugin\DiaChatPlugin.h">
+      <Filter>Plugins\DiaChatPlugin</Filter>
+    </ClInclude>
     <ClInclude Include="Plugins\DiaChatPlugin\ChatPanelBridge.h">
       <Filter>Plugins\DiaChatPlugin</Filter>
     </ClInclude>
-    <ClInclude Include="Plugins\DiaVisualDebuggerPlugin\DebugLayerPanelPlugin.h">
-      <Filter>Plugins\DiaVisualDebuggerPlugin</Filter>
+    <ClInclude Include="ApplicationFlow\Modules\EditorGateway.h">
+      <Filter>ApplicationFlow\Modules</Filter>
     </ClInclude>
-      <Filter>Plugins\DiaChatPlugin</Filter>
+    <ClInclude Include="ApplicationFlow\Modules\EditorGatewayModule.h">
+      <Filter>ApplicationFlow\Modules</Filter>
     </ClInclude>
+    <ClInclude Include="ApplicationFlow\Modules\EditorAutomation.h">
+      <Filter>ApplicationFlow\Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="ApplicationFlow\Modules\EditorAutomationModule.h">
+      <Filter>ApplicationFlow\Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="ApplicationFlow\EditorLaunchOptions.h">
       <Filter>ApplicationFlow</Filter>
     </ClInclude>
+    <ClInclude Include="ApplicationFlow\EditorReadiness.h">
+      <Filter>ApplicationFlow</Filter>
+    </ClInclude>
+    <ClInclude Include="ApplicationFlow\Modules\EditorReadinessModule.h">
       <Filter>ApplicationFlow\Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="ApplicationFlow\EditorPaths.h">
+      <Filter>ApplicationFlow</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

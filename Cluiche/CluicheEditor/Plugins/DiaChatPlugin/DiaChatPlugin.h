@@ -5,6 +5,7 @@
 #include <DiaObservation/Health/HealthReporterBase.h>
 
 #include <atomic>
+#include <mutex>
 #include <string>
 #include <thread>
 
@@ -52,9 +53,11 @@ namespace CluicheEditor
 	private:
 		void RegisterPythonModule();
 		void RegisterStubHandlers();
+		void RegisterGetStateAction();
 		void DispatchSendMessage(const std::string& text, const std::string& contextMode);
 
 		ChatPanelBridge*                            mBridge        = nullptr;
+		std::mutex                                  mBridgeMutex;  // guards mBridge against chat.get_state racing OnUnload
 		Dia::Editor::WebUIBridge*                   mWebBridge     = nullptr;
 		Dia::Editor::EditorActionQueue*             mActionQueue   = nullptr;
 		Dia::Editor::EditorActionRegistry*          mRegistry      = nullptr;

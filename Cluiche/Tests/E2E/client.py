@@ -1,4 +1,5 @@
 """DiaClient — sync WebSocket client for DiaAutomation commands."""
+import collections
 import json
 import queue
 import threading
@@ -11,7 +12,9 @@ except ImportError:
 
 
 class AutomationError(Exception):
-    pass
+    def __init__(self, message="", payload=None):
+        super().__init__(message)
+        self.payload = payload if payload is not None else {}
 
 
 class DiaClient:
@@ -36,14 +39,25 @@ class DiaClient:
         self._topic_queues: dict = {}
         self._reader_thread = None
         self._reader_stop = threading.Event()
+        self.recent_commands = collections.deque(maxlen=20)  # bounded: last send_command outcomes (evidence)
+        self._cmd_lock = threading.RLock()  # serialises send_command (responses are matched by command name)
 
-    def connect(self, timeout=60.0):
-        """Retry connection every 500ms until success or timeout."""
+    def connect(self, timeout=60.0, abort_if=None):
+        """Retry connection every 500ms until success or timeout.
+
+        abort_if — optional callable returning a reason string (or None). When it
+        returns a reason the connect fails immediately with ConnectionError, so a
+        crashed app does not cost the full timeout.
+        """
         if ws_connect is None:
             raise ImportError("websockets package is required: pip install websockets>=12.0")
         deadline = time.time() + timeout
         last_error = None
         while time.time() < deadline:
+            if abort_if is not None:
+                reason = abort_if()
+                if reason:
+                    raise ConnectionError(f"Could not connect to ws://{self.host}:{self.port}: {reason}")
             try:
                 self._ws = ws_connect(f"ws://{self.host}:{self.port}")
                 self._drain_welcome()
@@ -175,6 +189,16 @@ class DiaClient:
 
     def send_command(self, command: str, params: dict = None, timeout: float = 30.0) -> dict:
         """Send a command and return its response payload. Raises AutomationError on failure."""
+        with self._cmd_lock:
+            try:
+                result = self._send_command_locked(command, params, timeout)
+            except Exception as e:
+                self.recent_commands.append({"command": command, "params": params, "error": f"{type(e).__name__}: {e}"})
+                raise
+            self.recent_commands.append({"command": command, "params": params, "result": result})
+            return result
+
+    def _send_command_locked(self, command, params, timeout):
         if self._ws is None:
             raise RuntimeError("DiaClient is not connected")
         request = {
@@ -193,7 +217,8 @@ class DiaClient:
             if resp.get("command") != command:
                 continue  # stale response for a different command
             if not resp.get("success"):
-                raise AutomationError(resp.get("message", "unknown error"))
+                raise AutomationError(resp.get("message", "unknown error"),
+                                      payload=resp.get("payload", {}))
             return resp.get("payload", {})
         raise TimeoutError(f"No command response received for '{command}'")
 

@@ -2,6 +2,7 @@
 #include "EditorModelModule.h"
 #include "EditorViewControllerModule.h"
 #include "SplashScreenModule.h"
+#include "../EditorLaunchOptions.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -63,6 +64,9 @@ namespace Cluiche
 				if (model != nullptr)
 					model->RequestClose();
 			};
+			// Automated runs must not steal the user's focus or cover their work: see SetNativeWindowsQuiet.
+			const bool quiet = EditorLaunchOptions::Get().Automation();
+			Dia::Window::SetNativeWindowsQuiet(quiet);
 			mWindow = Dia::Window::CreateNativeWindow(settings, onClose);
 
 			if (ws.hasStoredState)
@@ -81,14 +85,25 @@ namespace Cluiche
 			}
 			else
 			{
-				// Keep editor window hidden until the React shell signals it is ready
-				ShowWindow(static_cast<HWND>(mWindow->GetSystemHandle()), SW_HIDE);
+				// Keep editor window hidden until the React shell signals it is ready. Quiet (automated) windows
+				// stay shown at the bottom of the z-order instead: the page does not run in a hidden window.
+				if (!Dia::Window::AreNativeWindowsQuiet())
+					ShowWindow(static_cast<HWND>(mWindow->GetSystemHandle()), SW_HIDE);
 			}
 
 			Dia::UICEF::EditorUISystemConfig uiConfig;
 			uiConfig.subprocessPath    = "CluicheEditor.exe";
 			uiConfig.assetBasePath     = "";
 			uiConfig.windowedRendering = true;
+			// --automation: enable DevTools in every configuration (and optional cache dir)
+			const EditorLaunchOptions& launch = EditorLaunchOptions::Get();
+			const std::string cefCache = launch.EffectiveCefCache();
+			if (launch.Automation())
+			{
+				uiConfig.remoteDebuggingPort = launch.EffectiveDevtoolsPort();
+				if (!cefCache.empty())
+					uiConfig.cachePath = cefCache.c_str();
+			}
 			mUISystem = Dia::UICEF::CreateEditorUISystem(mWindow, uiConfig);
 
 			Dia::Maths::Vector2D size = mWindow->GetSize();
@@ -111,12 +126,16 @@ namespace Cluiche
 			bool restoreMax = mRestoreMaximized;
 			mView.GetWebUIBridge()->RegisterEventHandler(
 				Dia::Core::StringCRC("shell_ready"),
-				[splashModule, win, restoreMax](const Json::Value&)
+				[this, splashModule, win, restoreMax](const Json::Value&)
 				{
+					mShellReady = true;
 					if (splashModule)
 						splashModule->Dismiss();
-					ShowWindow(static_cast<HWND>(win->GetSystemHandle()),
-						restoreMax ? SW_SHOWMAXIMIZED : SW_SHOW);
+					if (Dia::Window::AreNativeWindowsQuiet())
+						Dia::Window::ShowNativeWindowQuietly(win);
+					else
+						ShowWindow(static_cast<HWND>(win->GetSystemHandle()),
+							restoreMax ? SW_SHOWMAXIMIZED : SW_SHOW);
 				});
 
 			Dia::Window::SetNativeResizeCallback(mWindow, [win](int w, int h)
@@ -149,6 +168,9 @@ namespace Cluiche
 		{
 			if (mWindow)
 				Dia::Window::PumpNativeMessages(mWindow);
+
+			// Send queued console entries before taking the CEF lock: the sink queues them from the log drain thread.
+			mConsoleSink.Pump();
 
 			if (mUISystem)
 				mUISystem->Update();

@@ -41,8 +41,18 @@ namespace Dia::Camera3D
         }
     }
 
-    bool ViewportTransform3D::WorldToScreen(Dia::Maths::Vector3D world,
-                                            Dia::Maths::Vector2D& outScreen) const
+    ViewportTransform3D::ViewportTransform3D(const Dia::Maths::Matrix44& view,
+                                             const Dia::Maths::Matrix44& projection,
+                                             Dia::Maths::Vector2D windowSize)
+        : mViewMatrix(view)
+        , mProjectionMatrix(projection)
+        , mWindowSize(windowSize)
+    {
+    }
+
+    bool ViewportTransform3D::Project(Dia::Maths::Vector3D world,
+                                      Dia::Maths::Vector2D& outScreen,
+                                      bool& outInClip) const
     {
         // Transform to clip space: projection * view * worldPoint
         const Dia::Maths::Matrix44 viewProj = mProjectionMatrix * mViewMatrix;
@@ -51,18 +61,38 @@ namespace Dia::Camera3D
 
         if (clip.w <= 0.0f)
         {
+            outInClip = false;
             return false;
         }
 
-        // Perspective divide → NDC
+        // Clip volume (GL depth range [-1,1]): |x|,|y|,|z| <= w
+        outInClip = (clip.x >= -clip.w && clip.x <= clip.w &&
+                     clip.y >= -clip.w && clip.y <= clip.w &&
+                     clip.z >= -clip.w && clip.z <= clip.w);
+
+        // Perspective divide -> NDC
         const float ndcX = clip.x / clip.w;
         const float ndcY = clip.y / clip.w;
 
-        // NDC → screen pixels (Y-flip: NDC +1 is top, screen 0 is top)
+        // NDC -> screen pixels (Y-flip: NDC +1 is top, screen 0 is top)
         outScreen.x = (ndcX * 0.5f + 0.5f) * mWindowSize.x;
         outScreen.y = (1.0f - (ndcY * 0.5f + 0.5f)) * mWindowSize.y;
 
         return true;
+    }
+
+    bool ViewportTransform3D::WorldToScreen(Dia::Maths::Vector3D world,
+                                            Dia::Maths::Vector2D& outScreen) const
+    {
+        bool inClip = false;
+        return Project(world, outScreen, inClip);
+    }
+
+    bool ViewportTransform3D::WorldToScreenVisible(Dia::Maths::Vector3D world,
+                                                   Dia::Maths::Vector2D& outScreen) const
+    {
+        bool inClip = false;
+        return Project(world, outScreen, inClip) && inClip;
     }
 
     void ViewportTransform3D::ScreenToWorldRay(Dia::Maths::Vector2D screen,

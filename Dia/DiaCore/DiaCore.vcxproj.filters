@@ -118,6 +118,12 @@
     <Filter Include="UI">
       <UniqueIdentifier>{63d41a51-c4a5-470a-86aa-f8cd3ede1012}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{9c745873-24b3-4525-8e05-c97719183e7e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="FilePath">
+      <UniqueIdentifier>{9d30472e-a086-4043-8e0d-3a782b35b417}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Core\Assert.h">
@@ -433,9 +439,6 @@
     <ClInclude Include="Threading\Atomic.h">
       <Filter>Threading</Filter>
     </ClInclude>
-    <ClInclude Include="Threading\JobSystem.h">
-      <Filter>Threading</Filter>
-    </ClInclude>
     <ClInclude Include="Threading\Mutex.h">
       <Filter>Threading</Filter>
     </ClInclude>
@@ -675,6 +678,27 @@
     <ClInclude Include="UI\IJSBridge.h">
       <Filter>UI</Filter>
     </ClInclude>
+    <ClInclude Include="DebugDraw\CellFieldDrawRequest.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Strings\Base64.h">
+      <Filter>Strings</Filter>
+    </ClInclude>
+    <ClInclude Include="Containers\Arrays\GrowableArray.h">
+      <Filter>Containers\Arrays</Filter>
+    </ClInclude>
+    <ClInclude Include="DebugDomain\IDebugDomain.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="DebugDomain\DebugGroupAccents.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="FilePath\PathStoreConfigSerializers.h">
+      <Filter>FilePath</Filter>
+    </ClInclude>
+    <ClInclude Include="Threading\FrameRetireQueue.h">
+      <Filter>Threading</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Metadata\DescriptionRegistry.cpp">
@@ -685,6 +709,9 @@
     </ClCompile>
     <ClCompile Include="SimTime\SimTimeDomainRegistry.cpp">
       <Filter>SimTime</Filter>
+    </ClCompile>
+    <ClCompile Include="Threading\FrameRetireQueue.cpp">
+      <Filter>Threading</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

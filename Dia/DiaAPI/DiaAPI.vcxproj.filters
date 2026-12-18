@@ -37,6 +37,15 @@
     <ClInclude Include="PythonBindings\PythonBindings.h">
       <Filter>PythonBindings</Filter>
     </ClInclude>
+    <ClInclude Include="CommandRegistry\ValueParam.h">
+      <Filter>CommandRegistry</Filter>
+    </ClInclude>
+    <ClInclude Include="CommandRegistry\CommandEffect.h">
+      <Filter>CommandRegistry</Filter>
+    </ClInclude>
+    <ClInclude Include="CommandRegistry\CommandMeta.h">
+      <Filter>CommandRegistry</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CommandRegistry\CommandRegistry.cpp">
@@ -53,6 +62,12 @@
     </ClCompile>
     <ClCompile Include="PythonBindings\PythonBindings.cpp">
       <Filter>PythonBindings</Filter>
+    </ClCompile>
+    <ClCompile Include="CommandRegistry\CommandEffect.cpp">
+      <Filter>CommandRegistry</Filter>
+    </ClCompile>
+    <ClCompile Include="CommandRegistry\CommandMeta.cpp">
+      <Filter>CommandRegistry</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

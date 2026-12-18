@@ -23,7 +23,7 @@ export const useUndoStoreV2 = create<UndoStoreV2State>((set) => ({
     isDirty: false,
 
     syncFromBackend: async () => {
-        const res = await bridgeRequest('history.getState') as any;
+        const res = await bridgeRequest('history.get_state') as any;
         if (res?.ok) {
             set({ canUndo: res.canUndo ?? false, canRedo: res.canRedo ?? false, count: res.count ?? 0, isDirty: res.isDirty ?? false });
         }

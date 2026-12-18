@@ -21,7 +21,7 @@ namespace Dia
 
 			AppEditorController();
 
-			// Call after DiaEditorAPI is initialized. bridge, context, and pluginLoader must outlive this object.
+			// Call after Editor Actions is initialized. bridge, context, and pluginLoader must outlive this object.
 			// api is optional — if non-null, all 5 app_editor actions are registered.
 			void Initialize(WebUIBridge* bridge, IEditorContext* context, IPluginLoader* pluginLoader,
 			                EditorActionRegistry* api = nullptr);
@@ -36,7 +36,7 @@ namespace Dia
 			void ClearEditTarget();
 			void ClearSelection();
 
-			// Called by Task 2/3 once DiaEditorAPI exists — internal, not public API
+			// Called by Task 2/3 once Editor Actions exists — internal, not public API
 			Json::Value HandleGetActiveContext(const Json::Value& params);
 			Json::Value HandleNavigateTo(Dia::Core::StringCRC type, Dia::Core::StringCRC id);
 

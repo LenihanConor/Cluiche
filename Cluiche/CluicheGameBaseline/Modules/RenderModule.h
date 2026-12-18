@@ -8,6 +8,7 @@
 #include <DiaStreams/ServiceStreamReader.h>
 #include <DiaGraphics/Frame/FrameData.h>
 #include <DiaGraphics/Frame/RenderFence.h>
+#include <DiaCore/Threading/FrameRetireQueue.h>
 #include <DiaGraphics/Interface/ICanvas.h>
 #include <DiaGraphics3D/FrameData3D.h>
 #include <DiaAssetRuntime/Handlers/TextureHandler.h>
@@ -31,6 +32,8 @@ protected:
     void OnConnectStreams(Dia::ApplicationFlow::Application& app) override;
 
 private:
+    void DrainRetiredAssets(unsigned channel, uint64_t seqReadBeforeFetch);
+
     Dia::ApplicationFlow::StreamReader<Dia::Graphics::FrameData>               mFrameInput{this, "SimToRender"};
     Dia::ApplicationFlow::StreamReader<Dia::Graphics3D::FrameData3D>           mFrame3DInput{this, "SimToRender3D"};
     Dia::ApplicationFlow::StreamWriter<Dia::Graphics::RenderFence>             mFenceOutput{this, "RenderToSim"};

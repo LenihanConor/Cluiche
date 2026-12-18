@@ -66,15 +66,12 @@
                     ],
                     "dependencies": [
                         "EntityModule",
-                        "VisualDebuggerModule"
+                        "VisualDebuggerModule",
+                        "SimQueryHostModule"
                     ],
                     "channels": [
                         {
-                            "id": "DebugServerService",
-                            "role": "consumes"
-                        },
-                        {
-                            "id": "DebugServerPush",
+                            "id": "InspectorPublish",
                             "role": "writes"
                         }
                     ]

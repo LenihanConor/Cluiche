@@ -2,12 +2,20 @@
 // Filename: Canvas3D.cpp
 ////////////////////////////////////////////////////////////////////////////////
 #include "DiaBgfx3D/Canvas3D.h"
+#include <DiaBgfx/Resources/RenderTarget.h>
 #include "DiaBgfx3D/Resources/MaterialRegistry.h"
 #include "DiaBgfx3D/Resources/MeshGpuCache.h"
 #include "DiaBgfx3D/Renderers/MeshRenderer.h"
 #include "DiaBgfx3D/Renderers/ShadowRenderer.h"
 #include "DiaBgfx3D/Renderers/DebugGeometry3DRenderer.h"
 #include "DiaBgfx3D/MeshPassLighting.h"
+#include "DiaBgfx3D/SceneTargetRouting.h"
+#include "DiaBgfx3D/SceneTargetPresent.h"
+#include "DiaBgfx3D/RenderPipeline.h"
+#include "DiaBgfx3D/SpriteInstanceRenderer.h"
+#include "DiaBgfx3D/InstancedMeshRenderer.h"
+#include "DiaBgfx3D/HeightfieldMesh.h"
+#include "DiaBgfx3D/PostProcessStack.h"
 
 #include <DiaBgfx/Resources/ShaderProgram.h>
 #include <DiaMesh3D/Mesh3DAssetHandler.h>
@@ -24,19 +32,15 @@ namespace Dia
 {
     namespace Bgfx3D
     {
-        // View ordering (low ID = renders first):
-        //   0=bg-clear  1=shadow  2=mesh  3=debug3D  4=entity  5=debug2D  6=UI  7=ImGui
-        // Canvas base class owns views 4–7; Canvas3D owns 0–3.
+        // View ids for shadow/opaque(mesh)/debug3d come from RenderPipeline (defaults 1/2/3).
+        // Canvas base class owns views 4-8; 9 = scene present; 10-14 = empty pipeline layer views.
         static constexpr unsigned short kBackgroundClearViewId = 0;
-        static constexpr unsigned short kShadowViewId          = 1;
-        static constexpr unsigned short kMeshViewId            = 2;
-        static constexpr unsigned short kDebug3DViewId         = 3;
 
         Canvas3D::Canvas3D()
             : Dia::Bgfx::Canvas()
-            , mMeshViewId(kMeshViewId)
-            , mShadowViewId(kShadowViewId)
-            , mDebug3DViewId(kDebug3DViewId)
+            , mMeshViewId(0)
+            , mShadowViewId(0)
+            , mDebug3DViewId(0)
             , mMaterialRegistry(new MaterialRegistry())
             , mMeshGpuCache(new MeshGpuCache())
             , mMeshRenderer(nullptr)
@@ -48,11 +52,19 @@ namespace Dia
             , mDebug3DProgram(nullptr)
             , m3DInitialised(false)
         {
+            mRenderPipeline.SetDefault();
+            mShadowViewId  = mRenderPipeline.ViewIdForLayer(Dia::Core::StringCRC("shadow"));
+            mMeshViewId    = mRenderPipeline.ViewIdForLayer(Dia::Core::StringCRC("opaque"));
+            mDebug3DViewId = mRenderPipeline.ViewIdForLayer(Dia::Core::StringCRC("debug3d"));
+
             // GPU resources (ShadowRenderer's depth texture/framebuffer, shader
             // programs) are deferred to Init3DPrograms(), which runs from the
             // first StartFrame() once bgfx is initialised. Creating them here
             // would call bgfx::createTexture2D before bgfx::init (maxTextureSize
             // reports 0 -> assert). MeshRenderer is created when a handler is set.
+
+            // Count the base canvas's dynamic-texture updates (UI overlay, CellField) into our per-frame counter.
+            SetDynTexUpdateCounter(&mDynTexUpdatesThisFrame);
         }
 
         Canvas3D::~Canvas3D()
@@ -66,6 +78,9 @@ namespace Dia
             mMeshProgram             = nullptr;
             mShadowProgram           = nullptr;
             mDebug3DProgram          = nullptr;
+            mPresentProgram          = nullptr;
+            mPostCompositeProgram    = nullptr;
+            mPostStackProgram        = nullptr;
 
             delete mMeshGpuCache;
             delete mMaterialRegistry;
@@ -74,6 +89,8 @@ namespace Dia
         void Canvas3D::Shutdown()
         {
             // Destroy 3D bgfx resources BEFORE the base class calls bgfx::shutdown().
+            mPresent.Shutdown();
+            mPostRunner.Shutdown();
             delete mMeshRenderer;             mMeshRenderer             = nullptr;
             delete mShadowRenderer;           mShadowRenderer           = nullptr;
             delete mDebugGeometry3DRenderer;  mDebugGeometry3DRenderer  = nullptr;
@@ -81,6 +98,10 @@ namespace Dia
             delete mMeshProgram;    mMeshProgram    = nullptr;
             delete mShadowProgram;  mShadowProgram  = nullptr;
             delete mDebug3DProgram; mDebug3DProgram = nullptr;
+            delete mPresentProgram; mPresentProgram = nullptr;
+            delete mPostCompositeProgram; mPostCompositeProgram = nullptr;
+            delete mPostStackProgram; mPostStackProgram = nullptr;
+            mPostStackRegistered = false;
 
             if (mMeshGpuCache)
                 mMeshGpuCache->DestroyAll();
@@ -101,6 +122,37 @@ namespace Dia
                 // bg-clear view: clears colour+depth so 3D content composites onto a clean slate.
                 const uint16_t w = static_cast<uint16_t>(GetCanvasSize().X() > 0 ? GetCanvasSize().X() : 1280);
                 const uint16_t h = static_cast<uint16_t>(GetCanvasSize().Y() > 0 ? GetCanvasSize().Y() : 720);
+
+                // AC 9: If scene target was set but has no valid framebuffer (Width==0), log once
+                // and fallback to backbuffer (pass nullptr to Apply).
+                Dia::Bgfx::RenderTarget* effectiveTarget = SceneTargetRouting::EffectiveSceneTarget(mSceneTarget);
+                if (mSceneTarget && !effectiveTarget && !mWarnedUnusableSceneTarget)
+                {
+                    DIA_LOG_WARNING("BGFX", "Canvas3D: scene target has no valid framebuffer, rendering to backbuffer");
+                    mWarnedUnusableSceneTarget = true;
+                }
+
+                // Scene views follow the effective target (or the backbuffer when null). The target
+                // tracks the canvas size. CellField view 8 is owned by the base Canvas and is
+                // routed here with the rest of the scene views.
+                if (effectiveTarget)
+                    SceneTargetRouting::SyncSize(effectiveTarget, w, h);
+                SceneTargetRouting::Apply(effectiveTarget, true, kCellFieldViewId);
+
+                // Pipeline layer views that draw into the scene (sprites, decals, particles). Post (14+)
+                // and ui are not scene views: the post runner and the base Canvas own those.
+                {
+                    const uint16_t layerViews[4] = {
+                        mRenderPipeline.ViewIdForLayer(Dia::Core::StringCRC("decal")),
+                        mRenderPipeline.ViewIdForLayer(Dia::Core::StringCRC("cutout")),
+                        mRenderPipeline.ViewIdForLayer(Dia::Core::StringCRC("particles")),
+                        mRenderPipeline.ViewIdForLayer(Dia::Core::StringCRC("translucent")),
+                    };
+                    SceneTargetRouting::ApplyViews(effectiveTarget, layerViews, 4);
+                }
+
+                SubmitScenePresent(effectiveTarget, w, h);
+
                 bgfx::setViewRect(kBackgroundClearViewId, 0, 0, w, h);
                 bgfx::setViewClear(kBackgroundClearViewId, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x303030FF, 1.0f, 0);
                 bgfx::touch(kBackgroundClearViewId);
@@ -108,7 +160,129 @@ namespace Dia
                 // Entity view (kEntityViewId, now view 4) must not clear again or it
                 // would wipe 3D geometry. Canvas base DeferredInit sets it once; reset it here.
                 bgfx::setViewClear(kEntityViewId, BGFX_CLEAR_NONE);
+
+                PublishFrameMetrics(effectiveTarget);
             }
+        }
+
+        // AC 11, AC 8: publish render target bytes, dyn tex updates, and pipeline passes, then reset the per-frame counters.
+        void Canvas3D::PublishFrameMetrics(const Dia::Bgfx::RenderTarget* effectiveTarget)
+        {
+            if (mMetricRenderTargetBytes)
+                mMetricRenderTargetBytes->Set(static_cast<double>(effectiveTarget ? effectiveTarget->ByteSize() : 0u));
+            if (mMetricDynTexUpdates)
+                mMetricDynTexUpdates->Set(static_cast<double>(mDynTexUpdatesThisFrame));
+            if (mMetricPipelinePasses)
+                mMetricPipelinePasses->Set(static_cast<double>(mPipelinePassesThisFrame));
+            mDynTexUpdatesThisFrame = 0;
+            mPipelinePassesThisFrame = 0;
+        }
+
+        // Present: blit the scene target colour onto the backbuffer on view 9. The full view order
+        // (0..14: bg clear, pipeline layer views, base Canvas views 4..9) is applied every frame
+        // after the base Canvas wrote its own 4..8 order; it is cheap and survives bgfx::reset.
+        // With no scene target the resulting draw order equals the previous one (new views are empty).
+        void Canvas3D::SubmitScenePresent(Dia::Bgfx::RenderTarget* effectiveTarget, uint16_t w, uint16_t h)
+        {
+            const bool present = ShouldPresentSceneTarget(effectiveTarget != nullptr, mPresentSceneTarget, mPresent.IsInitialised());
+            // A registered post stack draws its composite on view 9, which must keep the "present" place
+            // (before the entity / UI views) even when the plain present blit is off.
+            const ViewOrder order = mRenderPipeline.BuildViewOrder(present || mPostStackRegistered, HasCellFieldRenderer());
+            if (IsCompleteViewOrder(order))
+                bgfx::setViewOrder(kViewOrderStart, static_cast<uint16_t>(kViewOrderCount), order.ids);
+            else if (!mWarnedIncompleteViewOrder)
+            {
+                mWarnedIncompleteViewOrder = true;
+                DIA_LOG_ERROR("DiaBgfx3D", "Canvas3D: pipeline view order is not a permutation of views 0..%u; order NOT applied", static_cast<unsigned>(kViewOrderCount - 1));
+            }
+
+            if (present)
+            {
+                // Post passes run only when this canvas presents the scene target (a game with its
+                // own chain opts out via SetPresentSceneTarget(false)). With no enabled pass the plan
+                // is empty and the scene colour is presented unchanged; otherwise the last pass's
+                // ping-pong target is presented through the same blit.
+                uint16_t presentTexture = effectiveTarget->ColourTextureIdx();
+                const PostPlan plan = mRenderPipeline.BuildPostPlan(true, effectiveTarget->DepthTextureIdx() != UINT16_MAX);
+                mPipelinePassesThisFrame = static_cast<uint32_t>(plan.stepCount);
+                if (plan.stepCount > 0)
+                {
+                    const uint16_t postOut = mPostRunner.Run(plan, *effectiveTarget, w, h, mRenderPipeline.GetSceneTargetConfig().hdr);
+                    if (postOut != UINT16_MAX)
+                        presentTexture = postOut;
+                }
+                bgfx::setViewFrameBuffer(kScenePresentViewId, BGFX_INVALID_HANDLE);
+                mPresent.Submit(kScenePresentViewId, presentTexture, w, h);
+                mPostOutputBound = false;
+            }
+            else if (mPostOutputTarget && mPostOutputTarget->FramebufferIdx() != UINT16_MAX)
+            {
+                // The stack's composite lands in the application's output target; follow the canvas size.
+                SceneTargetRouting::SyncSize(mPostOutputTarget, w, h);
+                bgfx::FrameBufferHandle fb;
+                fb.idx = mPostOutputTarget->FramebufferIdx();
+                bgfx::setViewFrameBuffer(kScenePresentViewId, fb);
+                mPostOutputBound = true;
+            }
+            else if (mPostOutputBound)
+            {
+                bgfx::setViewFrameBuffer(kScenePresentViewId, BGFX_INVALID_HANDLE);
+                mPostOutputBound = false;
+            }
+        }
+
+        void Canvas3D::SetPostOutputTarget(Dia::Bgfx::RenderTarget* target)
+        {
+            if (target == nullptr && mPostOutputBound)
+            {
+                // Unbind now: the caller may destroy the target right after this returns.
+                bgfx::setViewFrameBuffer(kScenePresentViewId, BGFX_INVALID_HANDLE);
+                mPostOutputBound = false;
+            }
+            mPostOutputTarget = target;
+        }
+
+        bool Canvas3D::InitPostProcessStack(PostProcessStack& stack)
+        {
+            if (!IsInitialised())
+            {
+                DIA_LOG_ERROR("BGFX", "Canvas3D::InitPostProcessStack: canvas is not initialised");
+                return false;
+            }
+            if (!mPostStackProgram)
+            {
+                mPostStackProgram = new Dia::Bgfx::ShaderProgram();
+                if (!mPostStackProgram->LoadFromPath(GetShaderRoot(), BackendDirName(), "3d/vs_post_composite.bin", "3d/fs_post_stack.bin"))
+                {
+                    DIA_LOG_ERROR("BGFX", "Canvas3D::InitPostProcessStack: failed to load the post stack composite shader");
+                    delete mPostStackProgram;
+                    mPostStackProgram = nullptr;
+                    return false;
+                }
+            }
+            if (!stack.Init(mPostStackProgram))
+                return false;
+            mPostStackRegistered = true;
+            return true;
+        }
+
+        void Canvas3D::SetSceneTarget(Dia::Bgfx::RenderTarget* target)
+        {
+            mSceneTarget = target;
+            mWarnedUnusableSceneTarget = false;
+        }
+
+        void Canvas3D::OnBgfxFrameSubmitted(uint32_t frameNumber)
+        {
+            if (mSceneTarget != nullptr)
+                mSceneTarget->OnFrameSubmitted(frameNumber);
+            if (mPostOutputTarget != nullptr)
+                mPostOutputTarget->OnFrameSubmitted(frameNumber);
+        }
+
+        Dia::Bgfx::RenderTarget* Canvas3D::GetSceneTarget() const
+        {
+            return mSceneTarget;
         }
 
         void Canvas3D::SetMetrics(Dia::Observation::Metric::Gauge* meshDrawCalls,
@@ -123,17 +297,52 @@ namespace Dia
             return mHealthReporter;
         }
 
+        const char* Canvas3D::BackendDirName() const
+        {
+            switch (GetRendererType())
+            {
+                case Dia::Bgfx::RendererType::Direct3D11: return "dx11";
+                case Dia::Bgfx::RendererType::Direct3D12: return "dx12";
+                case Dia::Bgfx::RendererType::Vulkan:     return "vulkan";
+                default:                                  return "dx11";
+            }
+        }
+
+        bool Canvas3D::InitSpriteRenderer(SpriteInstanceRenderer& renderer)
+        {
+            if (!IsInitialised())
+            {
+                DIA_LOG_ERROR("BGFX", "Canvas3D::InitSpriteRenderer: canvas is not initialised");
+                return false;
+            }
+            return renderer.InitGpu(GetShaderRoot(), BackendDirName());
+        }
+
+        bool Canvas3D::InitInstancedMeshRenderer(InstancedMeshRenderer& renderer)
+        {
+            if (!IsInitialised())
+            {
+                DIA_LOG_ERROR("BGFX", "Canvas3D::InitInstancedMeshRenderer: canvas is not initialised");
+                return false;
+            }
+            renderer.SetDependencies(mMeshGpuCache, mMaterialRegistry, mMeshHandler, mMeshRenderer);
+            return renderer.InitGpu(GetShaderRoot(), BackendDirName());
+        }
+
+        bool Canvas3D::InitHeightfieldMesh(HeightfieldMesh& mesh)
+        {
+            if (!IsInitialised())
+            {
+                DIA_LOG_ERROR("BGFX", "Canvas3D::InitHeightfieldMesh: canvas is not initialised");
+                return false;
+            }
+            return mesh.InitGpu(GetShaderRoot(), BackendDirName());
+        }
+
         void Canvas3D::Init3DPrograms()
         {
             const char* root    = GetShaderRoot();
-            const char* backend = nullptr;
-            switch (GetRendererType())
-            {
-                case Dia::Bgfx::RendererType::Direct3D11: backend = "dx11";   break;
-                case Dia::Bgfx::RendererType::Direct3D12: backend = "dx12";   break;
-                case Dia::Bgfx::RendererType::Vulkan:     backend = "vulkan"; break;
-                default:                                  backend = "dx11";   break;
-            }
+            const char* backend = BackendDirName();
 
             mMeshProgram = new Dia::Bgfx::ShaderProgram();
             if (!mMeshProgram->LoadFromPath(root, backend, "3d/vs_mesh.bin", "3d/fs_mesh.bin"))
@@ -182,6 +391,26 @@ namespace Dia
 
             m3DInitialised = true;
             mHealthReporter.SetOK();
+
+            // After SetOK so a failed present load leaves the reporter degraded.
+            // Scene-target present uses the cooked sprite pair (textured full-screen quad).
+            mPresentProgram = new Dia::Bgfx::ShaderProgram();
+            if (!mPresentProgram->Load(root, backend, "sprite", "sprite") || !mPresent.Init(mPresentProgram))
+            {
+                DIA_LOG_WARNING("DiaBgfx3D", "Canvas3D::Init3DPrograms — failed to load scene present shader; scene target will not be presented");
+                mHealthReporter.SetDegraded(Dia::Core::StringCRC("present_shader_load_failed"));
+            }
+
+            // Post passes: cooked identity composite ("post/composite"). A failure only disables
+            // the passes (the scene colour is presented unchanged).
+            mPostCompositeProgram = new Dia::Bgfx::ShaderProgram();
+            if (!mPostCompositeProgram->LoadFromPath(root, backend, "3d/vs_post_composite.bin", "3d/fs_post_composite.bin")
+                || !mPostRunner.Init()
+                || !mPostRunner.RegisterProgram(Dia::Core::StringCRC("post/composite"), mPostCompositeProgram))
+            {
+                DIA_LOG_WARNING("BGFX", "Canvas3D::Init3DPrograms - failed to set up post passes; post passes will not run");
+                mHealthReporter.SetDegraded(Dia::Core::StringCRC("post_shader_load_failed"));
+            }
             DIA_LOG_INFO("DiaBgfx3D", "Canvas3D::Init3DPrograms complete (backend=%s)", backend);
         }
 
@@ -296,6 +525,7 @@ namespace Dia
                     lighting.cameraPos[3] = 0.0f;
                 }
 
+                mLastMeshLighting = lighting;
                 mMeshRenderer->Draw(mesh3d, lighting);
 
                 if (mMetricMeshDrawCalls)

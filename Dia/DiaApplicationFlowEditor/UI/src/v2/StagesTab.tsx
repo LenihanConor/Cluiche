@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useManifestStoreV2 } from './useManifestStoreV2';
 import { useLiveStoreV2 } from './useLiveStoreV2';
 import { bridgeRequest } from './bridge';
-import type { StageV2 } from './types';
 
 const NODE_R       = 26;
 const PADDING_X    = 80;

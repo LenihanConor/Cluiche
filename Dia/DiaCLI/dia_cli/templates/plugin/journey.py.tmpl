@@ -1,0 +1,17 @@
+"""{{Name}} journey (scaffolded): load then unload the plug-in through the Plugin Browser UI using the
+standard load_and_register check. Extend with plug-in specific steps."""
+import pytest
+
+import editor_checks
+
+PLUGIN = "{{Project}}"
+PANEL_DIR = "{{Lower}}"                            # dia://plugins/<dir>/index.html (GetUIPath)
+
+pytestmark = pytest.mark.journey(plugin="{{Lower}}", checks=["load_and_register"])
+
+
+def test_load_then_unload_{{Lower}}(editor_client, editor_ui):
+    added = editor_checks.load_and_register(ui=editor_ui, client=editor_client, plugin_type=PLUGIN,
+                                            panel_dir=PANEL_DIR, get_state_cmd="{{Lower}}.get_state",
+                                            ready_testid="{{Lower}}-root")
+    assert added, "loading registered no actions"

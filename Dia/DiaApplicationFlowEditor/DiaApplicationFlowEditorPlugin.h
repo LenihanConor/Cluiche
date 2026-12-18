@@ -41,8 +41,6 @@ namespace Dia { namespace Editor {
         Json::Value HandleValidationRun(const Json::Value& data);
         Json::Value HandleTypesGet(const Json::Value& data);
         Json::Value HandleTypesRefresh(const Json::Value& data);
-        Json::Value HandleRiskCheck(const Json::Value& data);
-        Json::Value HandleRiskConfirm(const Json::Value& data);
 
         void DualRegisterActions();
 
@@ -55,7 +53,7 @@ namespace Dia { namespace Editor {
         Dia::Core::FileWatcher mFileWatcher;
         bool mSuppressFileWatchDuringSave = false;
 
-        // Path stored so React can pull it via manifest.getState after mounting
+        // Path stored so React can pull it via manifest.get_state after mounting
         Dia::Core::Containers::String512 mPendingManifestPath;
 
         // Live connection state (used by health reporter via reference)

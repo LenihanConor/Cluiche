@@ -6,7 +6,7 @@
 - Main window with a menu bar and status panel
 - Dockable panels (AI Assistant, Asset Browser, Inspector, Scene View, etc.)
 - WebUI-based plugin system for extensibility
-- `DiaEditorAPI` registry for programmatic actions (script/plugin execution)
+- `Editor Actions` registry for programmatic actions (script/plugin execution)
 
 ## Plugin Panel System
 
@@ -47,7 +47,7 @@ NotifyUIDataChanged("entity_list", json_data);
 ```
 JS receives in `window.addEventListener("entity_list_changed", handler)`.
 
-## DiaEditorAPI Action Registry
+## Editor Actions Action Registry
 
 The editor maintains a registry of **actions** — callable operations that can be triggered from scripts or the AI assistant:
 
@@ -142,7 +142,7 @@ This compiles C++, builds plugin UIs, and deploys to the editor's plugin directo
 - **F5** — Step through phase in debugger
 - **Tab** — Toggle between panels / cycle focus
 
-## DiaEditorAPI Action Catalog
+## Editor Actions Action Catalog
 
 All actions are called via `ExecuteAction(action_id, params)` from Python or `editor.executeAction()` from JS. Actions are dispatched on either `kMainThread` (mutating) or `kCallerThread` (read-only queries).
 
@@ -174,15 +174,15 @@ All actions are called via `ExecuteAction(action_id, params)` from Python or `ed
 |--------|-------------|--------|
 | `manifest.load` | Load .diaapp manifest | `path` (string, required) |
 | `manifest.save` | Save manifest to disk | — |
-| `manifest.getState` | Full manifest state (stages, PUs, streams, initialStage) | — |
-| `manifest.applyCommand` | Execute manifest edit (25+ command types) | `commandType` (string, required) |
+| `manifest.get_state` | Full manifest state (stages, PUs, streams, initialStage) | — |
+| `manifest.apply_command` | Execute manifest edit (25+ command types) | `commandType` (string, required) |
 
 ### history (3 actions)
 | Action | Description | Params |
 |--------|-------------|--------|
 | `history.undo` | Undo last manifest command | — |
 | `history.redo` | Redo last undone command | — |
-| `history.getState` | Undo/redo state (canUndo, canRedo, count) | — |
+| `history.get_state` | Undo/redo state (canUndo, canRedo, count) | — |
 
 ### validation (1 action)
 | Action | Description | Params |

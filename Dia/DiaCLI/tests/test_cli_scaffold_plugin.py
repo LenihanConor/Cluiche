@@ -17,11 +17,17 @@ from dia_cli.commands.scaffold.plugin_cmd import _derive_names, plugin
 
 def _build_fake_repo(tmp_path: Path) -> Path:
     """Create minimum fake repo for scaffold plugin."""
-    sln_dir = tmp_path / "Cluiche"
-    sln_dir.mkdir(parents=True)
-    (sln_dir / "Cluiche.sln").write_text("", encoding="utf-8")
+    real = Path(__file__).resolve().parents[3]
+    for rel in ("Cluiche/Cluiche.sln", "Cluiche/CluicheEditor/CluicheEditor.vcxproj",
+                "Cluiche/CluicheEditor/CluicheEditor.vcxproj.filters",
+                "Cluiche/Tests/E2E/plans/cluicheeditor/default.json"):
+        dest = tmp_path / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes((real / rel).read_bytes())
+    (tmp_path / "docs/specs/applications/dia/systems/diaarchitecture").mkdir(parents=True)  # sln-sync folders doc
     (tmp_path / "pipeline.toml").write_text(
-        '[deploy]\nrules = [\n  { src = "Dia/DiaPipelineEditor/UI/dist/*", dest = "$(OutDir)plugins/pipelineeditor/" },\n]\n',
+        '[targets.cluicheeditor.deploy]\nui_builds = [\n  { cwd = "Dia/DiaA/UI", cmd = "x" }\n]\n'
+        'rules = [\n  { src = "Dia/DiaPipelineEditor/UI/dist/*", dest = "$(OutDir)plugins/pipelineeditor/" },\n]\n',
         encoding="utf-8",
     )
     return tmp_path
@@ -72,145 +78,215 @@ def test_plugin_help():
 
 
 # ---------------------------------------------------------------------------
-# Dry-run tests
+# Scaffold output
 # ---------------------------------------------------------------------------
 
-class TestDryRun:
-    def test_exits_zero(self):
-        runner = CliRunner()
-        result = runner.invoke(cli, ["scaffold", "plugin", "TestPlugin", "--dry-run"])
-        assert result.exit_code == 0
-
-    def test_prints_header(self):
-        runner = CliRunner()
-        result = runner.invoke(cli, ["scaffold", "plugin", "TestPlugin", "--dry-run"])
-        assert "DiaTestPluginPlugin.h" in result.output
-
-    def test_prints_impl(self):
-        runner = CliRunner()
-        result = runner.invoke(cli, ["scaffold", "plugin", "TestPlugin", "--dry-run"])
-        assert "DiaTestPluginPlugin.cpp" in result.output
-
-    def test_prints_ui(self):
-        runner = CliRunner()
-        result = runner.invoke(cli, ["scaffold", "plugin", "TestPlugin", "--dry-run"])
-        assert "UI/index.html" in result.output
-
-    def test_prints_vcxproj(self):
-        runner = CliRunner()
-        result = runner.invoke(cli, ["scaffold", "plugin", "TestPlugin", "--dry-run"])
-        assert "DiaTestPlugin.vcxproj" in result.output
-
-    def test_prints_next_hint(self):
-        runner = CliRunner()
-        result = runner.invoke(cli, ["scaffold", "plugin", "TestPlugin", "--dry-run"])
-        assert "Cluiche.sln" in result.output
-        assert "PluginLoaderModule.cpp" in result.output
-
-    def test_creates_no_files(self, tmp_path):
-        with patch("dia_cli.commands.scaffold.plugin_cmd.find_repo_root", return_value=tmp_path):
-            runner = CliRunner()
-            result = runner.invoke(cli, ["scaffold", "plugin", "TestPlugin", "--dry-run"])
-        assert result.exit_code == 0
-        all_files = list(tmp_path.rglob("*"))
-        assert all_files == []
+EXPECTED = [
+    "DiaTestEditorPlugin.h",
+    "DiaTestEditorPlugin.cpp",
+    "dia.testeditor.architecture.module.md",
+    "DiaTestEditor.vcxproj",
+    "DiaTestEditor.vcxproj.filters",
+    "UI/package.json",
+    "UI/tsconfig.json",
+    "UI/vite.config.ts",
+    "UI/src/index.html",
+    "UI/src/main.tsx",
+    "UI/src/App.tsx",
+    "UI/src/App.test.tsx",
+    "UI/src/test/setup.ts",
+]
 
 
-# ---------------------------------------------------------------------------
-# Full-run tests
-# ---------------------------------------------------------------------------
+def _run(repo: Path, *extra: str, name="TestEditor"):
+    with patch("dia_cli.commands.scaffold.plugin_cmd.find_repo_root", return_value=repo):
+        return CliRunner().invoke(cli, ["scaffold", "plugin", name, *extra])
+
+
+def _read(repo: Path, rel: str, name="TestEditor") -> str:
+    return (repo / "Dia" / f"Dia{name}" / rel).read_text(encoding="utf-8")
+
+
+def _snapshot(root: Path):
+    return {str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
 
 class TestFullRun:
-    def _invoke(self, tmp_path: Path, name="TestEditor", layout="dockable"):
+    def test_file_set(self, tmp_path):
         repo = _build_fake_repo(tmp_path)
-        with patch("dia_cli.commands.scaffold.plugin_cmd.find_repo_root", return_value=repo):
-            runner = CliRunner()
-            args = ["scaffold", "plugin", name, "--layout", layout]
-            result = runner.invoke(cli, args)
-        return result, repo
-
-    def test_exits_zero(self, tmp_path):
-        result, _ = self._invoke(tmp_path)
+        result = _run(repo)
         assert result.exit_code == 0, result.output
+        base = repo / "Dia" / "DiaTestEditor"
+        found = sorted(str(p.relative_to(base)).replace("\\", "/") for p in base.rglob("*") if p.is_file())
+        assert found == sorted(EXPECTED)
 
-    def test_header_created(self, tmp_path):
-        _, repo = self._invoke(tmp_path)
-        assert (repo / "Dia/DiaTestEditor/DiaTestEditorPlugin.h").exists()
+    def test_tsconfig_pins_single_react_types(self, tmp_path):
+        # DiaEditorUI ships its own node_modules; without paths a fresh install drifts
+        # @types/react/csstype between the two and tsc fails inside DiaEditorUI sources.
+        repo = _build_fake_repo(tmp_path)
+        _run(repo)
+        import json
+        paths = json.loads(_read(repo, "UI/tsconfig.json"))["compilerOptions"]["paths"]
+        assert paths["react"] == ["./node_modules/@types/react"]
 
-    def test_impl_created(self, tmp_path):
-        _, repo = self._invoke(tmp_path)
-        assert (repo / "Dia/DiaTestEditor/DiaTestEditorPlugin.cpp").exists()
+    def test_plugin_content(self, tmp_path):
+        repo = _build_fake_repo(tmp_path)
+        _run(repo)
+        h = _read(repo, "DiaTestEditorPlugin.h")
+        assert "EditorPluginBase" in h
+        cpp = _read(repo, "DiaTestEditorPlugin.cpp")
+        assert 'REGISTER_EDITOR_PLUGIN(DiaTestEditorPlugin, "DiaTestEditor")' in cpp
+        assert "testeditor.get_state" in cpp
+        assert "CommandEffect::kObserve" in cpp
+        assert "DeregisterActionsForOwner" in cpp
+        assert "dia://plugins/testeditor/index.html" in cpp
+        assert "{{" not in cpp and "{{" not in h
 
-    def test_ui_created(self, tmp_path):
-        _, repo = self._invoke(tmp_path)
-        assert (repo / "Dia/DiaTestEditor/UI/index.html").exists()
+    def test_layouts(self, tmp_path):
+        repo = _build_fake_repo(tmp_path)
+        _run(repo, "--layout", "fullscreen")
+        assert "LayoutMode::kFullScreen" in _read(repo, "DiaTestEditorPlugin.cpp")
+        repo2 = _build_fake_repo(tmp_path / "b")
+        _run(repo2, "--layout", "dockable")
+        assert "LayoutMode::kDockable" in _read(repo2, "DiaTestEditorPlugin.cpp")
 
-    def test_vcxproj_created(self, tmp_path):
-        _, repo = self._invoke(tmp_path)
-        assert (repo / "Dia/DiaTestEditor/DiaTestEditor.vcxproj").exists()
+    def test_ui_has_testids_and_build(self, tmp_path):
+        repo = _build_fake_repo(tmp_path)
+        _run(repo)
+        app = _read(repo, "UI/src/App.tsx")
+        assert "data-testid" in app and "<button" in app
+        assert '"build": "tsc && vite build"' in _read(repo, "UI/package.json")
+        assert "vitest" in _read(repo, "UI/package.json")
+        assert "describe(" in _read(repo, "UI/src/App.test.tsx")
 
-    def test_filters_created(self, tmp_path):
-        _, repo = self._invoke(tmp_path)
-        assert (repo / "Dia/DiaTestEditor/DiaTestEditor.vcxproj.filters").exists()
+    def test_module_doc_frontmatter(self, tmp_path):
+        repo = _build_fake_repo(tmp_path)
+        _run(repo)
+        doc = _read(repo, "dia.testeditor.architecture.module.md")
+        assert doc.startswith("---\nschema: dia.module.v1\n")
+        assert "module_id: dia.testeditor" in doc
+        assert doc.count("---") == 2
 
-    # --- content checks ---
-
-    def test_header_has_plugin_class(self, tmp_path):
-        _, repo = self._invoke(tmp_path)
-        text = (repo / "Dia/DiaTestEditor/DiaTestEditorPlugin.h").read_text(encoding="utf-8")
-        assert "class DiaTestEditorPlugin" in text
-
-    def test_header_has_ui_path(self, tmp_path):
-        _, repo = self._invoke(tmp_path)
-        text = (repo / "Dia/DiaTestEditor/DiaTestEditorPlugin.h").read_text(encoding="utf-8")
-        assert "dia://plugins/testeditor/index.html" in text
-
-    def test_header_dockable_layout(self, tmp_path):
-        _, repo = self._invoke(tmp_path, layout="dockable")
-        text = (repo / "Dia/DiaTestEditor/DiaTestEditorPlugin.h").read_text(encoding="utf-8")
-        assert "kDockable" in text
-
-    def test_header_fullscreen_layout(self, tmp_path):
-        _, repo = self._invoke(tmp_path, name="FullEditor", layout="fullscreen")
-        text = (repo / "Dia/DiaFullEditor/DiaFullEditorPlugin.h").read_text(encoding="utf-8")
-        assert "kFullScreen" in text
-
-    def test_impl_has_register_macro(self, tmp_path):
-        _, repo = self._invoke(tmp_path)
-        text = (repo / "Dia/DiaTestEditor/DiaTestEditorPlugin.cpp").read_text(encoding="utf-8")
-        assert 'REGISTER_EDITOR_PLUGIN(DiaTestEditorPlugin, "DiaTestEditor")' in text
-
-    def test_impl_has_onload(self, tmp_path):
-        _, repo = self._invoke(tmp_path)
-        text = (repo / "Dia/DiaTestEditor/DiaTestEditorPlugin.cpp").read_text(encoding="utf-8")
-        assert "DiaTestEditorPlugin::OnLoad" in text
-
-    def test_ui_has_title(self, tmp_path):
-        _, repo = self._invoke(tmp_path)
-        text = (repo / "Dia/DiaTestEditor/UI/index.html").read_text(encoding="utf-8")
-        assert "<title>DiaTestEditor</title>" in text
-
-    def test_vcxproj_has_project_name(self, tmp_path):
-        _, repo = self._invoke(tmp_path)
-        text = (repo / "Dia/DiaTestEditor/DiaTestEditor.vcxproj").read_text(encoding="utf-8")
-        assert "<ProjectName>DiaTestEditor</ProjectName>" in text
-
-    def test_vcxproj_has_guid(self, tmp_path):
-        _, repo = self._invoke(tmp_path)
-        text = (repo / "Dia/DiaTestEditor/DiaTestEditor.vcxproj").read_text(encoding="utf-8")
-        assert "<ProjectGuid>" in text
-
-    def test_filters_has_source_filter(self, tmp_path):
-        _, repo = self._invoke(tmp_path)
-        text = (repo / "Dia/DiaTestEditor/DiaTestEditor.vcxproj.filters").read_text(encoding="utf-8")
-        assert '<Filter Include="Source">' in text
+    def test_vcxproj_lists_all_files(self, tmp_path):
+        repo = _build_fake_repo(tmp_path)
+        _run(repo)
+        proj = _read(repo, "DiaTestEditor.vcxproj")
+        assert "<ProjectName>DiaTestEditor</ProjectName>" in proj
+        assert '<ClCompile Include="DiaTestEditorPlugin.cpp" />' in proj
+        assert '<ClInclude Include="DiaTestEditorPlugin.h" />' in proj
+        assert 'None Include="dia.testeditor.architecture.module.md"' in proj
+        assert 'None Include="UI\\src\\App.tsx"' in proj
+        assert "{{" not in proj
+        filt = _read(repo, "DiaTestEditor.vcxproj.filters")
+        assert 'None Include="UI\\src\\App.test.tsx"' in filt
+        assert "{{" not in filt
 
     def test_guid_is_deterministic(self, tmp_path):
-        _, repo1 = self._invoke(tmp_path, name="Stable")
-        text1 = (repo1 / "Dia/DiaStable/DiaStable.vcxproj").read_text(encoding="utf-8")
-        # Run again in a new tmp
-        import tempfile
-        with tempfile.TemporaryDirectory() as td:
-            _, repo2 = self._invoke(Path(td), name="Stable")
-            text2 = (repo2 / "Dia/DiaStable/DiaStable.vcxproj").read_text(encoding="utf-8")
-        assert text1 == text2
+        r1 = _build_fake_repo(tmp_path / "a")
+        r2 = _build_fake_repo(tmp_path / "b")
+        _run(r1)
+        _run(r2)
+        assert _read(r1, "DiaTestEditor.vcxproj") == _read(r2, "DiaTestEditor.vcxproj")
+
+    def test_pipeline_toml_patched_and_idempotent(self, tmp_path):
+        repo = _build_fake_repo(tmp_path)
+        _run(repo)
+        text = (repo / "pipeline.toml").read_text(encoding="utf-8")
+        assert text.count('cwd = "Dia/DiaTestEditor/UI"') == 1
+        assert "node node_modules/typescript/bin/tsc && node node_modules/vite/bin/vite.js build" in text
+        assert 'src = "Dia/DiaTestEditor/UI/dist/*"' in text
+        assert 'src = "Dia/DiaTestEditor/UI/dist/assets/*"' in text
+        import tomllib
+        tomllib.loads(text)
+        _run(repo, "--force")
+        assert (repo / "pipeline.toml").read_text(encoding="utf-8") == text
+
+
+class TestDryRunAndForce:
+    def test_dry_run_lists_everything_writes_nothing(self, tmp_path):
+        repo = _build_fake_repo(tmp_path)
+        before = _snapshot(repo)
+        result = _run(repo, "--dry-run")
+        assert result.exit_code == 0, result.output
+        for rel in EXPECTED:
+            assert rel in result.output
+        assert "pipeline.toml" in result.output
+        assert _snapshot(repo) == before
+
+    def test_rerun_refuses_without_force(self, tmp_path):
+        repo = _build_fake_repo(tmp_path)
+        assert _run(repo).exit_code == 0
+        before = _snapshot(repo)
+        result = _run(repo)
+        assert result.exit_code != 0
+        assert "--force" in result.output
+        assert _snapshot(repo) == before
+
+    def test_rerun_with_force_succeeds(self, tmp_path):
+        repo = _build_fake_repo(tmp_path)
+        _run(repo)
+        target = repo / "Dia/DiaTestEditor/DiaTestEditorPlugin.h"
+        target.write_text("changed", encoding="utf-8")
+        result = _run(repo, "--force")
+        assert result.exit_code == 0, result.output
+        assert "EditorPluginBase" in target.read_text(encoding="utf-8")
+
+    def test_missing_ui_builds_writes_nothing(self, tmp_path):
+        repo = _build_fake_repo(tmp_path)
+        (repo / "pipeline.toml").write_text("[deploy]\n", encoding="utf-8")
+        before = _snapshot(repo)
+        result = _run(repo)
+        assert result.exit_code != 0
+        assert _snapshot(repo) == before
+
+
+class TestEditorWiring:
+    PROJ = "Cluiche/CluicheEditor/CluicheEditor.vcxproj"
+
+    def _wired(self, repo):
+        proj = (repo / self.PROJ).read_text(encoding="utf-8")
+        sln = (repo / "Cluiche/Cluiche.sln").read_text(encoding="utf-8")
+        plan = (repo / "Cluiche/Tests/E2E/plans/cluicheeditor/default.json").read_text(encoding="utf-8")
+        return proj, sln, plan
+
+    def test_each_edit_lands(self, tmp_path):
+        repo = _build_fake_repo(tmp_path)
+        result = _run(repo)
+        assert result.exit_code == 0, result.output
+        proj, sln, plan = self._wired(repo)
+        assert '<ClCompile Include="..\\..\\Dia\\DiaTestEditor\\DiaTestEditorPlugin.cpp" />' in proj
+        assert '<ProjectReference Include="..\\..\\Dia\\DiaTestEditor\\DiaTestEditor.vcxproj">' in proj
+        assert proj.count("$(LibOutDir)DiaTestEditor.lib;") == 2
+        assert 'Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DiaTestEditor"' in sln
+        import json
+        scenarios = json.loads(plan)["scenarios"]
+        assert "scenarios/cluicheeditor/testeditor/test_testeditor_load.py" in scenarios
+        assert scenarios[:4] == json.loads(
+            (Path(__file__).resolve().parents[3] / "Cluiche/Tests/E2E/plans/cluicheeditor/default.json")
+            .read_text(encoding="utf-8"))["scenarios"][:4]
+        journey = (repo / "Cluiche/Tests/E2E/scenarios/cluicheeditor/testeditor/test_testeditor_load.py")
+        text = journey.read_text(encoding="utf-8")
+        assert 'get_state_cmd="testeditor.get_state"' in text
+        assert 'ready_testid="testeditor-root"' in text
+        assert 'PLUGIN = "DiaTestEditor"' in text
+        assert "{{" not in text
+        compile(text, "journey", "exec")
+        assert "testeditor-root" in _read(repo, "UI/src/App.tsx").replace("{{Lower}}", "testeditor") or \
+            'data-testid="testeditor-root"' in _read(repo, "UI/src/App.tsx")
+
+    def test_idempotent_with_force(self, tmp_path):
+        repo = _build_fake_repo(tmp_path)
+        assert _run(repo).exit_code == 0
+        after_first = _snapshot(repo)
+        result = _run(repo, "--force")
+        assert result.exit_code == 0, result.output
+        assert _snapshot(repo) == after_first
+
+    def test_dry_run_lists_wiring_and_writes_nothing(self, tmp_path):
+        repo = _build_fake_repo(tmp_path)
+        before = _snapshot(repo)
+        result = _run(repo, "--dry-run")
+        assert result.exit_code == 0, result.output
+        for needle in ("CluicheEditor.vcxproj", "Cluiche.sln", "default.json", "test_testeditor_load.py"):
+            assert needle in result.output
+        assert _snapshot(repo) == before

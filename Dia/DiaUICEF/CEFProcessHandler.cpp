@@ -22,6 +22,14 @@ namespace Dia
 		{
 			command_line->AppendSwitch("disable-gpu-shader-disk-cache");
 			command_line->AppendSwitchWithValue("autoplay-policy", "no-user-gesture-required");
+
+			// Automated editor runs keep the window at the bottom of the z-order. Stop Chromium treating
+			// that (or an occluded window) as hidden, which would pause rendering and break UI journeys.
+			if (command_line->HasSwitch("automation"))
+			{
+				command_line->AppendSwitch("disable-backgrounding-occluded-windows");
+				command_line->AppendSwitch("disable-renderer-backgrounding");
+			}
 		}
 
 		void CEFProcessHandler::OnRegisterCustomSchemes(CefRawPtr<CefSchemeRegistrar> registrar)

@@ -52,7 +52,7 @@ export const ValidationBarV2: React.FC<ValidationBarV2Props> = ({ setActiveTab }
     const onFixClick = (issue: ValidationIssueV2, e: React.MouseEvent) => {
         e.stopPropagation();
         if (issue.suggestedCommand) {
-            bridgeRequest('manifest.applyCommand', issue.suggestedCommand);
+            bridgeRequest('manifest.apply_command', issue.suggestedCommand);
         }
     };
 

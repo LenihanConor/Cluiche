@@ -1,0 +1,47 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "draoi.hexworld.view",
+  "entries": [
+    {
+      "key": "transition_ms",
+      "kind": "parameter",
+      "label": "Layer transition (ms)",
+      "description": "Wall-clock crossfade between the previous and the new layer upload on a version bump. 0 snaps.",
+      "type": "float",
+      "min": 0,
+      "max": 2000,
+      "default": 0
+    },
+    {
+      "key": "shade_strength",
+      "kind": "parameter",
+      "label": "Terrain shade strength",
+      "description": "How strongly the terrain relief shading is mixed into a data layer.",
+      "type": "float",
+      "min": 0,
+      "max": 1,
+      "default": 0.5
+    },
+    {
+      "key": "overlay_alpha",
+      "kind": "parameter",
+      "label": "Overlay alpha",
+      "description": "Opacity of overlays drawn over the layer.",
+      "type": "float",
+      "min": 0,
+      "max": 1,
+      "default": 0.8
+    },
+    {
+      "key": "marker_scale",
+      "kind": "parameter",
+      "label": "Marker scale",
+      "description": "Scale of selection and overlay markers.",
+      "type": "float",
+      "min": 0.25,
+      "max": 4,
+      "default": 1
+    }
+  ]
+}

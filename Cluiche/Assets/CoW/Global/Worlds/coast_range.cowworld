@@ -1,0 +1,8 @@
+{
+  "format": "cow.world_bundle",
+  "version": 1,
+  "displayName": "Coast Range",
+  "terrain": {
+    "baked": "WorldGen/Baked/coast_range.wld.json"
+  }
+}

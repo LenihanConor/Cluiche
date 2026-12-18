@@ -29,3 +29,10 @@ dependencies:
     - dia.python
   forbidden: []
 ---
+
+## Public API
+
+- `CommandRegistry/CommandRegistry.h` - command registration and dispatch
+- `CommandRegistry/ValueParam.h` - shared parameter description
+- `CommandRegistry/CommandEffect.h` - `CommandEffect` (kUnspecified/kObserve/kControl/kDestructive), `CommandEffectToString`, `CommandRisk`, `CommandRiskCheck`; `CheckCommandRisk(name, params)` runs a command's optional `riskCheck` (JSON registry first, then CLI; throwing hook = risky)
+- `CommandRegistry/CommandMeta.h` - `CommandMeta`, `ValueParamToJson`, `ParamJsonStyle` (kCompact default / kFull), `CommandMetaToJson` (one JSON listing shape; description, category, owner, noArgs, effect, params[]). `CommandInfo` / `CommandInfoJson` hold a `CommandMeta meta` plus `riskCheck`

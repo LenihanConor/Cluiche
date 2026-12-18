@@ -1,0 +1,1873 @@
+{
+  "cases" : 
+  {
+    "pipeline/archipelago/small/seed1" : 
+    {
+      "hydro.basin_kind" : 
+      {
+        "count" : 2772,
+        "hash" : "0x6329381768730623",
+        "max" : 1,
+        "mean" : 0.02813852813852814,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0xB29161152A58AB53",
+        "max" : 1,
+        "mean" : 0.007215007215007215,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x8C015404494E47C4",
+        "max" : 1.4703513383865356,
+        "mean" : 0.22967403015447041,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.open_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x6FBBFAA4D18A2721",
+        "max" : 1,
+        "mean" : 0.72875180378190707,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0xB34BDE392D241793",
+        "max" : 3,
+        "mean" : 0.077561327561327567,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0x31637E55F1F4856F",
+        "max" : 31.572811126708984,
+        "mean" : 0.06614388093287811,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0xD546D5BF11A33C94",
+        "max" : 1,
+        "mean" : 0.14989635767616752,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x14DE10FF969115D3",
+        "max" : 0.019999999552965164,
+        "mean" : 0.0054401153185193842,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "pipeline/archipelago/small/seed2" : 
+    {
+      "hydro.basin_kind" : 
+      {
+        "count" : 2772,
+        "hash" : "0xBDCDC37A827F5B63",
+        "max" : 2,
+        "mean" : 0.022366522366522368,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0xD408532D6518B873",
+        "max" : 1,
+        "mean" : 0.01948051948051948,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x3F15E94DFD3D7739",
+        "max" : 1.472099781036377,
+        "mean" : 0.24095838361058228,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.open_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0xA295F84FF4260A5F",
+        "max" : 1,
+        "mean" : 0.72142857154038387,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0xAE5D7909934869F3",
+        "max" : 3,
+        "mean" : 0.066378066378066383,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0x227E9326F6B46606",
+        "max" : 15.03312873840332,
+        "mean" : 0.07678187130527063,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0xF3C3AA849C51FDB2",
+        "max" : 1,
+        "mean" : 0.15710228135403445,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x5B41090B1C918FE3",
+        "max" : 0.019999999552965164,
+        "mean" : 0.0056277055019166048,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "pipeline/archipelago/small/seed3" : 
+    {
+      "hydro.basin_kind" : 
+      {
+        "count" : 2772,
+        "hash" : "0x17BE27D7A144539A",
+        "max" : 1,
+        "mean" : 0.024891774891774892,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0x3503264704589E83",
+        "max" : 1,
+        "mean" : 0.010822510822510822,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x8D8DCE52F2B5E6A5",
+        "max" : 1.4703513383865356,
+        "mean" : 0.2361852599342836,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.open_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x78937425418C5258",
+        "max" : 1,
+        "mean" : 0.72615440121030739,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0x083FE1A551159643",
+        "max" : 3,
+        "mean" : 0.073593073593073599,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFCA38B89E603B209",
+        "max" : 18.100700378417969,
+        "mean" : 0.06260523651585434,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0x61A3297E565EA8A3",
+        "max" : 1,
+        "mean" : 0.15460085315148725,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0xB611F1132079742B",
+        "max" : 0.019999999552965164,
+        "mean" : 0.0055050503820030378,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "pipeline/continental/small/seed1" : 
+    {
+      "hydro.basin_kind" : 
+      {
+        "count" : 2772,
+        "hash" : "0x834F16826F42A29A",
+        "max" : 2,
+        "mean" : 0.025613275613275612,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0x198F92C7BDB671EA",
+        "max" : 1,
+        "mean" : 0.024170274170274172,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x026E3ADFA3F22B4B",
+        "max" : 1.4670346975326538,
+        "mean" : 0.33678893820203915,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.open_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x3957F07FB216F68C",
+        "max" : 1,
+        "mean" : 0.60717893229504516,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0x70B7F9F389D93EAA",
+        "max" : 3,
+        "mean" : 0.075396825396825393,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0x845226CA4777433C",
+        "max" : 28.450075149536133,
+        "mean" : 0.17302970465106021,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0x7624AA0B10A608BD",
+        "max" : 1,
+        "mean" : 0.20308758718368811,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0xCE3F606E344C3F1B",
+        "max" : 0.019999999552965164,
+        "mean" : 0.0079148627379519425,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "pipeline/continental/small/seed2" : 
+    {
+      "hydro.basin_kind" : 
+      {
+        "count" : 2772,
+        "hash" : "0x2D07D64F172772C3",
+        "max" : 1,
+        "mean" : 0.045454545454545456,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0xADB4E420A5AAF203",
+        "max" : 1,
+        "mean" : 0.005772005772005772,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x3C0BCA65C385E7F0",
+        "max" : 1.472099781036377,
+        "mean" : 0.33366457745970413,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.open_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x39454868842586D3",
+        "max" : 1,
+        "mean" : 0.62662337666638146,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0x35ED8538FACD3B83",
+        "max" : 3,
+        "mean" : 0.11255411255411256,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0x804B50FEDB4F1436",
+        "max" : 44.551216125488281,
+        "mean" : 0.14493150181240505,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0x2C6AC3B92987E8CF",
+        "max" : 1,
+        "mean" : 0.20584384413250598,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x63B2530955CC83F3",
+        "max" : 0.019999999552965164,
+        "mean" : 0.0074891773217813278,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "pipeline/continental/small/seed3" : 
+    {
+      "hydro.basin_kind" : 
+      {
+        "count" : 2772,
+        "hash" : "0x4A9E75B1BAE68873",
+        "max" : 1,
+        "mean" : 0.01948051948051948,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0x5FBD5F0A73911083",
+        "max" : 1,
+        "mean" : 0.023088023088023088,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x9746A9ADA143FFA1",
+        "max" : 1.472099781036377,
+        "mean" : 0.34380370219376521,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.open_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x5D6F4E15C2A5753B",
+        "max" : 1,
+        "mean" : 0.60216450226771367,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0x772E0EAC7D5C8743",
+        "max" : 3,
+        "mean" : 0.063852813852813856,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0x4F8CE983F0BDE19E",
+        "max" : 30.236143112182617,
+        "mean" : 0.15221374513094904,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0x72429C66DAC3521D",
+        "max" : 1,
+        "mean" : 0.20953705053222815,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x976971AAD4823433",
+        "max" : 0.019999999552965164,
+        "mean" : 0.008008657829650552,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "pipeline/default/small/seed1" : 
+    {
+      "hydro.basin_kind" : 
+      {
+        "count" : 2772,
+        "hash" : "0x834F16826F42A29A",
+        "max" : 2,
+        "mean" : 0.025613275613275612,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0x198F92C7BDB671EA",
+        "max" : 1,
+        "mean" : 0.024170274170274172,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x026E3ADFA3F22B4B",
+        "max" : 1.4670346975326538,
+        "mean" : 0.33678893820203915,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.open_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x3957F07FB216F68C",
+        "max" : 1,
+        "mean" : 0.60717893229504516,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0x70B7F9F389D93EAA",
+        "max" : 3,
+        "mean" : 0.075396825396825393,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0x845226CA4777433C",
+        "max" : 28.450075149536133,
+        "mean" : 0.17302970465106021,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0x7624AA0B10A608BD",
+        "max" : 1,
+        "mean" : 0.20308758718368811,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0xCE3F606E344C3F1B",
+        "max" : 0.019999999552965164,
+        "mean" : 0.0079148627379519425,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "pipeline/default/small/seed2" : 
+    {
+      "hydro.basin_kind" : 
+      {
+        "count" : 2772,
+        "hash" : "0x2D07D64F172772C3",
+        "max" : 1,
+        "mean" : 0.045454545454545456,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0xADB4E420A5AAF203",
+        "max" : 1,
+        "mean" : 0.005772005772005772,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x3C0BCA65C385E7F0",
+        "max" : 1.472099781036377,
+        "mean" : 0.33366457745970413,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.open_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x39454868842586D3",
+        "max" : 1,
+        "mean" : 0.62662337666638146,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0x35ED8538FACD3B83",
+        "max" : 3,
+        "mean" : 0.11255411255411256,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0x804B50FEDB4F1436",
+        "max" : 44.551216125488281,
+        "mean" : 0.14493150181240505,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0x2C6AC3B92987E8CF",
+        "max" : 1,
+        "mean" : 0.20584384413250598,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x63B2530955CC83F3",
+        "max" : 0.019999999552965164,
+        "mean" : 0.0074891773217813278,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "pipeline/default/small/seed3" : 
+    {
+      "hydro.basin_kind" : 
+      {
+        "count" : 2772,
+        "hash" : "0x4A9E75B1BAE68873",
+        "max" : 1,
+        "mean" : 0.01948051948051948,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0x5FBD5F0A73911083",
+        "max" : 1,
+        "mean" : 0.023088023088023088,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x9746A9ADA143FFA1",
+        "max" : 1.472099781036377,
+        "mean" : 0.34380370219376521,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.open_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x5D6F4E15C2A5753B",
+        "max" : 1,
+        "mean" : 0.60216450226771367,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0x772E0EAC7D5C8743",
+        "max" : 3,
+        "mean" : 0.063852813852813856,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0x4F8CE983F0BDE19E",
+        "max" : 30.236143112182617,
+        "mean" : 0.15221374513094904,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0x72429C66DAC3521D",
+        "max" : 1,
+        "mean" : 0.20953705053222815,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x976971AAD4823433",
+        "max" : 0.019999999552965164,
+        "mean" : 0.008008657829650552,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "pipeline/highlands/small/seed1" : 
+    {
+      "hydro.basin_kind" : 
+      {
+        "count" : 2772,
+        "hash" : "0x05D43616F614B193",
+        "max" : 1,
+        "mean" : 0.099567099567099568,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0x9A46F9EECA62B0D3",
+        "max" : 1,
+        "mean" : 0.007215007215007215,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x5D442031B330414C",
+        "max" : 1.472099781036377,
+        "mean" : 0.39506896566949024,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.open_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x1CB14C28B9D6BDE6",
+        "max" : 1,
+        "mean" : 0.55072150077310644,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0x427F815405559F53",
+        "max" : 3,
+        "mean" : 0.26334776334776333,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0x1DE8D20B7CAF0F29",
+        "max" : 84.774513244628906,
+        "mean" : 0.33184004535234679,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0xEC4C8B67784BB9B4",
+        "max" : 1,
+        "mean" : 0.23057313839680532,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x67A798B65BF05B1B",
+        "max" : 0.019999999552965164,
+        "mean" : 0.0090115438101203062,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "pipeline/highlands/small/seed2" : 
+    {
+      "hydro.basin_kind" : 
+      {
+        "count" : 2772,
+        "hash" : "0xDCC1424EEE803173",
+        "max" : 1,
+        "mean" : 0.091630591630591632,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0x763D7BD68652247A",
+        "max" : 1,
+        "mean" : 0.007575757575757576,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x79F24BB74D457A65",
+        "max" : 1.472099781036377,
+        "mean" : 0.38952034142024244,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.open_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0xA2DCF9F0AE6284BA",
+        "max" : 1,
+        "mean" : 0.54321789328670089,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0xCA82B479D2FD217A",
+        "max" : 3,
+        "mean" : 0.2730880230880231,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0xC2E7D4C5FBAC7034",
+        "max" : 79.593154907226562,
+        "mean" : 0.40284294139427196,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0xA33ED46DEBA8EBD1",
+        "max" : 1,
+        "mean" : 0.23449544481728843,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0xD6224A17A09D5B4B",
+        "max" : 0.019999999552965164,
+        "mean" : 0.0091702739653025701,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "pipeline/highlands/small/seed3" : 
+    {
+      "hydro.basin_kind" : 
+      {
+        "count" : 2772,
+        "hash" : "0xE05180682AEF0773",
+        "max" : 1,
+        "mean" : 0.10822510822510822,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0xBA8154F4CE21401A",
+        "max" : 1,
+        "mean" : 0.006132756132756133,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x53A4AF97184D548C",
+        "max" : 1.4687768220901489,
+        "mean" : 0.38479890451802834,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.open_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0xF0E9E5A994C5A454",
+        "max" : 1,
+        "mean" : 0.5590548340935384,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFB5DB4509FCCCADA",
+        "max" : 3,
+        "mean" : 0.30952380952380953,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0x642B5E08BC9AB634",
+        "max" : 93.000602722167969,
+        "mean" : 0.28569644801372401,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0x4F80439A66B3E667",
+        "max" : 1,
+        "mean" : 0.2237896787440794,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x53F3CBA9620BF1DB",
+        "max" : 0.019999999552965164,
+        "mean" : 0.0088383836408305657,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "scenario/flash_flood_fords/seed1" : 
+    {
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0x198F92C7BDB671EA",
+        "max" : 1,
+        "mean" : 0.024170274170274172,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0xECAFCD7B1A278326",
+        "max" : 1.3136192560195923,
+        "mean" : 0.20348570165782093,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0xE347BBF488FB8938",
+        "max" : 30.980630874633789,
+        "mean" : 0.39191145609263306,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0x23F66E27415E0C43",
+        "max" : 4,
+        "mean" : 0.15007215007215008,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0xB2FB0E8627A15CA1",
+        "max" : 0.71074789762496948,
+        "mean" : 0.0032376313852858535,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0xA28B79919F54EF91",
+        "max" : 0.87413084506988525,
+        "mean" : 0.17563042668209103,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0xA2F2C6F721A33E58",
+        "max" : 0.016563873738050461,
+        "mean" : 0.001362286577756806,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "scenario/flash_flood_fords/seed2" : 
+    {
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0xADB4E420A5AAF203",
+        "max" : 1,
+        "mean" : 0.005772005772005772,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x1E600CB713DF2A69",
+        "max" : 1.4774782657623291,
+        "mean" : 0.18973715622703752,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0x4C33E02C896EA501",
+        "max" : 58.889789581298828,
+        "mean" : 0.37305387293363546,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0xC5C146895878CC03",
+        "max" : 4,
+        "mean" : 0.1984126984126984,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0x589DFAD8E41A9571",
+        "max" : 2.4601554870605469,
+        "mean" : 0.0036716439464219547,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0xE9DF7801DDEFB335",
+        "max" : 1,
+        "mean" : 0.17774499962469201,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x4F2D885DDB3B5836",
+        "max" : 0.019999999552965164,
+        "mean" : 0.0013350074140090599,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "scenario/flash_flood_fords/seed3" : 
+    {
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0x5FBD5F0A73911083",
+        "max" : 1,
+        "mean" : 0.023088023088023088,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x85167EAEECD117CE",
+        "max" : 1.4678230285644531,
+        "mean" : 0.20702826245694622,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0xA65011C53D1E50F3",
+        "max" : 28.033435821533203,
+        "mean" : 0.3810493591930959,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0xE978B96710515513",
+        "max" : 4,
+        "mean" : 0.12698412698412698,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0x986A34013B5D26BA",
+        "max" : 1.1771771907806396,
+        "mean" : 0.0034266473378711964,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0xC2320281E44657E9",
+        "max" : 0.96284788846969604,
+        "mean" : 0.18149708583413438,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0xCDA62723D80E07FD",
+        "max" : 0.018926952034235001,
+        "mean" : 0.0013941423490656222,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "scenario/ice_age/seed1" : 
+    {
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0x198F92C7BDB671EA",
+        "max" : 1,
+        "mean" : 0.024170274170274172,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0xC3AD5FFA8FA166A9",
+        "max" : 1.2767757177352905,
+        "mean" : 0.12400537537354411,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0xD69DC408965C9426",
+        "max" : 9.705784797668457,
+        "mean" : 0.16415281626187578,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0x1F0B1C46A06E6D33",
+        "max" : 4,
+        "mean" : 0.1479076479076479,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0xA9C0D90A303849DF",
+        "max" : 0.47322303056716919,
+        "mean" : 0.0024661475158878434,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0xA250DBC3709E4F43",
+        "max" : 0.90144133567810059,
+        "mean" : 0.15586093779852209,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFFE94D277E5C765B",
+        "max" : 0.017339853569865227,
+        "mean" : 0.00080797666854552338,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "scenario/ice_age/seed2" : 
+    {
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0xADB4E420A5AAF203",
+        "max" : 1,
+        "mean" : 0.005772005772005772,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x0C7C3DB6A7A6E3FA",
+        "max" : 1.4460334777832031,
+        "mean" : 0.10784645473737738,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0xBA39A5BB02429A77",
+        "max" : 20.216682434082031,
+        "mean" : 0.16031906120532863,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0xC5C146895878CC03",
+        "max" : 4,
+        "mean" : 0.1984126984126984,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0xAD67027DD41C80FF",
+        "max" : 1.5387469530105591,
+        "mean" : 0.0025478775141301092,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0x2A4DB074139339DE",
+        "max" : 1,
+        "mean" : 0.15642321602176623,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0xB72E7A81EE904B3B",
+        "max" : 0.017339853569865227,
+        "mean" : 0.00074224940280753901,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "scenario/ice_age/seed3" : 
+    {
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0x5FBD5F0A73911083",
+        "max" : 1,
+        "mean" : 0.023088023088023088,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0xEADFFD5D45CBAA30",
+        "max" : 1.4230586290359497,
+        "mean" : 0.12497611352999145,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0x35E670060B6A11A6",
+        "max" : 9.7437448501586914,
+        "mean" : 0.16002038652332659,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0x4D6FC30A4E0B0693",
+        "max" : 4,
+        "mean" : 0.12481962481962482,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0x4986ED6D3712A8C5",
+        "max" : 0.8503262996673584,
+        "mean" : 0.0025706802256953666,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0xF8ADFE0793D8849C",
+        "max" : 1,
+        "mean" : 0.16096396817359401,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x851182CB19D4104F",
+        "max" : 0.017339853569865227,
+        "mean" : 0.00080284496194077924,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "scenario/melt_pulse/seed1" : 
+    {
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0x198F92C7BDB671EA",
+        "max" : 1,
+        "mean" : 0.024170274170274172,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x5AB275B0BE43111E",
+        "max" : 1.2800056934356689,
+        "mean" : 0.13439424961138768,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0x872614A393B89F2D",
+        "max" : 0.0011511404300108552,
+        "mean" : 4.152743254007414e-07,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0x85B5644F9E9863EA",
+        "max" : 3,
+        "mean" : 0.075036075036075039,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0xB55692C6635E88D6",
+        "max" : 0.87215256690979004,
+        "mean" : 0.0051428770346091295,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0x808B538373C8FFAA",
+        "max" : 0.97709441184997559,
+        "mean" : 0.11795734300198837,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0xAFBF744BDC94104B",
+        "max" : 0.019999999552965164,
+        "mean" : 0.0018668197381644797,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "scenario/melt_pulse/seed2" : 
+    {
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0x50CC156FE854536A",
+        "max" : 1,
+        "mean" : 0.005411255411255411,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x7A1B55CCA9746C48",
+        "max" : 1.1237605810165405,
+        "mean" : 0.10893377111243652,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0x7246A3D88E34D672",
+        "max" : 0.015213499777019024,
+        "mean" : 1.0632829368383252e-05,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0xC1B1E995A4E2E16A",
+        "max" : 3,
+        "mean" : 0.11219336219336219,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0x9BBAD3DE84A7937A",
+        "max" : 0.68920719623565674,
+        "mean" : 0.0022449632152420447,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0x94C3A4E052A5BE31",
+        "max" : 0.73156124353408813,
+        "mean" : 0.10827668710553973,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x821EA9905C9A9F94",
+        "max" : 0.019999999552965164,
+        "mean" : 0.00088160565024857313,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "scenario/melt_pulse/seed3" : 
+    {
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0x5FBD5F0A73911083",
+        "max" : 1,
+        "mean" : 0.023088023088023088,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x9D171700BBB52510",
+        "max" : 1.3045059442520142,
+        "mean" : 0.13353656885492338,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0x772E0EAC7D5C8743",
+        "max" : 3,
+        "mean" : 0.063852813852813856,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0xA41C1BD3B3EE9A1E",
+        "max" : 1.0187960863113403,
+        "mean" : 0.0044733811099979953,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0xF2CCF97C7B90412E",
+        "max" : 0.8919072151184082,
+        "mean" : 0.11921260252723963,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0xC7CD516F9A50716E",
+        "max" : 0.019999999552965164,
+        "mean" : 0.0017618205610657324,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    },
+    "scenario/wet_then_dry/seed1" : 
+    {
+      "hydro.flooded" : 
+      {
+        "count" : 2772,
+        "hash" : "0x198F92C7BDB671EA",
+        "max" : 1,
+        "mean" : 0.024170274170274172,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.glacier" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ground_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0x6708870AE10AA669",
+        "max" : 1.4194873571395874,
+        "mean" : 0.17816407081884739,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.ice" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.passability" : 
+      {
+        "count" : 2772,
+        "hash" : "0x85B5644F9E9863EA",
+        "max" : 3,
+        "mean" : 0.075036075036075039,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.river_flow" : 
+      {
+        "count" : 2772,
+        "hash" : "0xBE7D3E4B8E75E973",
+        "max" : 2.4285039901733398,
+        "mean" : 0.014985948763411455,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.soil_moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0xE688CC1057320EF7",
+        "max" : 1,
+        "mean" : 0.15720333988962407,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "hydro.surface_water" : 
+      {
+        "count" : 2772,
+        "hash" : "0xB9506D784788F5DF",
+        "max" : 0.019999999552965164,
+        "mean" : 0.0030378923842295049,
+        "min" : 0,
+        "nanCount" : 0
+      }
+    }
+  },
+  "format" : "dia.cell_layer_golden",
+  "version" : 1
+}

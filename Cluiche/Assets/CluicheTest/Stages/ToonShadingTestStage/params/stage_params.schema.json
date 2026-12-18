@@ -1,0 +1,507 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "cluichetest.toonshading_stage",
+  "entries": [
+    {
+      "key": "stage.frequency",
+      "kind": "parameter",
+      "label": "stage.frequency",
+      "description": "Height field noise frequency (cells per screen).",
+      "type": "float",
+      "min": 0.5,
+      "max": 64.0,
+      "default": 3.5
+    },
+    {
+      "key": "stage.driftX",
+      "kind": "parameter",
+      "label": "stage.driftX",
+      "description": "Noise-space drift in x per simulated tick.",
+      "type": "float",
+      "min": -0.5,
+      "max": 0.5,
+      "default": 0.011
+    },
+    {
+      "key": "stage.driftY",
+      "kind": "parameter",
+      "label": "stage.driftY",
+      "description": "Noise-space drift in y per simulated tick.",
+      "type": "float",
+      "min": -0.5,
+      "max": 0.5,
+      "default": 0.007
+    },
+    {
+      "key": "stage.octaves",
+      "kind": "parameter",
+      "label": "stage.octaves",
+      "description": "Noise octaves.",
+      "type": "int",
+      "min": 1,
+      "max": 8,
+      "default": 3
+    },
+    {
+      "key": "stage.lacunarity",
+      "kind": "parameter",
+      "label": "stage.lacunarity",
+      "description": "Frequency multiplier per octave.",
+      "type": "float",
+      "min": 1.0,
+      "max": 4.0,
+      "default": 2.0
+    },
+    {
+      "key": "stage.gain",
+      "kind": "parameter",
+      "label": "stage.gain",
+      "description": "Amplitude multiplier per octave.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.4
+    },
+    {
+      "key": "stage.ridgedMix",
+      "kind": "parameter",
+      "label": "stage.ridgedMix",
+      "description": "Blend from fbm (0) to ridged noise (1).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.4
+    },
+    {
+      "key": "stage.lightX",
+      "kind": "parameter",
+      "label": "stage.lightX",
+      "description": "Direction to the light, x.",
+      "type": "float",
+      "min": -1.0,
+      "max": 1.0,
+      "default": -0.5
+    },
+    {
+      "key": "stage.lightY",
+      "kind": "parameter",
+      "label": "stage.lightY",
+      "description": "Direction to the light, y.",
+      "type": "float",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.6
+    },
+    {
+      "key": "stage.lightZ",
+      "kind": "parameter",
+      "label": "stage.lightZ",
+      "description": "Direction to the light, z.",
+      "type": "float",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 1.0
+    },
+    {
+      "key": "stage.heightScale",
+      "kind": "parameter",
+      "label": "stage.heightScale",
+      "description": "Height to normal slope scale.",
+      "type": "float",
+      "min": 0.0,
+      "max": 2.0,
+      "default": 0.2
+    },
+    {
+      "key": "stage.isoLevel",
+      "kind": "parameter",
+      "label": "stage.isoLevel",
+      "description": "Height of the iso-line ink.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.45
+    },
+    {
+      "key": "stage.isoWidthPx",
+      "kind": "parameter",
+      "label": "stage.isoWidthPx",
+      "description": "Iso-line ink width in pixels.",
+      "type": "float",
+      "min": 0.1,
+      "max": 16.0,
+      "default": 4.0
+    },
+    {
+      "key": "stage.contourInterval",
+      "kind": "parameter",
+      "label": "stage.contourInterval",
+      "description": "Height spacing of the contour lines.",
+      "type": "float",
+      "min": 0.01,
+      "max": 0.5,
+      "default": 0.25
+    },
+    {
+      "key": "stage.contourWidthPx",
+      "kind": "parameter",
+      "label": "stage.contourWidthPx",
+      "description": "Contour line width in pixels.",
+      "type": "float",
+      "min": 0.1,
+      "max": 16.0,
+      "default": 0.8
+    },
+    {
+      "key": "stage.hatchSlopeGain",
+      "kind": "parameter",
+      "label": "stage.hatchSlopeGain",
+      "description": "How much slope raises hatch coverage.",
+      "type": "float",
+      "min": 0.0,
+      "max": 2.0,
+      "default": 0.3
+    },
+    {
+      "key": "stage.hatchPixelScale",
+      "kind": "parameter",
+      "label": "stage.hatchPixelScale",
+      "description": "World units per pixel for the hatch pattern.",
+      "type": "float",
+      "min": 0.005,
+      "max": 1.0,
+      "default": 0.05
+    },
+    {
+      "key": "stage.hatchStrength",
+      "kind": "parameter",
+      "label": "stage.hatchStrength",
+      "description": "How dark the hatch strokes make the surface.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.35
+    },
+    {
+      "key": "stage.hatchThreshold",
+      "kind": "parameter",
+      "label": "stage.hatchThreshold",
+      "description": "Ramp darkness (1 - lit) below which no hatching is drawn.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.25
+    },
+    {
+      "key": "stage.inkWeight",
+      "kind": "parameter",
+      "label": "stage.inkWeight",
+      "description": "Iso-line ink weight multiplier.",
+      "type": "float",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 1.0
+    },
+    {
+      "key": "stage.inkR",
+      "kind": "parameter",
+      "label": "stage.inkR",
+      "description": "Ink colour, red.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.05
+    },
+    {
+      "key": "stage.inkG",
+      "kind": "parameter",
+      "label": "stage.inkG",
+      "description": "Ink colour, green.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.04
+    },
+    {
+      "key": "stage.inkB",
+      "kind": "parameter",
+      "label": "stage.inkB",
+      "description": "Ink colour, blue.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.08
+    },
+    {
+      "key": "stage.paperLevel",
+      "kind": "parameter",
+      "label": "stage.paperLevel",
+      "description": "Surface level where the ramp is off, and the paper level.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.9
+    },
+    {
+      "key": "stage.primaryR",
+      "kind": "parameter",
+      "label": "stage.primaryR",
+      "description": "Palette primary colour, red.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.85
+    },
+    {
+      "key": "stage.primaryG",
+      "kind": "parameter",
+      "label": "stage.primaryG",
+      "description": "Palette primary colour, green.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.74
+    },
+    {
+      "key": "stage.primaryB",
+      "kind": "parameter",
+      "label": "stage.primaryB",
+      "description": "Palette primary colour, blue.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.45
+    },
+    {
+      "key": "stage.secondaryR",
+      "kind": "parameter",
+      "label": "stage.secondaryR",
+      "description": "Palette secondary colour, red.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.55
+    },
+    {
+      "key": "stage.secondaryG",
+      "kind": "parameter",
+      "label": "stage.secondaryG",
+      "description": "Palette secondary colour, green.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.66
+    },
+    {
+      "key": "stage.secondaryB",
+      "kind": "parameter",
+      "label": "stage.secondaryB",
+      "description": "Palette secondary colour, blue.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.38
+    },
+    {
+      "key": "stage.accentR",
+      "kind": "parameter",
+      "label": "stage.accentR",
+      "description": "Palette accent colour, red.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.76
+    },
+    {
+      "key": "stage.accentG",
+      "kind": "parameter",
+      "label": "stage.accentG",
+      "description": "Palette accent colour, green.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5
+    },
+    {
+      "key": "stage.accentB",
+      "kind": "parameter",
+      "label": "stage.accentB",
+      "description": "Palette accent colour, blue.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.36
+    },
+    {
+      "key": "stage.rampOn",
+      "kind": "parameter",
+      "label": "stage.rampOn",
+      "description": "Toggle: toon ramp lighting.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "stage.hatchOn",
+      "kind": "parameter",
+      "label": "stage.hatchOn",
+      "description": "Toggle: coverage hatching.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "stage.inkOn",
+      "kind": "parameter",
+      "label": "stage.inkOn",
+      "description": "Toggle: iso-line ink.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "stage.contoursOn",
+      "kind": "parameter",
+      "label": "stage.contoursOn",
+      "description": "Toggle: contour lines.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "stage.paletteOn",
+      "kind": "parameter",
+      "label": "stage.paletteOn",
+      "description": "Toggle: palette colour bands.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "stage.gradeOn",
+      "kind": "parameter",
+      "label": "stage.gradeOn",
+      "description": "Toggle: band saturation grade.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "stage.grainOn",
+      "kind": "parameter",
+      "label": "stage.grainOn",
+      "description": "Toggle: paper grain.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "stage.seed",
+      "kind": "parameter",
+      "label": "stage.seed",
+      "description": "Noise seed: shifts the height field by whole lattice cells per step, so each seed is a different arrangement.",
+      "type": "int",
+      "min": 0,
+      "max": 255,
+      "default": 7
+    },
+    {
+      "key": "stage.pinTime",
+      "kind": "parameter",
+      "label": "stage.pinTime",
+      "description": "Capture mode: when on, the noise time is pinnedTime exactly (no tick or wall-clock dependence). Off lets the field drift.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "stage.pinnedTime",
+      "kind": "parameter",
+      "label": "stage.pinnedTime",
+      "description": "Noise time (in drift ticks) used while pinTime is on.",
+      "type": "float",
+      "min": 0.0,
+      "max": 2000.0,
+      "default": 60.0
+    },
+    {
+      "key": "stage.warp",
+      "kind": "parameter",
+      "label": "stage.warp",
+      "description": "Domain warp strength (hides the noise lattice).",
+      "type": "float",
+      "min": 0.0,
+      "max": 2.0,
+      "default": 0.35
+    },
+    {
+      "key": "stage.seaLevel",
+      "kind": "parameter",
+      "label": "stage.seaLevel",
+      "description": "Height below which the field is flat water, inked at the coast. 0 = no water.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.38
+    },
+    {
+      "key": "stage.formLineWidthPx",
+      "kind": "parameter",
+      "label": "stage.formLineWidthPx",
+      "description": "Form-line (light terminator) ink width in pixels.",
+      "type": "float",
+      "min": 0.1,
+      "max": 16.0,
+      "default": 2.0
+    },
+    {
+      "key": "stage.waterR",
+      "kind": "parameter",
+      "label": "stage.waterR",
+      "description": "Water colour, red.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.42
+    },
+    {
+      "key": "stage.waterG",
+      "kind": "parameter",
+      "label": "stage.waterG",
+      "description": "Water colour, green.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.66
+    },
+    {
+      "key": "stage.waterB",
+      "kind": "parameter",
+      "label": "stage.waterB",
+      "description": "Water colour, blue.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.72
+    },
+    {
+      "key": "stage.heightPalette",
+      "kind": "parameter",
+      "label": "stage.heightPalette",
+      "description": "Palette by height bands (1) versus noise bands (0).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.6
+    },
+    {
+      "key": "stage.formLinesOn",
+      "kind": "parameter",
+      "label": "stage.formLinesOn",
+      "description": "Form-line ink on the light terminator.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "stage.holdOpen",
+      "kind": "parameter",
+      "label": "stage.holdOpen",
+      "description": "Keep the stage running (no pass, no budget) for a live tweak session.",
+      "type": "bool",
+      "default": false
+    }
+  ]
+}

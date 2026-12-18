@@ -1,0 +1,79 @@
+#include "{{Project}}/{{Class}}.h"
+#include <DiaEditor/Plugin/EditorPluginRegistrationMacros.h>
+#include <DiaEditor/Plugin/PluginServiceLocator.h>
+#include <DiaEditor/EditorActions/EditorActionRegistryService.h>
+#include <DiaEditor/EditorActions/EditorActionDescriptor.h>
+#include <DiaEditor/EditorActions/EditorActionRegistry.h>
+#include <DiaCore/CRC/StringCRC.h>
+#include <DiaObservation/Log/DiaLog.h>
+
+using namespace Dia::Editor;
+
+REGISTER_EDITOR_PLUGIN({{Class}}, "{{Project}}")
+
+namespace Dia::Editor {
+
+{{Class}}::{{Class}}()
+    : EditorPluginBase({
+        "{{Name}}",
+        "0.1.0",
+        "TODO: describe this plugin",
+        "{{UiPath}}",
+        Dia::Editor::LayoutMode::k{{Layout}},
+        nullptr,
+        nullptr,
+        false
+    })
+{}
+
+void {{Class}}::OnPluginLoad()
+{
+    DIA_LOG_INFO("Editor", "{{Class}}: OnPluginLoad");
+    mLoaded = true;
+
+    // UI request handler (the HTML panel posts "{{Lower}}.get_state").
+    RegisterHandler(Dia::Core::StringCRC("{{Lower}}.get_state"),
+        [this](const Json::Value& params) { return HandleGetState(params); });
+
+    // Editor action, reachable from Python and the CLI through the action registry.
+    if (GetServices() != nullptr)
+    {
+        EditorActionRegistryService* regSvc = GetServices()->GetService<EditorActionRegistryService>();
+        if (regSvc != nullptr && regSvc->GetRegistry() != nullptr)
+        {
+            EditorActionDescriptor action;
+            action.name             = Dia::Core::StringCRC("{{Lower}}.get_state");
+            action.meta.description = "Returns the current state of the {{Name}} plug-in. No params. Read-only.";
+            action.meta.category    = "{{Lower}}";
+            action.meta.owner       = "{{Class}}";
+            action.meta.effect      = Dia::API::CommandEffect::kObserve;
+            action.meta.noArgs      = true;
+            action.dispatchThread   = DispatchThread::kMainThread;
+            action.handler          = [this](const Json::Value& params) { return HandleGetState(params); };
+            regSvc->GetRegistry()->RegisterAction(action);
+        }
+    }
+}
+
+void {{Class}}::OnPluginUnload()
+{
+    DIA_LOG_INFO("Editor", "{{Class}}: OnPluginUnload");
+    mLoaded = false;
+
+    if (GetServices() != nullptr)
+    {
+        EditorActionRegistryService* regSvc = GetServices()->GetService<EditorActionRegistryService>();
+        if (regSvc != nullptr && regSvc->GetRegistry() != nullptr)
+            regSvc->GetRegistry()->DeregisterActionsForOwner(Dia::Core::StringCRC("{{Class}}"));
+    }
+}
+
+Json::Value {{Class}}::HandleGetState(const Json::Value& /*params*/)
+{
+    Json::Value state;
+    state["name"]   = "{{Project}}";
+    state["loaded"] = mLoaded;
+    return MakeSuccessResponse(state);
+}
+
+} // namespace Dia::Editor

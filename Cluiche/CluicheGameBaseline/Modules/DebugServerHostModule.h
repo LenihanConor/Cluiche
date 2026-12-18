@@ -22,14 +22,23 @@
 #include <DiaCore/SimTime/SimTimeContext.h>
 #include <DiaStreams/IStreamStore.h>
 #include <DiaStreams/EventStreamReader.h>
+#include <DiaStreams/EventStreamWriter.h>
 #include <DiaDebugServer/DebugServer.h>
+#include <DiaDebugServer/ISimRequestSink.h>
+#include <DiaDebugServer/SimHostedTypes.h>
 #include <DiaDebugServer/IDebugStateProvider.h>
 #include <DiaDebugServer/IInspectorDataSource.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <memory>
+#include <vector>
 
-#include <DiaBlackboard/BlackboardRegistry.h>
-#include "Types/DebugServerPushEvent.h"
+#include "Types/InspectorPublishEvent.h"
+#include "Types/SimAnnounceTracker.h"
+#include "Types/PerfPauseCommands.h"
+#include "Types/PerfChainCommands.h"
+#include "Types/PerfWindowCommands.h"
+#include "Types/PerfTimingPublisher.h"
+#include "Types/PerfTripPublisher.h"
 
 namespace Dia { namespace Observation { namespace Metric {
     class Gauge;
@@ -42,6 +51,7 @@ namespace Cluiche { namespace AppFlow {
 class DebugServerHostModule
     : public Dia::ApplicationFlow::MainModule
     , private Dia::DebugServer::IDebugStateProvider
+    , private Dia::DebugServer::ISimRequestSink
 {
 public:
     static const Dia::Core::StringCRC kTypeId;
@@ -57,11 +67,29 @@ public:
     // module — may be null before DoStart.
     Dia::DebugServer::DebugServer* GetServer() { return &mServer; }
 
-    // Exposes the blackboard registry owned by this module so game modules
-    // can register/unregister boards without a separate SimPU module.
-    Dia::Blackboard::BlackboardRegistry& GetBlackboardRegistry() { return mBlackboardRegistry; }
+    // Inspector data sources (IDC-003). The app wires them (see InspectorSourcesModule); this host has no
+    // domain code. Main PU only. Sources registered before DoStart activate at start; after it, at once.
+    // Returns false (and logs an error) when kMaxSources are already registered; the host keeps running.
+    static constexpr unsigned int kMaxSources = 32;
+    bool         RegisterSource(std::unique_ptr<Dia::DebugServer::IInspectorDataSource> source);
+    // Deactivates and removes the registered source publishing `topic`. False if none matches.
+    bool         UnregisterSource(const Dia::Core::StringCRC& topic);
+    unsigned int GetSourceCount() const { return static_cast<unsigned int>(mSources.size()); }
 
-    // Stream ID for the cross-PU DebugServer service.
+    // Publishes each event to `sink` with its mode preserved. The host's per-update drain of the
+    // InspectorPublish stream is this call; public and static so it can be tested against a fake sink.
+    static void ForwardInspectorPublishes(Dia::DebugServer::IInspectorPublishSink& sink,
+                                          const InspectorPublishEvent* events, unsigned int count);
+
+    // Read-only app state for sources that describe it (e.g. app.state). Valid for the module's lifetime.
+    const Dia::DebugServer::IDebugStateProvider* GetStateProvider() const { return this; }
+    // Seconds since start, for sources that timestamp events. Valid for the module's lifetime.
+    const double* GetUptimeSecsPtr() const { return &mUptimeSecs; }
+
+    // Stream ID for the cross-PU DebugServer service. Kept for Main/Render-PU readers and for the CluicheTest
+    // SimPU reader CellLayersViewerTestStageModule. SimPU baseline modules must NOT read it: they publish over
+    // the InspectorPublish stream (precommit rule: no DebugServer in Cluiche/CluicheGameBaseline/Modules SimPU
+    // modules; Main/Render host modules are allow-listed in precommit_cmd.py).
     static constexpr const char* kServiceStreamId = "DebugServerService";
 
 protected:
@@ -90,8 +118,38 @@ protected:
         const void* bytes,
         size_t size) override;
 
+    // ISimRequestSink — posts a sim-hosted request onto the SimQueryRequest EventStream
+    // (Main -> Sim). False if the stream is not connected or rejected the event.
+    bool PostRequest(const Dia::DebugServer::SimRequestEvent& request) override;
+
+    // Handles one SimQueryReply event (registration side channel + announcement resync, else CompleteSimReply).
+    // nowMs is a monotonic millisecond clock.  Exposed to derived test doubles.
+    // senderCrc is the stream envelope's sender (0 = unknown, never guarded). The first sender of an announcement
+    // owns the sim-hosted name table; announcements from any other sender are ignored with an Error (one host per app).
+    void HandleSimReply(const Dia::DebugServer::SimReplyEvent& reply, uint64_t nowMs, unsigned int senderCrc = 0);
+
+    // Registers the five Main-side announce metrics (announce_overflow lives on SimQueryHostModule). Called from DoStart.
+    void RegisterAnnounceMetrics();
+    // Publishes tracker counter deltas to the registry. Called once per update.
+    void PublishAnnounceMetrics();
+    uint32_t IgnoredForeignAnnounceCount() const { return mForeignAnnounceIgnored; }
+
+    // Times out a stalled resync staging.  Called once per update.
+    void TickAnnounce(uint64_t nowMs);
+
+    const SimAnnounceTracker& GetAnnounceTracker() const { return mAnnounce; }
+
 private:
+    void RequestResync();
+    void InstallStagedSet();
+    static uint64_t SteadyNowMs();
+
     void QueryMemory();
+
+    // Drains SimQueryReply (Sim -> Main). Reply requestId 0 is a registration message
+    // (Types/SimRegistrationMessage.h) -> RegisterSimHosted / UnregisterSimHosted; any other
+    // reply -> DebugServer::CompleteSimReply. Runs on Main before mServer.Tick().
+    void DrainSimReplies();
 
     Dia::DebugServer::DebugServer mServer;
     Dia::DebugServer::DebugServer* mServerPtr = nullptr;
@@ -112,22 +170,63 @@ private:
     Dia::Observation::Metric::Gauge*     mMetricConnections   = nullptr;
     Dia::Observation::Metric::Gauge*     mMetricSubscriptions = nullptr;
     Dia::Observation::Metric::Counter*   mMetricMessagesSent  = nullptr;
+    Dia::Observation::Metric::Counter*   mMetricInspectorPublishes = nullptr;  // SimPU publishes forwarded to the server
+    Dia::Observation::Metric::Gauge*     mMetricInspectorSources   = nullptr;  // registered inspector data sources
     Dia::Observation::Metric::Histogram* mMetricTickMs        = nullptr;
     int                                  mPrevMessagesSent    = 0;
 
-    // Inspector data sources — created in DoStart, activated, ticked, deactivated.
-    static constexpr unsigned int kSourceCount = 5;
-    std::unique_ptr<Dia::DebugServer::IInspectorDataSource> mSources[kSourceCount];
+    // Announcement resync metrics (counters mirror the SimAnnounceTracker's cumulative counts).
+    Dia::Observation::Metric::Counter*   mMetricAnnounceGaps     = nullptr;
+    Dia::Observation::Metric::Counter*   mMetricDigestMismatches = nullptr;
+    Dia::Observation::Metric::Counter*   mMetricResyncsRequested = nullptr;
+    Dia::Observation::Metric::Counter*   mMetricResyncsCompleted = nullptr;
+    Dia::Observation::Metric::Counter*   mMetricResyncTimeouts   = nullptr;
+    uint32_t mPrevGaps = 0, mPrevMismatches = 0, mPrevRequested = 0, mPrevCompleted = 0, mPrevTimeouts = 0;
 
-    // Single reader for all SimPU→MainPU debug push events.
-    // EntityInspectorModule and AIInspectorModule both write to this stream;
-    // DebugServerHostModule forwards each event without knowing the sender.
-    Dia::ApplicationFlow::EventStreamReader<DebugServerPushEvent> mDebugPushReader{
-        this, Dia::Core::StringCRC("DebugServerPush")};
+    // Second-host guard: the sender of the first announcement owns the table.
+    unsigned int mAnnounceOwnerCrc       = 0;
+    unsigned int mLoggedForeignCrc       = 0;
+    uint32_t     mForeignAnnounceIgnored = 0;
 
-    // Blackboard registry owned here (MainPU); game modules register/unregister
-    // boards via GetBlackboardRegistry(). mSources[4] polls this directly.
-    Dia::Blackboard::BlackboardRegistry mBlackboardRegistry;
+    // Inspector data sources: registered by the app, activated at DoStart, ticked every update,
+    // deactivated at DoStop (kept registered across a host stop/start).
+    std::vector<std::unique_ptr<Dia::DebugServer::IInspectorDataSource>> mSources;
+    bool mSourcesActive = false;
+
+    // Single reader for all SimPU→MainPU inspector publishes. Sim-side modules (Entity, AI, ...) write
+    // InspectorPublishEvent to this stream; the host forwards each to the server without knowing the sender.
+    Dia::ApplicationFlow::EventStreamReader<InspectorPublishEvent> mInspectorPublishReader{
+        this, Dia::Core::StringCRC("InspectorPublish")};
+    uint64_t mInspectorPublishCount = 0;   // events forwarded to the server in total
+
+    // Sim-hosted queries: Main -> Sim requests, Sim -> Main replies (and name registrations).
+    // Counterpart on the SimPU is SimQueryHostModule.
+    Dia::ApplicationFlow::EventStreamWriter<Dia::DebugServer::SimRequestEvent> mSimRequests{
+        this, Dia::Core::StringCRC("SimQueryRequest")};
+    Dia::ApplicationFlow::EventStreamReader<Dia::DebugServer::SimReplyEvent> mSimReplies{
+        this, Dia::Core::StringCRC("SimQueryReply")};
+
+    // Announcement resync state machine (Main thread only; no locking).
+    SimAnnounceTracker mAnnounce;
+    // Decode target for the help carried by register/replay messages (~7 KB): allocated once, reused per message.
+    std::unique_ptr<Dia::DebugServer::SimHelpStored> mParsedHelp;
+
+    // perf.window / perf.frame (all builds).  Created once and kept across stop/start: it owns a reader on
+    // $perfcoarse, which has no unregister, and the store only has 2 reader slots.
+    std::unique_ptr<PerfWindowCommands> mPerfWindowCommands;
+    // perf.chain (all builds): reader on $perfspans plus a bounded span history; kept across stop/start like the above.
+    std::unique_ptr<PerfChainCommands> mPerfChainCommands;
+    // perf.timing push (all builds, 10 Hz, only while a client is subscribed).  Reads the assembler above.
+    std::unique_ptr<DebugServerPerfTimingSink> mPerfTimingSink;
+    std::unique_ptr<PerfTimingPublisher>       mPerfTimingPublisher;
+    // Perf Inspector task 3b: "perf.trip" ordered topic. The publisher (and its $perftrips reader) is created once
+    // and kept across stop/start; only the sink (bound to mServer) is recreated.
+    std::unique_ptr<PerfTripPublisher>         mPerfTripPublisher;
+    std::unique_ptr<DebugServerPerfTripSink>   mPerfTripSink;
+#ifdef _DEBUG
+    // perf.pause / perf.resume / perf.resume_all (Debug only; declared last so it is destroyed before mServer).
+    std::unique_ptr<PerfPauseCommands> mPerfPauseCommands;
+#endif
 };
 
 } } // namespace Cluiche::AppFlow

@@ -1,0 +1,8 @@
+{
+  "format": "dia.toon_palette_params",
+  "version": 1,
+  "palette.noiseScale": 1.6,
+  "palette.secondaryThreshold": 0.5,
+  "palette.accentThreshold": 0.7,
+  "palette.edgeSoftness": 0.015
+}

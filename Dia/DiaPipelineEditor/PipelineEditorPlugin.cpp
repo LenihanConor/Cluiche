@@ -5,6 +5,11 @@
 #include "DiaPipelineEditor/Internal/PipelineTargetParser.h"
 #include <DiaEditor/Plugin/EditorPluginRegistrationMacros.h>
 #include <DiaEditor/UI/WebUIBridge.h>
+#include <DiaEditor/Plugin/PluginServiceLocator.h>
+#include <DiaEditor/EditorActions/EditorActionRegistryService.h>
+#include <DiaEditor/EditorActions/EditorActionRegistry.h>
+#include <DiaEditor/EditorActions/EditorActionDescriptor.h>
+#include <DiaAPI/CommandRegistry/CommandRegistry.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>
@@ -116,10 +121,47 @@ void PipelineEditorPlugin::OnPluginLoad()
 	mHistoryStore->Initialize();
 
 	RegisterCommands();
+	RegisterGetStateAction();
+}
+
+// <prefix>.get_state (read-only): the minimum the F7 smoke journey asserts.
+void PipelineEditorPlugin::RegisterGetStateAction()
+{
+	if (GetServices() == nullptr)
+		return;
+	Dia::Editor::EditorActionRegistryService* regSvc =
+		GetServices()->GetService<Dia::Editor::EditorActionRegistryService>();
+	if (regSvc == nullptr || regSvc->GetRegistry() == nullptr)
+		return;
+
+	Dia::Editor::EditorActionDescriptor getState;
+	getState.name = Dia::Core::StringCRC("pipeline.get_state");
+	getState.meta.description = "Returns { loaded, project_loaded, build_running } for the Pipeline Editor. Read-only; used by the editor smoke journey.";
+	getState.meta.category = "pipeline";
+	getState.meta.owner = "DiaPipelineEditor";
+	getState.meta.effect = Dia::API::CommandEffect::kObserve;
+	getState.dispatchThread = Dia::Editor::DispatchThread::kMainThread;
+	getState.handler = [this](const Json::Value& /*data*/) -> Json::Value
+	{
+		Json::Value result;
+		result["loaded"] = true;
+		result["project_loaded"] = mDiagamePath[0] != '\0';
+		result["build_running"] = (mBuildManager != nullptr) && mBuildManager->IsBuildRunning();
+		return result;
+	};
+	regSvc->GetRegistry()->RegisterAction(getState);
 }
 
 void PipelineEditorPlugin::OnPluginUnload()
 {
+	if (GetServices() != nullptr)
+	{
+		Dia::Editor::EditorActionRegistryService* regSvc =
+			GetServices()->GetService<Dia::Editor::EditorActionRegistryService>();
+		if (regSvc != nullptr && regSvc->GetRegistry() != nullptr)
+			regSvc->GetRegistry()->DeregisterActionsForOwner(Dia::Core::StringCRC("DiaPipelineEditor"));
+	}
+
 	CleanupLaunchProcess();
 
 	if (mHistoryStore)

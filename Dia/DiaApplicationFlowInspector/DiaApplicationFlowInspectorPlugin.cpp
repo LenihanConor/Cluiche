@@ -102,7 +102,7 @@ namespace Dia { namespace Editor {
             if (GetBridge())
                 GetBridge()->NotifyUIDataChanged("live.event", d);
             if (mMetricEventsTotal) mMetricEventsTotal->Inc();
-        });
+        }, TopicRetention::kOrdered);
 
         Dia::Observation::Health::HealthRegistry::Instance().Register(&mHealthReporter);
     }

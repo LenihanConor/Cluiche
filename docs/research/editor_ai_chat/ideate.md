@@ -9,7 +9,7 @@
 **Size:** S
 **Description:** A dockable React panel with a message input, conversation list, and streaming token display. Connects to Ollama only via DiaPython (`ollama` library). No tool calling — the AI answers questions but cannot execute editor actions. Includes model discovery (pulls `/api/tags` to show available local models) and graceful "Ollama not running" degradation state.
 
-This is the thinnest possible slice that proves the UI pipeline: streaming tokens from a background Python thread into a CEF React panel. It does not depend on DiaEditorAPI Phase 1 or Phase 2 at all.
+This is the thinnest possible slice that proves the UI pipeline: streaming tokens from a background Python thread into a CEF React panel. It does not depend on Editor Actions Phase 1 or Phase 2 at all.
 
 **Primary value:** Proves the streaming IPC path from DiaPython → C++ main thread → CEF JS without building anything irreversible.
 
@@ -18,11 +18,11 @@ This is the thinnest possible slice that proves the UI pipeline: streaming token
 ### Candidate 2: Python-Orchestrated Chat + Direct Tool Execution
 **Home module/system:** New `DiaChatPlugin` editor plugin + thin Python orchestrator script
 **Size:** M
-**Description:** DiaPython hosts a Python orchestrator (`dia_chat.py`) that manages the full LLM conversation loop: sends messages with tool definitions derived from DiaEditorAPI's manifest, receives `tool_call` responses, executes them via a direct C++ bridge to `DiaEditorAPI::ExecuteAction()`, feeds results back to the LLM, and streams the final reply to the React panel.
+**Description:** DiaPython hosts a Python orchestrator (`dia_chat.py`) that manages the full LLM conversation loop: sends messages with tool definitions derived from Editor Actions's manifest, receives `tool_call` responses, executes them via a direct C++ bridge to `Editor Actions ExecuteAction()`, feeds results back to the LLM, and streams the final reply to the React panel.
 
-Backend abstraction uses the OpenAI-compatible API endpoint, which Ollama exposes at `/v1/chat/completions`. Claude is supported via `anthropic` SDK (thin adapter); Gemini via `google-generativeai` (thin adapter). Switching backends is a config change, not a code change. Tool definitions are derived at startup from the DiaEditorAPI manifest — no hardcoding.
+Backend abstraction uses the OpenAI-compatible API endpoint, which Ollama exposes at `/v1/chat/completions`. Claude is supported via `anthropic` SDK (thin adapter); Gemini via `google-generativeai` (thin adapter). Switching backends is a config change, not a code change. Tool definitions are derived at startup from the Editor Actions manifest — no hardcoding.
 
-Single-step tool calls only (one round of tool use per user message). Includes inline tool call display in the chat UI (shows "→ calling `entity.create`" with params before the final reply). Depends on DiaEditorAPI Phase 1 (`ExecuteAction()` available) but not Phase 2 (no MCP server needed).
+Single-step tool calls only (one round of tool use per user message). Includes inline tool call display in the chat UI (shows "→ calling `entity.create`" with params before the final reply). Depends on Editor Actions Phase 1 (`ExecuteAction()` available) but not Phase 2 (no MCP server needed).
 
 **Primary value:** Full tool-augmented chat inside CluicheEditor. User can say "open project X" and it happens. Ollama-first, cloud backends available as fallback with no architecture change.
 
@@ -44,7 +44,7 @@ Tighter editor integration (no Python GIL contention, no subprocess startup cost
 **Size:** L
 **Description:** Extends C2 with a planning/execution loop: the AI can chain multiple tool calls in a single user request ("create entity Hero, add SpriteComponent, set position to 100,200"). The orchestrator executes tool calls in sequence, feeding each result back before deciding the next step, up to a configurable `max_steps` guard (default 10). Includes a user approval gate — before executing any destructive action, the panel shows a confirmation card.
 
-Requires more sophisticated prompt engineering (system prompt must explain the multi-step pattern), a step counter, and UI for showing a running action log. Also requires that DiaEditorAPI actions have a `destructive` flag so the approval gate knows what to guard.
+Requires more sophisticated prompt engineering (system prompt must explain the multi-step pattern), a step counter, and UI for showing a running action log. Also requires that Editor Actions actions have a `destructive` flag so the approval gate knows what to guard.
 
 **Primary value:** "Do X for me" workflows instead of just "what is X" answers. Meaningful for complex editor tasks that currently require many manual steps.
 
@@ -70,7 +70,7 @@ This work is useful regardless of which chat plugin candidate is chosen, and reg
 
 Adds a polished tool transparency UX to C2: each tool call is shown inline in the conversation as a collapsible card (`→ entity.create {name: "Hero", template: "base"}`) with a result badge (✓ / ✗). The system prompt is assembled dynamically from the `ai_context/` files at plugin startup with token budget management. Backend selector (Ollama / Claude / Gemini) is a dropdown in the panel header, with the active model shown. Session history is persisted per `.cluicheproj` project file so conversations survive editor restarts.
 
-Depends on DiaEditorAPI Phase 1. Does not need Phase 2. Ships before external MCP agents — the chat plugin is the first real user of the tool surface.
+Depends on Editor Actions Phase 1. Does not need Phase 2. Ships before external MCP agents — the chat plugin is the first real user of the tool surface.
 
 **Primary value:** The complete editor AI experience in one deliverable: accurate answers, editor action execution, and a UI that makes the AI's behaviour transparent and trustworthy.
 

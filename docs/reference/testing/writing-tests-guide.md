@@ -226,10 +226,25 @@ TEST(DynamicArrayDeathTest, At_OutOfBounds_Asserts)
 
 ## Test Organization
 
+### Where Tests Live: Layer, Suite, Project
+
+Tests are split into one exe per layer. A test goes in the suite of the highest layer its includes reach (a Dia test never includes Draoi or an app). The suites in `pipeline.toml` are the source of truth; `dia docs test-scaffold` and `dia docs vcxproj-add` use them.
+
+| Layer (`--layer`) | Suite exe | Project (`dia docs vcxproj-add <Project>`) | `tests_dir` | Owns |
+|---|---|---|---|---|
+| `dia` | `DiaTests` | `DiaTests` | `Dia/Tests/DiaTests/` | `Dia/` |
+| `draoi` | `DraoiTests` | `DraoiTests` | `Draoi/Tests/DraoiTests/` | `Draoi/` |
+| `cow` | `CoWTests` | `CoWTests` | `Cluiche/CoW/Tests/` | `Cluiche/CoW/`, `Draoi/HexWorldCoW` |
+| `cluiche` | `CluicheTests` | `CluicheTests` | `Cluiche/Tests/CluicheTests/` | other `Cluiche/` apps and the game baseline |
+
+Shared pieces: `Dia/Tests/GoogleTestsMain/` (main, `pch`, `Dia::Testing::RepoPath`, fake canvas and input) and `Dia/Tests/Contracts/` (debug-panel and value-tooltip goldens). Reusable helpers for a Dia module live in `<Module>/Testing/`. Read committed files with `Dia::Testing::RepoPath("relative/from/repo/root")`, never an absolute path.
+
+**While iterating**, scope the run: `dia run googletest --layer dia` (comma list or repeat for several), or just `--filter="MyTest*"`, which routes to the owning suite from the index. Run the full `dia run googletest` once at close-out. Both forms keep working; `--layer` is optional.
+
 ### File Structure
 
 ```
-Cluiche/Tests/GoogleTests/
+Dia/Tests/DiaTests/
 ├── Core/
 │   └── Containers/
 │       ├── TestDynamicArray.cpp

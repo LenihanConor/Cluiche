@@ -1,0 +1,14 @@
+{
+  "format": "cow.scenario",
+  "version": 1,
+  "id": "weather_testbed_t9_determinism",
+  "world": "coast_range",
+  "setup": [],
+  "watch": "The weather has no randomness: the same world and parameters always give the same weeks. The bit-for-bit comparison of two runs is made by the GoogleTest.",
+  "checks": [
+    "weather_testbed.t9.determinism"
+  ],
+  "walkthrough": [
+    { "overlays": ["precipitation"], "text": "Note this week's rain, reload the world and step to the same week. It should match exactly." }
+  ]
+}

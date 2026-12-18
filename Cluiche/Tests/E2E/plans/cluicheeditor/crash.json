@@ -1,0 +1,8 @@
+{
+    "app": "cluicheeditor",
+    "port": 9003,
+    "config": "Debug",
+    "scenarios": [
+        "scenarios/cluicheeditor/crashjourney/test_crash_inconclusive.py"
+    ]
+}

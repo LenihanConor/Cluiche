@@ -230,7 +230,8 @@ describe('StagesTab — click-to-transition', () => {
         render(<StagesTab />);
         const nodes = screen.getAllByTestId('stage-node');
         const main = nodes.find(n => n.getAttribute('data-stage-name') === 'Main')!;
-        fireEvent.click(main);
+        fireEvent.mouseDown(main);
+        fireEvent.mouseUp(main);
         expect(bridgeRequest).toHaveBeenCalledWith('app.transitionTo', { stage: 'Main' });
     });
 

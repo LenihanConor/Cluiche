@@ -1,4 +1,5 @@
 #include "EditorModelModule.h"
+#include "../EditorLaunchOptions.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -7,6 +8,11 @@
 #include <DiaObservation/Log/Logger.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaCore/Json/external/json/json.h>
+#include <DiaEditor/Project/GameScopeDiscovery.h>
+
+#include <filesystem>
+#include <string>
+#include <vector>
 
 #include <fstream>
 #include <string.h>
@@ -19,76 +25,79 @@ namespace Cluiche
 
 		namespace
 		{
-			// Parse command-line arguments from GetCommandLineW():
-			//   - Bare path (no prefix)       -> outProjectPath  (.cluicheproj)
-			//   - --project=<path>            -> outDiagamePath  (.diagame)
-			// Strips the exe argv[0] first.
-			void ParseCommandLine(char* outProjectPath, unsigned int projectPathSize,
-			                      char* outDiagamePath, unsigned int diagamePathSize)
+			// Startup game-scope discovery (see GameScopeDiscovery). Known games = union of
+			//   - editor.cluicheproj "game_roots" (paths relative to the file; default: "assets" next to the exe)
+			//   - editor_state.last_project and editor_state.recent_projects
+			// Tolerant: a missing/unreadable/malformed file just falls back to the default root.
+			void DiscoverGameScopes(const char* cluicheprojPath)
 			{
-				if (projectPathSize > 0) outProjectPath[0] = '\0';
-				if (diagamePathSize > 0) outDiagamePath[0]  = '\0';
+				namespace fs = std::filesystem;
+				std::vector<std::string> roots;
+				std::vector<std::string> games;
+				bool hasRootsKey = false;
 
-				LPWSTR fullCmd = GetCommandLineW();
-				if (fullCmd == nullptr || fullCmd[0] == L'\0') return;
-
-				// Skip exe argv[0].
-				LPWSTR p = fullCmd;
-				if (*p == L'"')
+				Json::Value root;
 				{
-					++p;
-					while (*p && *p != L'"') ++p;
-					if (*p == L'"') ++p;
+					std::ifstream file(cluicheprojPath);
+					Json::CharReaderBuilder builder;
+					std::string errors;
+					if (!file.is_open() || !Json::parseFromStream(builder, file, &root, &errors))
+						root = Json::Value(Json::objectValue);
 				}
-				else
+				if (!root.isObject())
+					root = Json::Value(Json::objectValue);
+
+				const fs::path baseDir = fs::path(cluicheprojPath).parent_path();
+				const Json::Value& gr = root["game_roots"];
+				if (gr.isArray())
 				{
-					while (*p && *p != L' ' && *p != L'\t') ++p;
-				}
-
-				while (*p == L' ' || *p == L'\t') ++p;
-
-				// Process each argument.
-				while (*p != L'\0')
-				{
-					// Skip leading whitespace between args.
-					while (*p == L' ' || *p == L'\t') ++p;
-					if (*p == L'\0') break;
-
-					// Extract the argument token into a wide buffer.
-					wchar_t arg[512] = {0};
-					wchar_t* dest = arg;
-					wchar_t* end  = arg + (sizeof(arg) / sizeof(arg[0])) - 1;
-
-					if (*p == L'"')
+					hasRootsKey = true;
+					for (Json::ArrayIndex i = 0; i < gr.size(); ++i)
 					{
-						++p;
-						while (*p && *p != L'"' && dest < end) *dest++ = *p++;
-						if (*p == L'"') ++p;
-					}
-					else
-					{
-						while (*p && *p != L' ' && *p != L'\t' && dest < end) *dest++ = *p++;
-					}
-					*dest = L'\0';
-
-					// Check for --project=<path>
-					static const wchar_t kProjectPrefix[] = L"--project=";
-					static const int kProjectPrefixLen = 10;
-					if (wcsncmp(arg, kProjectPrefix, kProjectPrefixLen) == 0)
-					{
-						WideCharToMultiByte(CP_UTF8, 0, arg + kProjectPrefixLen, -1,
-						                    outDiagamePath, static_cast<int>(diagamePathSize), nullptr, nullptr);
-					}
-					else if (arg[0] != L'-' && outProjectPath[0] == '\0')
-					{
-						// First non-flag argument is the .cluicheproj path.
-						WideCharToMultiByte(CP_UTF8, 0, arg, -1,
-						                    outProjectPath, static_cast<int>(projectPathSize), nullptr, nullptr);
+						if (!gr[i].isString()) continue;
+						fs::path p(gr[i].asString());
+						roots.push_back((p.is_absolute() ? p : baseDir / p).generic_string());
 					}
 				}
+				if (!hasRootsKey)
+				{
+					char exe[MAX_PATH] = {0};
+					GetModuleFileNameA(nullptr, exe, MAX_PATH);
+					EditorModelModule::ComputeDefaultGameRoots(fs::path(exe).parent_path().string().c_str(), roots);
+				}
+
+				const Json::Value& state = root["editor_state"];
+				if (state.isObject())
+				{
+					if (state["last_project"].isString())
+						games.push_back(state["last_project"].asString());
+					const Json::Value& recent = state["recent_projects"];
+					if (recent.isArray())
+						for (Json::ArrayIndex i = 0; i < recent.size(); ++i)
+							if (recent[i].isString())
+								games.push_back(recent[i].asString());
+				}
+
+				for (const std::string& r : roots)
+					DIA_LOG_INFO("Editor", "EditorModelModule: game-scope discovery root '%s'", r.c_str());
+				const unsigned int tagged = Dia::Editor::GameScopeDiscovery::DiscoverAndTag(roots, 4, games);
+				DIA_LOG_INFO("Editor", "EditorModelModule: game-scope discovery tagged %u game(s) from %u root(s)", tagged, (unsigned int)roots.size());
 			}
 
 		} // anonymous namespace
+
+		void EditorModelModule::ComputeDefaultGameRoots(const char* exeDir, std::vector<std::string>& outRoots)
+		{
+			namespace fs = std::filesystem;
+			if (exeDir == nullptr || exeDir[0] == '\0')
+				return;
+			const fs::path dir(exeDir);
+			outRoots.push_back((dir / "assets").generic_string());
+			std::error_code ec;
+			const fs::path source = dir / ".." / ".." / ".." / ".." / "Assets";
+			if (fs::is_directory(source, ec))
+				outRoots.push_back(source.generic_string());
+		}
 
 		EditorModelModule::EditorModelModule(const Dia::Core::StringCRC& instanceId)
 			: Dia::ApplicationFlow::MainModule(instanceId)
@@ -117,10 +126,18 @@ namespace Cluiche
 
 		Dia::ApplicationFlow::StartResult EditorModelModule::DoStart()
 		{
-			ParseCommandLine(mProjectPath, kMaxProjectPathLength, mDiagamePath, kMaxProjectPathLength);
+			{
+				const EditorLaunchOptions& launch = EditorLaunchOptions::Get();
+				strncpy_s(mProjectPath, kMaxProjectPathLength, launch.ProjectPath().c_str(), _TRUNCATE);
+				strncpy_s(mDiagamePath, kMaxProjectPathLength, launch.DiagamePath().c_str(), _TRUNCATE);
+				mPersist = !launch.Automation();
+			}
 			DIA_LOG_INFO("Editor", "EditorModelModule::DoStart mProjectPath='%s' mDiagamePath='%s'",
 				mProjectPath[0] ? mProjectPath : "<empty>",
 				mDiagamePath[0] ? mDiagamePath : "<empty>");
+
+			// Tag game-scoped plugin types before any game loads so the cold-start state is "out of scope".
+			DiscoverGameScopes((mProjectPath[0] != '\0') ? mProjectPath : "assets/configs/editor.cluicheproj");
 
 			// Subscribe to game-project changes to maintain editor_state persistence.
 			mModel.OnDiagameProjectChanged([](const Dia::Editor::ProjectContext& ctx, void* ud)
@@ -171,8 +188,13 @@ namespace Cluiche
 
 		void EditorModelModule::ReadEditorState(const char* cluicheprojPath)
 		{
-			strncpy_s(mCluicheproj, kMaxProjectPathLength, cluicheprojPath, _TRUNCATE);
 			mRestoredLastProject[0] = '\0';
+			if (!mPersist)
+			{
+				DIA_LOG_INFO("Editor", "EditorModelModule::ReadEditorState skipped (persistence off, --automation)");
+				return;
+			}
+			strncpy_s(mCluicheproj, kMaxProjectPathLength, cluicheprojPath, _TRUNCATE);
 
 			std::ifstream file(cluicheprojPath);
 			if (!file.is_open())
@@ -239,6 +261,8 @@ namespace Cluiche
 
 		void EditorModelModule::WriteEditorState()
 		{
+			if (!mPersist)
+				return;
 			if (mCluicheproj[0] == '\0')
 			{
 				DIA_LOG_WARNING("Editor", "EditorModelModule::WriteEditorState called but mCluicheproj is empty — skipping");

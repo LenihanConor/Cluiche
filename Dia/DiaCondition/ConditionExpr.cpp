@@ -2,6 +2,7 @@
 
 #include <vector>
 #include <cstring>
+#include <string>
 
 namespace Dia
 {
@@ -20,6 +21,7 @@ namespace Dia
 			bool                    isBoolValue = false;
 			float                   floatValue  = 0.0f;
 			bool                    boolValue   = false;
+			std::string             contextError; // precomputed message naming the leaf (slot.field as written)
 
 			// Composite children (AND/OR have N children; NOT has exactly 1)
 			std::vector<Node>       children;
@@ -148,6 +150,7 @@ namespace Dia
 				return false;
 			}
 
+			outNode.contextError = std::string("ConditionExpr: leaf slot/field not found in context: ") + json["slot"].asCString() + "." + json["field"].asCString();
 			outNode.slot  = Dia::Core::StringCRC(json["slot"].asCString());
 			outNode.field = Dia::Core::StringCRC(json["field"].asCString());
 
@@ -241,6 +244,67 @@ namespace Dia
 			}
 		}
 
+#ifdef DIA_DEBUG
+		// Mirrors EvaluateNode's leaf comparisons, but visits every leaf and records it.
+		static void CollectLeaves(const Node& node, IConditionContext& ctx, LeafResult* out, int capacity, int& count)
+		{
+			if (node.op == ConditionOp::kAnd || node.op == ConditionOp::kOr || node.op == ConditionOp::kNot)
+			{
+				for (const Node& child : node.children)
+				{
+					CollectLeaves(child, ctx, out, capacity, count);
+				}
+				return;
+			}
+
+			// Always evaluate (keeps read side effects identical regardless of capacity).
+			LeafResult r;
+			r.slot  = node.slot;
+			r.field = node.field;
+			r.op    = node.op;
+			if (node.isBoolValue)
+			{
+				const bool lhs = ctx.GetBool(node.slot, node.field);
+				const bool rhs = node.boolValue;
+				r.lhs = lhs ? 1.0f : 0.0f;
+				r.rhs = rhs ? 1.0f : 0.0f;
+				switch (node.op)
+				{
+				case ConditionOp::kEq:  r.result = lhs == rhs; break;
+				case ConditionOp::kNeq: r.result = lhs != rhs; break;
+				case ConditionOp::kLt:  r.result = (!lhs && rhs); break;
+				case ConditionOp::kLte: r.result = (lhs == rhs) || (!lhs && rhs); break;
+				case ConditionOp::kGt:  r.result = (lhs && !rhs); break;
+				case ConditionOp::kGte: r.result = (lhs == rhs) || (lhs && !rhs); break;
+				default:                r.result = false; break;
+				}
+			}
+			else
+			{
+				const float lhs = ctx.GetFloat(node.slot, node.field);
+				const float rhs = node.floatValue;
+				r.lhs = lhs;
+				r.rhs = rhs;
+				switch (node.op)
+				{
+				case ConditionOp::kEq:  r.result = lhs == rhs; break;
+				case ConditionOp::kNeq: r.result = lhs != rhs; break;
+				case ConditionOp::kLt:  r.result = lhs <  rhs; break;
+				case ConditionOp::kLte: r.result = lhs <= rhs; break;
+				case ConditionOp::kGt:  r.result = lhs >  rhs; break;
+				case ConditionOp::kGte: r.result = lhs >= rhs; break;
+				default:                r.result = false; break;
+				}
+			}
+
+			if (count < capacity)
+			{
+				out[count] = r;
+				++count;
+			}
+		}
+#endif // DIA_DEBUG
+
 		//-------------------------------------------------------------------------------------------
 		// Validate helper
 		//-------------------------------------------------------------------------------------------
@@ -273,6 +337,34 @@ namespace Dia
 				return false;
 			}
 
+			return true;
+		}
+
+		static bool ValidateNodeContext(
+			const Node& node,
+			const IConditionContext& context,
+			Dia::Core::Containers::DynamicArrayC<const char*, 32>& outErrors)
+		{
+			if (node.op == ConditionOp::kAnd ||
+			    node.op == ConditionOp::kOr  ||
+			    node.op == ConditionOp::kNot)
+			{
+				bool ok = true;
+				for (const Node& child : node.children)
+				{
+					if (!ValidateNodeContext(child, context, outErrors))
+					{
+						ok = false;
+					}
+				}
+				return ok;
+			}
+
+			if (!context.Has(node.slot, node.field))
+			{
+				outErrors.Add(node.contextError.c_str());
+				return false;
+			}
 			return true;
 		}
 
@@ -326,6 +418,19 @@ namespace Dia
 			return EvaluateNode(mImpl->root, ctx);
 		}
 
+#ifdef DIA_DEBUG
+		int ConditionExpr::EvaluateLeaves(IConditionContext& ctx, LeafResult* out, int capacity) const
+		{
+			if (!IsValid() || out == nullptr || capacity <= 0)
+			{
+				return 0;
+			}
+			int count = 0;
+			CollectLeaves(mImpl->root, ctx, out, capacity, count);
+			return count;
+		}
+#endif // DIA_DEBUG
+
 		/*static*/
 		ConditionExpr ConditionExpr::LoadFromJson(
 			const Json::Value& node,
@@ -356,6 +461,18 @@ namespace Dia
 				return false;
 			}
 			return ValidateNode(mImpl->root, registry, outErrors);
+		}
+
+		bool ConditionExpr::Validate(
+			const IConditionContext& context,
+			Dia::Core::Containers::DynamicArrayC<const char*, 32>& outErrors) const
+		{
+			if (!IsValid())
+			{
+				outErrors.Add("ConditionExpr: cannot validate an invalid expression");
+				return false;
+			}
+			return ValidateNodeContext(mImpl->root, context, outErrors);
 		}
 
 	} // namespace Condition

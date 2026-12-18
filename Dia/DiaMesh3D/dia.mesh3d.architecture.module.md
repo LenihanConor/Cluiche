@@ -2,7 +2,7 @@
 schema: dia.module.v1
 module_id: dia.mesh3d
 name: DiaMesh3D
-layer: foundation/assets
+layer: assets/core
 path: Dia/DiaMesh3D
 
 dependent_modules:
@@ -11,6 +11,8 @@ dependent_modules:
   - dia.geometry3d
   - dia.assetruntime
   - dia.observation
+  - dia.asset
+  - dia.threading
 
 public_api:
   entry_points:

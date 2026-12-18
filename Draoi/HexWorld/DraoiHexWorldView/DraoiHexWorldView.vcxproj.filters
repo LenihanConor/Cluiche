@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Docs">
+      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD02}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Testing">
+      <UniqueIdentifier>{c3b1f0a2-5d44-4e6a-9a77-1c2f6e0b9d31}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ViewConfig">
+      <UniqueIdentifier>{a82929cc-c6d3-4e65-8185-5e3c05153833}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="View">
+      <UniqueIdentifier>{44f4f6f6-e526-427c-9f10-79250e283512}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="HexWorldViewConfig.h">
+      <Filter>ViewConfig</Filter>
+    </ClInclude>
+    <ClInclude Include="HexWorldView.h">
+      <Filter>View</Filter>
+    </ClInclude>
+    <ClInclude Include="WorldCameraController.h">
+      <Filter>View</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="HexWorldViewConfig.cpp">
+      <Filter>ViewConfig</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldView.cpp">
+      <Filter>View</Filter>
+    </ClCompile>
+    <ClCompile Include="WorldCameraController.cpp">
+      <Filter>View</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="dia.draoi.hexworldview.architecture.module.md">
+      <Filter>Docs</Filter>
+    </None>
+    <None Include="ViewConfig.schema.json">
+      <Filter>Docs</Filter>
+    </None>
+  </ItemGroup>
+</Project>

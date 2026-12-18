@@ -1,0 +1,32 @@
+{
+    "app": "cluicheeditor",
+    "port": 9003,
+    "config": "Debug",
+    "scenarios": [
+        "scenarios/cluicheeditor/pluginbrowser/test_load_plugin.py",
+        "scenarios/cluicheeditor/pluginbrowser/test_missing_testid.py",
+        "scenarios/cluicheeditor/pluginbrowser/test_no_mutation.py",
+        "scenarios/cluicheeditor/applicationfloweditor/test_edit_undo_redo.py",
+        "scenarios/cluicheeditor/applicationflowinspector/test_live_applicationflow.py",
+        "scenarios/cluicheeditor/blackboardinspector/test_live_blackboard.py",
+        "scenarios/cluicheeditor/entityinspector/test_live_entity.py",
+        "scenarios/cluicheeditor/perfinspector/test_live_perf.py",
+        "scenarios/cluicheeditor/economyinspector/test_live_economy.py",
+        "scenarios/cluicheeditor/aiinspector/test_live_ai.py",
+        "scenarios/cluicheeditor/assetruntimeinspector/test_live_assetruntime.py",
+        "scenarios/cluicheeditor/scalarfieldinspector/test_live_scalarfield.py",
+        "scenarios/cluicheeditor/gameconnection/test_reconnect.py",
+        "scenarios/cluicheeditor/topiccoverage/test_topic_coverage_dummy.py",
+        "scenarios/cluicheeditor/topiccoverage/test_topic_coverage_arena.py",
+        "scenarios/cluicheeditor/hello/test_load_hello.py",
+        "scenarios/cluicheeditor/home/test_reload_home.py",
+        "scenarios/cluicheeditor/outputconsole/test_filter_log.py",
+        "scenarios/cluicheeditor/schemabrowser/test_select_message.py",
+        "scenarios/cluicheeditor/pythonconsole/test_run_expression.py",
+        "scenarios/cluicheeditor/pipeline/test_toggle_force.py",
+        "scenarios/cluicheeditor/assetcatalogue/test_delete_record.py",
+        "scenarios/cluicheeditor/entitytemplateeditor/test_select_template.py",
+        "scenarios/cluicheeditor/sceneeditor/test_select_entity.py",
+        "scenarios/cluicheeditor/chatplugin/test_send_message.py"
+    ]
+}

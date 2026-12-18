@@ -3,8 +3,9 @@
 #include "DiaEditor/Plugin/EditorPluginContext.h"
 #include "DiaEditor/Plugin/PluginServiceLocator.h"
 #include "DiaEditor/MVC/EditorModel.h"
-#include "DiaEditor/EditorAPI/EditorActionRegistryService.h"
-#include "DiaEditor/EditorAPI/EditorActionRegistry.h"
+#include "DiaEditor/Project/GameSwitchController.h"
+#include "DiaEditor/EditorActions/EditorActionRegistryService.h"
+#include "DiaEditor/EditorActions/EditorActionRegistry.h"
 
 #include <DiaObservation/Log/DiaLog.h>
 
@@ -25,6 +26,10 @@ namespace Dia
 				if (regSvc != nullptr)
 					api = regSvc->GetRegistry();
 			}
+
+			GameSwitchController* gameSwitch = (mServices != nullptr) ? mServices->GetService<GameSwitchController>() : nullptr;
+			mController.SetGameSwitchController(gameSwitch);
+			mProjectController.SetGameSwitchController(gameSwitch);
 
 			mManager.Initialize();
 			mController.SetPersistencePath("assets/configs/editor-connection.json");

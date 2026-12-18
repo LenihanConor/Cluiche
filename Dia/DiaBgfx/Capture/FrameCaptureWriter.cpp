@@ -55,5 +55,13 @@ namespace Dia
             return ret != 0;
         }
 
+        bool FrameCaptureWriter::WriteRgba8Png(const char* path, const uint8_t* rgba,
+                                               uint16_t width, uint16_t height)
+        {
+            if (path == nullptr || rgba == nullptr || width == 0 || height == 0)
+                return false;
+            return stbi_write_png(path, width, height, 4, rgba, static_cast<int>(width) * 4) != 0;
+        }
+
     } // namespace Bgfx
 } // namespace Dia

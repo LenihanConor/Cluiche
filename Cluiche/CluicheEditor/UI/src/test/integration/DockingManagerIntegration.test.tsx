@@ -39,11 +39,13 @@ vi.mock("react-mosaic-component", () => ({
       </div>
     );
   },
-  MosaicWindow: ({ children, title, toolbarControls }: any) => {
+  MosaicWindow: ({ children, title, toolbarControls, renderToolbar }: any) => {
     const titleText = typeof title === "string" ? title : title?.props?.children ?? "";
     return (
       <div data-testid={`window-${titleText}`}>
-        <div data-testid={`controls-${titleText}`}>{toolbarControls}</div>
+        <div data-testid={`controls-${titleText}`}>
+          {renderToolbar ? renderToolbar() : toolbarControls}
+        </div>
         {children}
       </div>
     );

@@ -38,7 +38,6 @@ dependent_modules:
   - dia.core.containers.arrays
   - dia.core.json.external.json
   - dia.core.crc
-  - dia.core.filepath
 
 public_api:
   headers:
@@ -52,7 +51,6 @@ dependencies:
     - dia.core.containers
     - dia.core.crc
     - dia.core.json
-    - dia.core.core
   forbidden:
     - dia.maths
     - dia.graphics

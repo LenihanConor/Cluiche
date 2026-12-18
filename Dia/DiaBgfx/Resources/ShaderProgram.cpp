@@ -7,6 +7,7 @@
 #include <DiaObservation/Log/DiaLog.h>
 
 #include <bgfx/bgfx.h>
+#include <DiaBgfx/BgfxContext.h>
 
 #include <cstdio>
 #include <cstring>
@@ -62,7 +63,7 @@ namespace Dia
         ShaderProgram::~ShaderProgram()
         {
             if (bgfx::isValid(bgfx::ProgramHandle{ mProgram }))
-                bgfx::destroy(bgfx::ProgramHandle{ mProgram });
+                Dia::Bgfx::Destroy(bgfx::ProgramHandle{ mProgram });
             // bgfx destroys attached shaders when the program is destroyed
             mProgram = bgfx::kInvalidHandle;
             mVS      = bgfx::kInvalidHandle;
@@ -91,7 +92,7 @@ namespace Dia
             bgfx::ShaderHandle fs = LoadShaderFile(fsPath);
             if (!bgfx::isValid(fs))
             {
-                bgfx::destroy(vs);
+                Dia::Bgfx::Destroy(vs);
                 return false;
             }
 
@@ -130,7 +131,7 @@ namespace Dia
             bgfx::ShaderHandle fs = LoadShaderFile(fsPath);
             if (!bgfx::isValid(fs))
             {
-                bgfx::destroy(vs);
+                Dia::Bgfx::Destroy(vs);
                 return false;
             }
 

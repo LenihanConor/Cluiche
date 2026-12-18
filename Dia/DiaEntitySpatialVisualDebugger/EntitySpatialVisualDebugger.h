@@ -7,7 +7,7 @@
 #pragma once
 #ifdef DIA_DEBUG
 
-#include <DiaDebugDraw/Domain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
 #include <DiaEntitySpatial/EntitySpatialIndex.h>
 #include <atomic>
 #include <memory>

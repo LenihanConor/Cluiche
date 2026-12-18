@@ -25,7 +25,7 @@ When this skill is invoked, follow these steps strictly:
 
 1. Read `docs/reference/testing/test-completeness-registry.md`
 2. Find the target's row(s) — note existing test counts by type (Unit, Stress/Boundary, Golden/Regression, etc.)
-3. Search `Cluiche/Tests/GoogleTests/` for any existing test files covering this target
+3. Search the owning suite's `tests_dir` (see the layer table in docs/reference/testing/writing-tests-guide.md) for any existing test files covering this target
 4. Read existing test files to understand what's already covered and what patterns are used
 
 ### Step 3 — Analyze API Surface
@@ -106,11 +106,11 @@ Before writing tests, check:
 1. Does `Dia/<Module>/Testing/` exist? If yes, use its builders/factories.
 2. Does the module need a new Testing/ helper? If the same setup (world creation, body creation, shape creation) would repeat 3+ times, create a builder in `Dia/<Module>/Testing/`.
 3. Helpers must NOT depend on GoogleTest — pure library code only.
-4. Existing fixtures in `Cluiche/Tests/GoogleTests/Fixtures/` (FakeInputSource, FakeCanvas, ProcessingUnitFixture) can be used directly.
+4. Existing fixtures in `Dia/Tests/GoogleTestsMain/Fixtures/` (FakeInputSource, FakeCanvas, ProcessingUnitFixture) can be used directly.
 
 ### Step 6 — Write Tests
 
-1. Determine the test file path: `Cluiche/Tests/GoogleTests/<Category>/<TestFileName>.cpp`
+1. Determine the test file path: `<suite tests_dir>/<Category>/<TestFileName>.cpp` (tests_dir from the layer table in writing-tests-guide.md)
    - Category maps from module: DiaCore→Core/<Subdir>, DiaMaths→Maths, DiaGeometry2D→Geometry2D, etc.
    - File name: `Test<ComponentName>.cpp` (if new) or `Test<ComponentName><Type>.cpp` for stress/golden/invariant
    - If existing file covers the component, add to it unless it would exceed ~300 lines
@@ -138,7 +138,7 @@ Before writing tests, check:
 
 1. Build: `msbuild Cluiche/Cluiche.sln /p:Configuration=Debug /p:Platform=x64 /nologo /v:minimal`
 2. If build fails, fix and retry
-3. Run: `Cluiche/Tests/GoogleTests/bin/exe/Debug/GoogleTests.exe --gtest_filter=<NewTestPattern>`
+3. Run: `dia run googletest --filter="<NewTestPattern>"` (add `--layer <layer>` while iterating)
 4. If tests fail, diagnose and fix
 5. Iterate until all new tests pass
 

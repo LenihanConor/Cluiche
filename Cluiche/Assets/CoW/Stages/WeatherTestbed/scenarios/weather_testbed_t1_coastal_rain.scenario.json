@@ -1,0 +1,20 @@
+{
+  "format": "cow.scenario",
+  "version": 1,
+  "id": "weather_testbed_t1_coastal_rain",
+  "world": "coast_range",
+  "setup": [],
+  "watch": "Moist air comes off the ocean and dries as it moves inland. Watch moisture fall away from the coast and rain fall mostly near it.",
+  "checks": [
+    "weather_testbed.t1.coast_moisture",
+    "weather_testbed.t1.inland_moisture",
+    "weather_testbed.t1.moisture_monotonic",
+    "weather_testbed.t1.ocean_moisture",
+    "weather_testbed.t1.precip_weeks"
+  ],
+  "walkthrough": [
+    { "overlays": ["moisture", "wind"], "text": "Moisture is highest over the ocean. The wind arrows show where it is being carried." },
+    { "overlays": ["moisture"], "text": "Follow moisture inland from the coast. It should only ever fall." },
+    { "overlays": ["precipitation"], "text": "Rain follows the moisture: heaviest near the coast, thinning inland." }
+  ]
+}

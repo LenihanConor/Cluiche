@@ -1,0 +1,100 @@
+{
+  "cases" : 
+  {
+    "rain_shadow/seed1/default/52w" : 
+    {
+      "weather.cloud_cover" : 
+      {
+        "count" : 2772,
+        "hash" : "0x4296793DFA66F7F5",
+        "max" : 0.63444989919662476,
+        "mean" : 0.15879420248128021,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "weather.moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0x172E1286C39FD150",
+        "max" : 1,
+        "mean" : 0.51176800800868039,
+        "min" : 9.1838892046780529e-10,
+        "nanCount" : 0
+      },
+      "weather.precipitation" : 
+      {
+        "count" : 2772,
+        "hash" : "0x5BAAC441906ED75A",
+        "max" : 0.21911519765853882,
+        "mean" : 0.0086775930449656587,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "weather.pressure" : 
+      {
+        "count" : 2772,
+        "hash" : "0xE50C92EE5A24A5A7",
+        "max" : 0.77380818128585815,
+        "mean" : 0.57945545807932364,
+        "min" : 0.34091070294380188,
+        "nanCount" : 0
+      },
+      "weather.pressure_anomaly" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "weather.snow_pack" : 
+      {
+        "count" : 2772,
+        "hash" : "0xA1FAAB6E62F9B9D7",
+        "max" : 0.89122426509857178,
+        "mean" : 0.0051648781726841486,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "weather.temperature" : 
+      {
+        "count" : 2772,
+        "hash" : "0x58006C914EDF7D18",
+        "max" : 0.77766776084899902,
+        "mean" : 0.36586013086365932,
+        "min" : 0.080166913568973541,
+        "nanCount" : 0
+      },
+      "weather.water_to_ground" : 
+      {
+        "count" : 2772,
+        "hash" : "0x1F3626A5EB83EE6A",
+        "max" : 0.35383695363998413,
+        "mean" : 0.0089055257910448382,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "weather.wind_direction" : 
+      {
+        "count" : 2772,
+        "hash" : "0xF49302719D8C5634",
+        "max" : 6.2830829620361328,
+        "mean" : 2.9388928574405115,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "weather.wind_speed" : 
+      {
+        "count" : 2772,
+        "hash" : "0xC8707E5C2BBA13FA",
+        "max" : 1,
+        "mean" : 0.611470271068562,
+        "min" : 0.2082764059305191,
+        "nanCount" : 0
+      }
+    }
+  },
+  "format" : "dia.cell_layer_golden",
+  "version" : 1
+}

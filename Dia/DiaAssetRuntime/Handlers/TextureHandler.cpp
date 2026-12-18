@@ -6,6 +6,7 @@
 #include <DiaThreading/JobSystem.h>
 
 #include <fstream>
+#include <utility>
 #include <vector>
 
 namespace Dia
@@ -110,8 +111,6 @@ namespace Dia
 
 		void TextureHandler::Tick()
 		{
-			ProcessDeferredDeletions();
-
 			std::vector<std::shared_ptr<PendingUpload>> toProcess;
 			{
 				std::lock_guard<std::mutex> lock(mPendingUploadsMutex);
@@ -183,21 +182,23 @@ namespace Dia
 				mAssetIdToTexture.erase(it);
 			}
 
-			std::lock_guard<std::mutex> lock(mDeferredDeleteMutex);
-			mDeferredDeletes.push_back(toDelete);
+			// Not freed here: the renderer may still be drawing a frame that references it.
+			mRetired.Retire([toDelete] { delete toDelete; });
 		}
 
-		void TextureHandler::ProcessDeferredDeletions()
+		void TextureHandler::SetFrameSequenceSource(Dia::Core::FrameRetireQueue::SequenceSource source)
 		{
-			std::vector<Dia::Bgfx::BgfxTextureHandle*> toDelete;
-			{
-				std::lock_guard<std::mutex> lock(mDeferredDeleteMutex);
-				toDelete.swap(mDeferredDeletes);
-			}
-			for (auto* tex : toDelete)
-			{
-				delete tex;
-			}
+			mRetired.SetSequenceSource(std::move(source));
+		}
+
+		void TextureHandler::DrainRetired(unsigned channel, uint64_t heldSequenceLowerBound)
+		{
+			mRetired.Drain(channel, heldSequenceLowerBound);
+		}
+
+		size_t TextureHandler::GetRetiredCount() const
+		{
+			return mRetired.PendingCount();
 		}
 
 		void TextureHandler::Shutdown()
@@ -215,7 +216,7 @@ namespace Dia
 					entry->job = Dia::Core::JobHandle();
 				}
 			}
-			ProcessDeferredDeletions();
+			mRetired.DrainAll();
 			UnloadAll();
 		}
 

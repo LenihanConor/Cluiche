@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Fixtures">
+      <UniqueIdentifier>{a3d1f0b2-6c1e-4b55-9d7a-2f0e8c4b1a01}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="pch.h" />
+    <ClInclude Include="TestPaths.h" />
+    <ClInclude Include="Fixtures\FakeCanvas.h"><Filter>Fixtures</Filter></ClInclude>
+    <ClInclude Include="Fixtures\FakeInputSource.h"><Filter>Fixtures</Filter></ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Main.cpp" />
+    <ClCompile Include="TestPaths.cpp" />
+  </ItemGroup>
+</Project>

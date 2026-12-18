@@ -5,11 +5,13 @@
 #include <DiaApplicationFlow/SimModule.h>
 #include <DiaApplicationFlow/PUAffinity.h>
 #include <DiaDebugServer/IInspectorDataSource.h>
+#include <DiaStreams/EventStreamWriter.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/SimTime/SimTimeContext.h>
 #include <memory>
+#include "Types/InspectorPublishEvent.h"
+#include "Types/InspectorPublishStreamSink.h"
 
-namespace Dia { namespace DebugServer { class DebugServer; } }
 namespace Dia { namespace Economy {
     class EconomySystem;
     class EconomySchema;
@@ -35,6 +37,12 @@ public:
     // Called before the stage tears down its EconomySystem.
     void Unbind();
 
+    // Source lifecycle against an explicit sink. DoStart/DoUpdate/DoStop drive these with the stream sink;
+    // tests drive them with a fake sink.
+    void ActivateSources(Dia::DebugServer::IInspectorPublishSink& sink);
+    void TickSources(float dt);
+    void DeactivateSources();
+
 protected:
     void                              OnConnectStreams(Dia::ApplicationFlow::Application& app) override;
     Dia::ApplicationFlow::StartResult DoStart()          override;
@@ -42,10 +50,12 @@ protected:
     Dia::ApplicationFlow::StopResult  DoStop()            override;
 
 private:
-    void ActivateSources();
-    void DeactivateSources();
+    Dia::DebugServer::IInspectorPublishSink* mSink = nullptr;
 
-    Dia::DebugServer::DebugServer* mDebugServer = nullptr;
+    Dia::ApplicationFlow::EventStreamWriter<InspectorPublishEvent> mPublishWriter{
+        this, Dia::Core::StringCRC("InspectorPublish")};
+    InspectorPublishStreamSink mPublishSink{
+        [this](const InspectorPublishEvent& e) { return mPublishWriter.Send(e); }};
     bool mSourcesActive = false;
 
     std::unique_ptr<Dia::DebugServer::IInspectorDataSource> mSchemaSource;

@@ -200,7 +200,7 @@ python -m pytest tests/ -m integration
 
 #### `dia test googletest`
 
-Run the GoogleTests C++ test suite.
+Run the GoogleTest C++ suites: one exe per layer (`DiaTests`, `DraoiTests`, `CoWTests`, `CluicheTests`), declared as `[targets.googletest.suites.*]` in `pipeline.toml`.
 
 ```
 dia test googletest [OPTIONS]
@@ -208,12 +208,16 @@ dia test googletest [OPTIONS]
 
 | Flag | Description |
 |------|-------------|
-| `--filter PATTERN` | Pass to `--gtest_filter` |
+| `--filter PATTERN` | Pass to `--gtest_filter`. With no `--layer`, the pattern is routed to the suite(s) that own it from `Cluiche/out/GoogleTests/suite-index.json`, so only those exes are built and run (a `routed: <Suite> (index)` line says so) |
+| `--layer LAYER` | Only the suites of these layers: `dia`, `draoi`, `cow`, `cluiche` (comma list or repeat). Also accepted by `dia run` and `dia launch`. Omit it to run every suite |
 | `--config CONFIG` | `Debug` or `Release` (default: `Debug`) |
 | `--verbose` | Enable `--gtest_print_time=1` |
 | `--docker` | Run inside Docker container |
 
-Expects the binary at `Cluiche/bin/<Config>/x64/GoogleTests.exe`.
+Each suite exe lives at `Cluiche/bin/<Suite>/<Config>/x64/<Suite>.exe`. Per-suite results are merged into one `Cluiche/out/GoogleTests/last_run.xml`; per-suite shard logs sit in `Cluiche/out/GoogleTests/<Suite>/`. Iterate with `--layer` or a `--filter`; run the whole thing once at close-out.
+
+With `--shards N` (N > 1) each shard's output is echoed with an `[s<i>]` prefix and saved to `Cluiche/out/GoogleTests/shard_<i>.log`. A final `[dia] shard <i>: ...` summary lists each shard; a shard that crashes (non-zero exit, hex for NTSTATUS codes), times out, or writes no XML is reported as `DIED`/`TIMED OUT` with the last test that had no `OK`, and fails the run.
+The compile stage prints a de-duplicated `file(line): error CODE: message` list when MSBuild fails.
 
 #### `dia test ui`
 

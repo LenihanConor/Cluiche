@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useManifestStoreV2 } from './useManifestStoreV2';
 import { bridgeRequest } from './bridge';
-import { TrafficLightDot } from './TrafficLightDot';
+import { TrafficLightDot } from '@dia/editor-ui';
 import type { ChannelRole } from './types';
 
 export interface ModuleInspectorProps {
@@ -83,7 +83,7 @@ export const ModuleInspector: React.FC<ModuleInspectorProps> = ({ moduleId, puId
     const handleStartTimeout = (e: React.ChangeEvent<HTMLInputElement>) => {
         const value = parseInt(e.target.value, 10);
         if (isNaN(value)) return;
-        bridgeRequest('manifest.applyCommand', {
+        bridgeRequest('manifest.apply_command', {
             commandType: 'SetModuleStartTimeout',
             instanceId: moduleId,
             puId,
@@ -94,7 +94,7 @@ export const ModuleInspector: React.FC<ModuleInspectorProps> = ({ moduleId, puId
     const handleStopTimeout = (e: React.ChangeEvent<HTMLInputElement>) => {
         const value = parseInt(e.target.value, 10);
         if (isNaN(value)) return;
-        bridgeRequest('manifest.applyCommand', {
+        bridgeRequest('manifest.apply_command', {
             commandType: 'SetModuleStopTimeout',
             instanceId: moduleId,
             puId,
@@ -107,7 +107,7 @@ export const ModuleInspector: React.FC<ModuleInspectorProps> = ({ moduleId, puId
         const newStages = hasStage
             ? mod.stages.filter(s => s !== stageName)
             : [...mod.stages, stageName];
-        bridgeRequest('manifest.applyCommand', {
+        bridgeRequest('manifest.apply_command', {
             commandType: 'SetModuleStages',
             instanceId: moduleId,
             puId,
@@ -118,7 +118,7 @@ export const ModuleInspector: React.FC<ModuleInspectorProps> = ({ moduleId, puId
     const handleAddDep = () => {
         const val = depInputRef.current?.value.trim();
         if (!val) { setAddingDep(false); return; }
-        bridgeRequest('manifest.applyCommand', {
+        bridgeRequest('manifest.apply_command', {
             commandType: 'AddModuleDep',
             instanceId: moduleId,
             puId,
@@ -128,7 +128,7 @@ export const ModuleInspector: React.FC<ModuleInspectorProps> = ({ moduleId, puId
     };
 
     const handleRemoveDep = (dep: string) => {
-        bridgeRequest('manifest.applyCommand', {
+        bridgeRequest('manifest.apply_command', {
             commandType: 'RemoveModuleDep',
             instanceId: moduleId,
             puId,
@@ -139,7 +139,7 @@ export const ModuleInspector: React.FC<ModuleInspectorProps> = ({ moduleId, puId
     const handleAddChannel = () => {
         const val = channelInputRef.current?.value.trim();
         if (!val) { setAddingChannel(false); return; }
-        bridgeRequest('manifest.applyCommand', {
+        bridgeRequest('manifest.apply_command', {
             commandType: 'AddModuleChannel',
             instanceId: moduleId,
             puId,
@@ -150,7 +150,7 @@ export const ModuleInspector: React.FC<ModuleInspectorProps> = ({ moduleId, puId
     };
 
     const handleRemoveChannel = (streamId: string, role: ChannelRole) => {
-        bridgeRequest('manifest.applyCommand', {
+        bridgeRequest('manifest.apply_command', {
             commandType: 'RemoveModuleChannel',
             instanceId: moduleId,
             puId,

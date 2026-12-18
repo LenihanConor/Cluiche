@@ -1,0 +1,18 @@
+{
+  "format": "cow.scenario",
+  "version": 1,
+  "id": "weather_testbed_t2_rain_shadow",
+  "world": "coast_range",
+  "setup": [ "cow.weather.load_preset name=rain_shadow" ],
+  "watch": "The range blocks the prevailing wind. Rain falls on the windward slope and the leeward side stays dry.",
+  "checks": [
+    "weather_testbed.t2.shadow_present",
+    "weather_testbed.t2.windward_gt_leeward",
+    "weather_testbed.t2.shadow_repeatable"
+  ],
+  "walkthrough": [
+    { "overlays": ["wind"], "text": "Find the prevailing wind and the range across it." },
+    { "overlays": ["precipitation"], "text": "Compare the two sides of the range.", "check": "weather_testbed.t2.windward_gt_leeward" },
+    { "overlays": ["water_to_ground"], "text": "The shadow shows up in the water reaching the ground each week." }
+  ]
+}

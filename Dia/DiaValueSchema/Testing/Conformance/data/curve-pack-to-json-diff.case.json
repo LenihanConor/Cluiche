@@ -1,0 +1,62 @@
+{
+  "description": "A pack with a curve object value, as CurveAttribute ToJson(Diff) writes it, is a valid pack; a curve key absent from a pack is covered by its default like a float (the C++ test DiaAttribute ToJson regenerates this shape).",
+  "schemas": [
+    {
+      "format": "dia.value_schema",
+      "version": 1,
+      "for": "conf.curve_pack",
+      "entries": [
+        {
+          "key": "fit.water",
+          "kind": "parameter",
+          "label": "fit.water",
+          "description": "d",
+          "type": "curve",
+          "default": {
+            "shape": "bell"
+          }
+        },
+        {
+          "key": "fit.heat",
+          "kind": "parameter",
+          "label": "fit.heat",
+          "description": "d",
+          "type": "curve",
+          "default": {
+            "shape": "quadratic",
+            "exponent": 3,
+            "invert": true
+          }
+        },
+        {
+          "key": "other",
+          "kind": "parameter",
+          "label": "other",
+          "description": "d",
+          "type": "float",
+          "min": 0,
+          "max": 10,
+          "default": 1
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "name": "Global/Curve/Packs/to-json-diff.curve.json",
+      "pack": true,
+      "content": {
+        "format": "conf.curve_pack",
+        "version": 1,
+        "basedOn": "bef546b01addbc25",
+        "fit.water": {
+          "shape": "logistic",
+          "steepness": 25.5,
+          "invert": false
+        },
+        "other": 2.5
+      }
+    }
+  ],
+  "expected": []
+}

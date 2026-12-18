@@ -1,0 +1,27 @@
+{
+    "format": "draoi.hydro_preset",
+    "version": 1,
+    "name": "melt_pulse",
+    "startWeek": 0,
+    "selectors": {
+        "mountains": { "op": ">=", "slot": "terrain", "field": "elevation", "value": 0.6 },
+        "rivers":    { "op": "==", "slot": "terrain", "field": "is_river", "value": 1 }
+    },
+    "fills": [
+        { "field": "glacier", "value": 0.0, "where": "all" },
+        { "field": "soilMoisture", "fraction": 0.2, "where": "all" }
+    ],
+    "phases": [
+        { "weeks": 13,
+          "temperature": { "base": 0.1 },
+          "snowPack": { "base": 0.0, "where": [ { "selector": "mountains", "value": 0.9 } ] },
+          "waterToGround": { "base": 0.02 } },
+        { "weeks": 26,
+          "temperature": { "base": 0.6 },
+          "waterToGround": { "base": 0.03 },
+          "melt": { "where": "mountains", "perWeek": 0.15, "weeks": 6 } },
+        { "weeks": 13,
+          "temperature": { "base": 0.4 },
+          "waterToGround": { "base": 0.02 } }
+    ]
+}

@@ -5,7 +5,7 @@
 
 ## One-Line Answer
 
-Build `DiaChatPlugin` — a dockable CluicheEditor panel that connects to Ollama (or Claude/Gemini) via a DiaPython orchestrator, executes editor actions directly through `DiaEditorAPI::ExecuteAction()`, and grounds AI answers in curated engine knowledge files.
+Build `DiaChatPlugin` — a dockable CluicheEditor panel that connects to Ollama (or Claude/Gemini) via a DiaPython orchestrator, executes editor actions directly through `Editor Actions ExecuteAction()`, and grounds AI answers in curated engine knowledge files.
 
 ## Journey
 
@@ -25,7 +25,7 @@ Build `DiaChatPlugin` — a dockable CluicheEditor panel that connects to Ollama
 
 - **DiaPython is the right LLM client layer** — `ollama`, `anthropic`, and `google-generativeai` libraries give you all three backends in ~50 lines of Python; writing a C++ streaming HTTP client is significant engineering effort with no benefit until Python proves too slow
 - **Direct ExecuteAction() beats MCP roundtrip** — cloud backends (Claude, Gemini) cannot call localhost:7777; the plugin must be the orchestrator regardless; routing Ollama through MCP would be a self-connection to localhost for no gain
-- **DiaEditorAPI Phase 1 is the only hard dependency** — the chat plugin needs `ExecuteAction()` available; it does not need the MCP server (Phase 2); this means the chat plugin can ship before external agent workflows
+- **Editor Actions Phase 1 is the only hard dependency** — the chat plugin needs `ExecuteAction()` available; it does not need the MCP server (Phase 2); this means the chat plugin can ship before external agent workflows
 - **Knowledge files are load-bearing** — without curated, LLM-optimised context docs, the AI hallucinates Dia API names and gives generic game-engine advice; the knowledge system is not optional polish
 - **Context window is a first-class constraint** — Ollama local models typically have 4k–32k context windows; token budget management and Tools-only mode are necessary features, not nice-to-haves
 - **Multi-step agentic loop is Phase 2** — single tool call per message is sufficient for the initial release; chaining requires approval gates and prompt-engineering work that adds risk without being necessary to prove the concept
@@ -51,5 +51,5 @@ Build `DiaChatPlugin` — a dockable CluicheEditor panel that connects to Ollama
 - docs/research/editor_ai_chat/mockup_c2_command_palette.html
 - docs/research/editor_ai_chat/mockup_c3_timeline.html
 - docs/research/editor_ai_chat/mockup_c4_hybrid.html
-- docs/research/editor_script_api_ai/summary.md (DiaEditorAPI — Phase 1 prerequisite)
-- docs/specs/systems/cluicheeditor/diaeditorapi.md (DiaEditorAPI spec — ExecuteAction dependency)
+- docs/research/editor_script_api_ai/summary.md (Editor Actions — Phase 1 prerequisite)
+- docs/specs/systems/cluicheeditor/diaeditorapi.md (Editor Actions spec — ExecuteAction dependency)

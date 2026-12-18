@@ -5,7 +5,7 @@
 
 ## One-Line Answer
 
-Build `DiaEditorAPI` — a three-tier layered registry that auto-generates Python test scripts and serves a protocol-agnostic AI manifest, enabling both automated testing and Ollama-driven natural-language editor workflows.
+Build `Editor Actions` — a three-tier layered registry that auto-generates Python test scripts and serves a protocol-agnostic AI manifest, enabling both automated testing and Ollama-driven natural-language editor workflows.
 
 ## Journey
 
@@ -16,14 +16,14 @@ Build `DiaEditorAPI` — a three-tier layered registry that auto-generates Pytho
 
 ## Chosen Work Item
 
-**Name:** DiaEditorAPI — Layered Registry
-**Home module:** New module `DiaEditorAPI` (depends on DiaEditor + DiaAPI; sits above both)
+**Name:** Editor Actions — Layered Registry
+**Home module:** New module `Editor Actions` (depends on DiaEditor + DiaAPI; sits above both)
 **Suggested spec type:** System
 **Estimated size:** L (1–2 months), phased delivery
 
 ### Phase 1 — Automation Testing (unblocks test scripts)
 - C++ `EditorAction` registry with name, description, param schema, thread dispatch policy
-- Migrate critical WebUIBridge request handlers to dual-register with DiaEditorAPI
+- Migrate critical WebUIBridge request handlers to dual-register with Editor Actions
 - Auto-generated Python module `dia_editor` (one callable per registered action)
 - `.pyi` stub file emitted at startup for IDE completion
 
@@ -34,7 +34,7 @@ Build `DiaEditorAPI` — a three-tier layered registry that auto-generates Pytho
 
 ## Key Insights from Exploration
 
-- **DiaAPI is the plumbing, DiaEditorAPI is the contract.** DiaAPI handles JSON dispatch, Python auto-gen infrastructure, and CLI mechanics. DiaEditorAPI owns which editor actions exist, what their parameters are, and which thread they run on. Never merge these — the dependency direction is one-way.
+- **DiaAPI is the plumbing, Editor Actions is the contract.** DiaAPI handles JSON dispatch, Python auto-gen infrastructure, and CLI mechanics. Editor Actions owns which editor actions exist, what their parameters are, and which thread they run on. Never merge these — the dependency direction is one-way.
 - **58% of editor actions are script-unreachable today.** The most important ones for automation (project open/close, game connection, plugin load) are all WebUIBridge-only. Phase 1 fixes this.
 - **Thread safety is the hard part.** WebUIBridge handlers run on CEF's thread; DiaAPI commands run on the caller's thread. Every action needs an explicit thread dispatch policy — this is required infrastructure, not optional.
 - **Auto-generation prevents drift.** Hand-authored Python facades go stale as plugins are added. The registry must be the single source of truth; Python stubs and AI manifests are derived outputs.
@@ -46,7 +46,7 @@ Build `DiaEditorAPI` — a three-tier layered registry that auto-generates Pytho
 | Candidate | Why discarded |
 |-----------|--------------|
 | C3 Extend DiaAPI | Architectural violation — DiaAPI would need to depend on DiaEditor, inverting the current dependency direction and risking circular deps |
-| C7 Headless Mode | Deferred — valuable for CI but is a consumer of DiaEditorAPI, not the API itself; revisit after Phase 2 |
+| C7 Headless Mode | Deferred — valuable for CI but is a consumer of Editor Actions, not the API itself; revisit after Phase 2 |
 | C1 Dual-Registration | Good but narrower than C5 — no AI adapter tier; becomes C5's registration mechanism instead |
 | C2 WebSocket Server | Better as C5's AI adapter transport than a standalone choice |
 | C4 MCP-first | Fastest Ollama path but weaker on automation; becomes C5's Phase 2 AI adapter |

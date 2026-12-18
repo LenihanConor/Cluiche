@@ -1,0 +1,11 @@
+{
+    "name": "beta",
+    "manifest": "stages/beta.diaapp",
+    "tags": ["fixture"],
+    "description": "Fixture stage",
+    "config": {
+        "path_aliases": {
+            "stage_root": "."
+        }
+    }
+}

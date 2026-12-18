@@ -172,6 +172,7 @@ namespace Dia::Rules::Testing {
 | Rule Set | `RuleSet` — JSON-loadable collection of rules. All-matching `Evaluate()` fires every rule whose guard passes. Returns count of rules fired. | [rule-set.md](rule-set.md) | Draft |
 | Rule Set Component | `RuleSetComponent` (`IComponent`) — attaches a `RuleSet` + `RuleActionRegistry` to a `DiaEntity` entity. Evaluation forwarded from the component. | [rule-set-component.md](rule-set-component.md) | Draft |
 | Test Utilities | `DiaRules/Testing/` — `FireRuleSet`, `AssertActionsFired`, `AssertActionNotFired`. Ships with library; consumer opt-in via include. | [test-utilities.md](test-utilities.md) | Draft |
+| Counter Rules | Per-rule `on_fail` actions and per-instance counters (increment, decay, threshold → triggered), batch evaluation over many instances with a cursor, caller-owned SoA state, opaque per-rule extra fields, DIA_DEBUG per-leaf trace (added 2026-12-18 for ecology succession, audit U6/U9) | [counter-rules.md](counter-rules.md) | Approved |
 
 ## Dependencies on Other Systems
 
@@ -243,4 +244,4 @@ namespace Dia::Rules::Testing {
 
 ## Status
 
-`Done` — plan: [diarules.plan.md](diarules.plan.md)
+`In Progress` (Features 1–4 Done; Counter Rules added and Approved 2026-12-18, not built. Was `Done`.) — plan: [diarules.plan.md](diarules.plan.md); feature plan: [counter-rules.plan.md](counter-rules.plan.md)

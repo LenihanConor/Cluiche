@@ -1,0 +1,17 @@
+{
+    "format": "draoi.hydro_preset",
+    "version": 1,
+    "name": "wet_then_dry",
+    "startWeek": 0,
+    "selectors": {
+        "dry_basins": { "op": "==", "slot": "hydro", "field": "basin_kind", "value": 2 }
+    },
+    "fills": [
+        { "field": "soilMoisture", "fraction": 0.5, "where": "all" }
+    ],
+    "basinFill": [ { "where": "dry_basins", "fraction": 0.0 } ],
+    "phases": [
+        { "weeks": 52, "temperature": { "base": 0.4 }, "waterToGround": { "base": 0.035 } },
+        { "weeks": 520, "temperature": { "base": 0.8 }, "waterToGround": { "base": 0.004 } }
+    ]
+}

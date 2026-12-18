@@ -41,4 +41,15 @@ non_responsibilities:
   - Asset creation or pipeline integration
 
 spec: docs/specs/systems/dia/diasceneeditor.md
+dependent_modules:
+  - dia.assetcatalogue
+  - dia.core.crc
+  - dia.core.json.external.json
+  - dia.editor
+  - dia.entity
+  - dia.observation
 ---
+
+## UI contract (EditorAutomation F7)
+
+Stable `data-testid`s used by `scenarios/cluicheeditor/sceneeditor/test_select_entity.py`: `se-root`, `se-item-<type>-<id>` (one per hierarchy row, `type` is `layer`, `camera`, `light` or `entity`; `aria-selected` is `true` on the selected row). Native state: `scene_editor.get_state` returns `{loaded, scene_loaded, scene_path, selection {type, id}, dirty}` (read-only). Enforced by `scenarios/cluicheeditor/test_catalogue_scene_testids.py`.

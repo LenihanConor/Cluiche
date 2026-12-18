@@ -8,11 +8,11 @@
 
 ## Summary
 
-A dockable editor plugin that provides an interactive Python REPL and script runner inside CluicheEditor. Executes code via `DiaPython::ExecuteString()` / `ExecuteScript()` with stdout/stderr captured and displayed in a scrollable output pane. Primary use case: validating DiaEditorAPI actions interactively and running automation scripts like `smoke_test.py` without leaving the editor.
+A dockable editor plugin that provides an interactive Python REPL and script runner inside CluicheEditor. Executes code via `DiaPython::ExecuteString()` / `ExecuteScript()` with stdout/stderr captured and displayed in a scrollable output pane. Primary use case: validating Editor Actions actions interactively and running automation scripts like `smoke_test.py` without leaving the editor.
 
 ## Problem
 
-DiaEditorAPI Phase 1 shipped `dia_editor.*` Python actions, but there's no way to invoke them interactively from the running editor. Validating the scripting surface currently requires restarting with a hardcoded `ExecuteScript()` call or writing C++ test harnesses. A Python console eliminates this friction — type `dia_editor.project.get_state()` and see the result immediately.
+Editor Actions Phase 1 shipped `dia_editor.*` Python actions, but there's no way to invoke them interactively from the running editor. Validating the scripting surface currently requires restarting with a hardcoded `ExecuteScript()` call or writing C++ test harnesses. A Python console eliminates this friction — type `dia_editor.project.get_state()` and see the result immediately.
 
 ## Goals
 
@@ -80,4 +80,4 @@ Both handlers execute on main thread (kMainThread dispatch) and capture output v
 | 2 | Implement `python_console.execute` handler — calls `DiaPython::ExecuteString()`, captures stdout/stderr via `RedirectOutput()` scoped callback, returns JSON | Unit: execute `"1+1"` returns `"2"` in stdout; execute `"import sys; print(sys.version)"` returns version string; execute `"raise ValueError('x')"` returns traceback in stderr |
 | 3 | Implement `python_console.run_file` handler — calls `DiaPython::ExecuteScript()` with file path, same capture pattern | Unit: run a test script that prints and asserts; verify stdout contains print output; verify exit code 0 on success, non-zero on exception |
 | 4 | Build React UI — input field, output area (scrollable div), Run File button, Clear button; wire to WebUIBridge handlers | Manual: type code → see result; click Run File → dialog opens → output appears; Clear resets |
-| 5 | Register `python_console.execute` and `python_console.run_file` as DiaEditorAPI actions (dual-registration) | `dia_editor.python_console.execute` callable from Python smoke test |
+| 5 | Register `python_console.execute` and `python_console.run_file` as Editor Actions actions (dual-registration) | `dia_editor.python_console.execute` callable from Python smoke test |

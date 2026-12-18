@@ -143,7 +143,7 @@ namespace Dia
 					module,
 					pythonName,
 					wrapper,
-					cmdInfo->description
+					cmdInfo->meta.description
 				);
 
 				DIA_LOG_INFO("API", "Registered Python function: dia_api.%s()",

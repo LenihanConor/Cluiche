@@ -1,0 +1,18 @@
+{
+  "format": "cow.scenario",
+  "version": 1,
+  "id": "weather_testbed_t6_droughts",
+  "world": "dry_interior",
+  "setup": [ "cow.weather.load_preset name=drought" ],
+  "watch": "Far from the ocean the air runs dry. Watch the interior go for weeks with almost no rain while the coast keeps getting some.",
+  "checks": [
+    "weather_testbed.t6.droughts_found",
+    "weather_testbed.t6.dry_spell_4w",
+    "weather_testbed.t6.inland_drier"
+  ],
+  "walkthrough": [
+    { "overlays": ["moisture", "wind"], "text": "The wind carries moisture from the coast. Inland, there is far less of it." },
+    { "overlays": ["precipitation"], "text": "Step weeks. Dry spells of a month or more appear in the interior." },
+    { "overlays": ["water_to_ground"], "text": "Where rain stops, no water reaches the ground." }
+  ]
+}

@@ -4,6 +4,7 @@
 #pragma once
 
 #include <DiaCore/CRC/StringCRC.h>
+#include <cstdint>
 
 namespace Dia { namespace Graphics3D { class Mesh3DFrameData; struct Mesh3DDrawCommand; } }
 namespace Dia { namespace Mesh3D { class Mesh3DAssetHandler; } }
@@ -16,6 +17,7 @@ namespace Dia
     {
         class MeshGpuCache;
         class MaterialRegistry;
+        struct MaterialDescriptor;
 
         class MeshRenderer
         {
@@ -31,6 +33,21 @@ namespace Dia
 
             void Draw(const Dia::Graphics3D::Mesh3DFrameData& frameData,
                       const MeshPassLighting& lighting);
+
+            // ---- Shared per-draw state (also used by InstancedMeshRenderer, so instanced and
+            // non-instanced meshes go through one code path; Feature G AC 5). Render thread, after
+            // InitUniforms. Each sets bgfx draw state for the next submit.
+
+            // Directional lights, ambient, light view-proj, camera position and (when valid) the shadow map.
+            void BindLighting(const MeshPassLighting& lighting);
+
+            // Material uniforms and textures (base colour, albedo, normal map, ORM + PBR params).
+            // False when the material has no valid program (nothing bound); true otherwise with the
+            // material's program idx (bgfx::ProgramHandle::idx) in outProgramIdx.
+            bool BindMaterial(const MaterialDescriptor& mat, unsigned short& outProgramIdx);
+
+            // Render state of an opaque mesh draw (colour + depth write, depth test less, no culling).
+            static uint64_t MeshRenderState();
 
         private:
             void DrawCommand(const Dia::Graphics3D::Mesh3DDrawCommand& cmd,

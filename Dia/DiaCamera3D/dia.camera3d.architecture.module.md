@@ -22,6 +22,7 @@ intent: >
 responsibilities:
   - Own Camera3D value type (position, forward, up, FOV, near/far planes)
   - Own ViewportTransform3D — view and projection matrix management, world↔screen coordinate conversion, frustum accessors
+  - ViewportTransform3D::WorldToScreen rejects only points behind the camera (w <= 0); WorldToScreenVisible additionally rejects points outside the clip volume (off-screen or beyond near/far) for UI labels anchored to world points
   - Provide CameraRegistry3D — named camera storage with active-camera management
   - Define ICameraBehaviour3D interface (Update(Camera3D&, float dt))
   - Provide CameraBehaviourRegistry3D — self-registering factory for behaviour creation

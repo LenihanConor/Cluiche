@@ -54,7 +54,7 @@ void VisitAgents(Fn&& fn) const;
 // DiaSteeringVisualDebugger/SteeringVisualDebugger.h
 #ifdef DIA_DEBUG
 
-#include <DiaDebugDraw/Domain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
 
 namespace Dia::Steering { class SteeringSystem; }
 

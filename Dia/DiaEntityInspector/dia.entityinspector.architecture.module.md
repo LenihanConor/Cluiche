@@ -6,10 +6,11 @@ layer: tools/inspector
 path: Dia/DiaEntityInspector
 dependencies:
   required:
-    - DiaEditor
-    - diaentitytemplate
-    - DiaCore
-    - DiaObservation
+    - dia.core.crc
+    - dia.core.json.external.json
+    - dia.editor
+    - dia.entity
+    - dia.observation
   optional: []
   forbidden: []
 public_api:
@@ -42,3 +43,7 @@ decisions:
   - Mailbox ring buffer N=64, no streaming (SED-ENT-007)
   - kProtocolVersion bumped to 2 when this system ships (SED-ENT-009)
 ---
+
+## UI contract (EditorAutomation F7)
+
+Stable `data-testid`s used by `scenarios/cluicheeditor/entityinspector/test_live_entity.py`: `ei-root`, `entity-list`, `entity-row-<entityIndex>` (carries `data-selected="true|false"`). Native state: `entity_inspector.get_state` is the base-class `LiveConnectionPluginBase` reply `{connected, topics{<topic>:{count, ageMs, payload}}}`; the journey asserts `entity.inspect` was received. Selection is UI-only state (no native selection). Vitest in `UI/src/App.test.tsx` enforces the ids render.

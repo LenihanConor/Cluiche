@@ -1,0 +1,35 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "dia.toon_boil_params",
+  "entries": [
+    {
+      "key": "boil.on",
+      "kind": "parameter",
+      "label": "boil.on",
+      "description": "Whether line boil is applied. Off by default: lines never change unless this is on.",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "boil.amplitude",
+      "kind": "parameter",
+      "label": "boil.amplitude",
+      "description": "Largest wobble offset per axis, in the line-noise coordinate units.",
+      "type": "float",
+      "min": 0.0,
+      "max": 0.1,
+      "default": 0.01
+    },
+    {
+      "key": "boil.frequency",
+      "kind": "parameter",
+      "label": "boil.frequency",
+      "description": "Noise cells per coordinate unit of the wobble: higher is a finer, busier wobble.",
+      "type": "float",
+      "min": 0.5,
+      "max": 64.0,
+      "default": 6.0
+    }
+  ]
+}

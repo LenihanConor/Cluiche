@@ -24,6 +24,9 @@ namespace Dia
 			// RegisterJSHandler binds a name that JS can invoke as window.dia.callCpp(name, argsJson).
 			// CallJSFunction pushes a notification to JS: dia.<functionName>(argsJson).
 			virtual void RegisterJSHandler(const char* /*name*/, JSHandler /*handler*/) {}
+			// UnregisterJSHandler removes a binding made by RegisterJSHandler. Owners whose handler
+			// captures `this` must call it before they are destroyed.
+			virtual void UnregisterJSHandler(const char* /*name*/) {}
 			virtual void CallJSFunction(const char* /*functionName*/, const char* /*argsJson*/) {}
 		};
 	}

@@ -13,23 +13,24 @@ include: conditional
 
 ## Frameworks
 
-**Graphics & Multimedia**: SFML (Simple and Fast Multimedia Library)  
+**Window & Input**: SDL3  
+**Rendering**: bgfx (D3D11 default; 2D via DiaBgfx, 3D via DiaBgfx3D)  
 **JSON Parsing**: jsoncpp (wrapped in `DiaCore/Json/`)  
-**Web UI/Visualization**: Webix, VisJS (for debugging/visualization tools)  
+**Web UI/Visualization**: VisJS (for debugging/visualization tools)  
 **Testing**: Google Test (C++ testing framework)  
 **Module Analysis**: Custom Python tooling (`Tools/dia_modules.py`)
 
 ## Testing
 
 - **Framework**: Google Test
-- **Location**: `Cluiche/Tests/UnitTests/` and `Cluiche/Tests/GoogleTests/`
+- **Location**: one suite per layer: `Dia/Tests/DiaTests/`, `Draoi/Tests/DraoiTests/`, `Cluiche/CoW/Tests/`, `Cluiche/Tests/CluicheTests/` (see docs/reference/testing/writing-tests-guide.md)
 - **Coverage requirement**: All public APIs should have unit tests; critical paths require integration tests
 - **Thread Safety**: Dedicated thread safety tests for multi-threaded components
 
 ### Test Organization
 
 - Unit tests per module in `Tests/UnitTests/`
-- Google Test suites in `Tests/GoogleTests/`
+- Google Test suites per layer (see the layer table in the writing-tests guide)
 - DiaInput has comprehensive Google Test coverage (see `docs/reference/testing/diainput-google-tests-summary.md`)
 
 ## Code Style

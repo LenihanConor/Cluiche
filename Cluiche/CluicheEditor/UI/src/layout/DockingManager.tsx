@@ -121,9 +121,9 @@ interface DockingManagerProps {
 export function DockingManager({ onReady }: DockingManagerProps) {
   const [panels, setPanels] = useState<PanelInfo[]>([]);
   const [layout, setLayout] = useState<MosaicNode<PanelId> | null>(null);
-  const [savedLayout, setSavedLayout] = useState<MosaicNode<PanelId> | null>(null);
+  const [, setSavedLayout] = useState<MosaicNode<PanelId> | null>(null);
   const [tabGroups, setTabGroups] = useState<TabGroupMap>(new Map());
-  const [savedTabGroups, setSavedTabGroups] = useState<TabGroupMap | null>(null);
+  const [, setSavedTabGroups] = useState<TabGroupMap | null>(null);
   const [initialized, setInitialized] = useState(false);
   const [fullscreenPanel, setFullscreenPanel] = useState<PanelId | null>(null);
   const [contextMenu, setContextMenu] = useState<CtxMenu>(null);
@@ -139,14 +139,6 @@ export function DockingManager({ onReady }: DockingManagerProps) {
     tabGroups.forEach(g => g.panels.forEach(p => ids.add(p)));
     return ids;
   }, [tabGroups]);
-
-  const loosePanelIds = useMemo(() => collectLeaves(layout).filter(id => !isGroupId(id)), [layout]);
-
-  // Panels visible but not yet in the mosaic (neither loose leaf nor grouped)
-  const ungroupedAddable = useMemo(() =>
-    panels.filter(p => p.visible && !loosePanelIds.includes(p.name) && !groupedPanelIds.has(p.name)),
-    [panels, loosePanelIds, groupedPanelIds]
-  );
 
   function saveState(tree: MosaicNode<PanelId> | null, groups: TabGroupMap) {
     if (!tree) return;
@@ -424,30 +416,35 @@ export function DockingManager({ onReady }: DockingManagerProps) {
     const info = panelMap.get(id);
     const src = info?.uiPath ?? `dia://editor/${id.toLowerCase().replace(/\s+/g, "-")}/index.html`;
     const isFs = fullscreenPanel === id;
-    return (
-      <MosaicWindow<PanelId>
-        path={path as any}
-        title={
-          <span
-            style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-            onContextMenu={e => openContextMenu(e, id, false)}
-          >
+
+    const renderToolbar = () => (
+      <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "space-between", minWidth: 0, height: "100%" }}>
+        <div className="mosaic-window-title" onContextMenu={e => openContextMenu(e, id, false)}>
+          <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {id}
           </span>
-        }
-        createNode={() => panels[0]?.name ?? id}
-        toolbarControls={[
-          <button key="fs" onClick={() => handleFullscreen(id)} title={isFs ? "Exit fullscreen" : "Fullscreen"}
+        </div>
+        <div className="mosaic-window-controls">
+          <button onClick={() => handleFullscreen(id)} title={isFs ? "Exit fullscreen" : "Fullscreen"}
             className="mosaic-default-control bp4-button bp4-minimal"
             style={{ background: "transparent", border: "none", cursor: "pointer", color: "#999", fontSize: 12, lineHeight: 1, padding: "0 4px" }}>
             {isFs ? "⊡" : "⊞"}
-          </button>,
-          <button key="close" onClick={() => handlePanelClose(id)} title="Hide panel"
+          </button>
+          <button onClick={() => handlePanelClose(id)} title="Hide panel"
             className="mosaic-default-control bp4-button bp4-minimal"
             style={{ background: "transparent", border: "none", cursor: "pointer", color: "#999", fontSize: 14, lineHeight: 1, padding: "0 4px" }}>
             ×
-          </button>,
-        ]}
+          </button>
+        </div>
+      </div>
+    );
+
+    return (
+      <MosaicWindow<PanelId>
+        path={path as any}
+        title={id}
+        createNode={() => panels[0]?.name ?? id}
+        renderToolbar={renderToolbar}
       >
         <iframe key={id} src={src} style={{ width: "100%", height: "100%", border: "none" }} title={id} />
       </MosaicWindow>
@@ -464,25 +461,29 @@ export function DockingManager({ onReady }: DockingManagerProps) {
       return info?.uiPath ?? `dia://editor/${group.activeId.toLowerCase().replace(/\s+/g, "-")}/index.html`;
     })();
 
-    return (
-      <MosaicWindow<PanelId>
-        path={path as any}
-        title={
-          <span
-            style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-            onContextMenu={e => openContextMenu(e, groupId, true)}
-          >
+    const renderToolbar = () => (
+      <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "space-between", minWidth: 0, height: "100%" }}>
+        <div className="mosaic-window-title" onContextMenu={e => openContextMenu(e, groupId, true)}>
+          <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {group.name}
           </span>
-        }
-        createNode={() => panels[0]?.name ?? groupId}
-        toolbarControls={[
-          <button key="close" onClick={() => handlePanelClose(groupId)} title="Ungroup panels"
+        </div>
+        <div className="mosaic-window-controls">
+          <button onClick={() => handlePanelClose(groupId)} title="Ungroup panels"
             className="mosaic-default-control bp4-button bp4-minimal"
             style={{ background: "transparent", border: "none", cursor: "pointer", color: "#999", fontSize: 14, lineHeight: 1, padding: "0 4px" }}>
             ×
-          </button>,
-        ]}
+          </button>
+        </div>
+      </div>
+    );
+
+    return (
+      <MosaicWindow<PanelId>
+        path={path as any}
+        title={group.name}
+        createNode={() => panels[0]?.name ?? groupId}
+        renderToolbar={renderToolbar}
       >
         <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
           {/* Tab bar */}

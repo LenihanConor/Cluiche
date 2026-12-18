@@ -1,0 +1,8 @@
+{
+  "format": "cow.world_bundle",
+  "version": 1,
+  "displayName": "Dry Interior",
+  "terrain": {
+    "baked": "WorldGen/Baked/dry_interior.wld.json"
+  }
+}

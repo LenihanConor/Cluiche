@@ -673,6 +673,18 @@ void ArenaTestStageModule::OnStart(Dia::Automation::AutomationService* /*service
     }
 
 #ifdef DIA_DEBUG
+    if (auto* inspector = mBlackboardInspectorRef.Get())
+    {
+        mBlackboardRegistry = &inspector->GetRegistry();
+        mBlackboardRegistry->Register(Dia::Core::StringCRC("ArenaGlobal"), "Arena global", mGlobalBlackboard);
+    }
+    else
+    {
+        DIA_LOG_WARNING("CluicheTest",
+            "ArenaTestStageModule::OnStart — BlackboardInspectorModule unavailable; "
+            "global blackboard will not be inspectable");
+    }
+
     if (auto* vd = mVisualDebuggerRef.Get())
         vd->GetLayerManager().Register(&mDebugLayer, 10);
 
@@ -779,6 +791,16 @@ void ArenaTestStageModule::OnStop()
 
     // Reset spatial module.
     mEntitySpatialModule.reset();
+
+#ifdef DIA_DEBUG
+    // Drop the inspector's reference to the board before its slots go away. Uses the registry
+    // pointer cached in OnStart (ModuleRef::Get() is null here).
+    if (mBlackboardRegistry)
+    {
+        mBlackboardRegistry->Unregister(Dia::Core::StringCRC("ArenaGlobal"));
+        mBlackboardRegistry = nullptr;
+    }
+#endif
 
     // Unregister global blackboard slots.
     mGlobalBlackboard.Unregister(Dia::Core::StringCRC("wave_num"));

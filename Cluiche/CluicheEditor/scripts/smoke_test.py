@@ -1,5 +1,5 @@
 """
-EditorAPI smoke test — runs inside the CluicheEditor embedded Python interpreter.
+Editor Actions smoke test — runs inside the CluicheEditor embedded Python interpreter.
 
 Execute via the DiaPython script runner after the editor has started and
 dia_editor has been generated.  Example (from C++):
@@ -156,7 +156,7 @@ print(f"[smoke] entity_template_editor.get_project_state() OK: {state}")
 # ---------------------------------------------------------------------------
 # asset_catalogue.get_state returns a dict with required keys
 # ---------------------------------------------------------------------------
-asset_catalogue = _ensure_plugin("DiaAssetCatalogueEditorPlugin", "asset_catalogue")
+asset_catalogue = _ensure_plugin("DiaAssetCatalogueEditor", "asset_catalogue")
 raw = asset_catalogue.get_state()
 assert isinstance(raw, str), f"asset_catalogue.get_state() should return str, got {type(raw)}"
 state = _parse(raw)
@@ -215,33 +215,33 @@ print(f"[smoke] scene_editor.get_entities() OK: {len(ents['entities'])} entities
 
 
 # ---------------------------------------------------------------------------
-# app_flow_editor.manifest.getState, history.getState, validation.run, types.get, risk.check
+# app_flow_editor.manifest.get_state, history.get_state, validation.run, types.get, actions.check_risk
 # ---------------------------------------------------------------------------
 manifest = _ensure_plugin("DiaApplicationFlowEditorPlugin", "manifest")
 # Import the sub-modules that are generated after plugin load
 history = importlib.import_module("dia_editor.history")
 validation = importlib.import_module("dia_editor.validation")
 types = importlib.import_module("dia_editor.types")
-risk = importlib.import_module("dia_editor.risk")
+actions = importlib.import_module("dia_editor.actions")
 
 
-# manifest.getState() returns dict with 'ok' key (no crash with no manifest loaded)
-raw = manifest.getState()
-assert isinstance(raw, str), f"manifest.getState() should return str, got {type(raw)}"
+# manifest.get_state() returns dict with 'ok' key (no crash with no manifest loaded)
+raw = manifest.get_state()
+assert isinstance(raw, str), f"manifest.get_state() should return str, got {type(raw)}"
 state = _parse(raw)
-assert isinstance(state, dict), "manifest.getState() must return a JSON dict"
-assert "ok" in state, "manifest.getState() missing 'ok' key"
-print(f"[smoke] manifest.getState() OK: {state}")
+assert isinstance(state, dict), "manifest.get_state() must return a JSON dict"
+assert "ok" in state, "manifest.get_state() missing 'ok' key"
+print(f"[smoke] manifest.get_state() OK: {state}")
 
 
-# history.getState() returns dict with required keys (canUndo, canRedo, count, isDirty)
-raw = history.getState()
-assert isinstance(raw, str), f"history.getState() should return str, got {type(raw)}"
+# history.get_state() returns dict with required keys (canUndo, canRedo, count, isDirty)
+raw = history.get_state()
+assert isinstance(raw, str), f"history.get_state() should return str, got {type(raw)}"
 hist_state = _parse(raw)
-assert isinstance(hist_state, dict), "history.getState() must return a JSON dict"
+assert isinstance(hist_state, dict), "history.get_state() must return a JSON dict"
 for key in ("ok", "canUndo", "canRedo", "count", "isDirty"):
-    assert key in hist_state, f"history.getState() missing key '{key}'"
-print(f"[smoke] history.getState() OK: canUndo={hist_state['canUndo']}, canRedo={hist_state['canRedo']}, count={hist_state['count']}, isDirty={hist_state['isDirty']}")
+    assert key in hist_state, f"history.get_state() missing key '{key}'"
+print(f"[smoke] history.get_state() OK: canUndo={hist_state['canUndo']}, canRedo={hist_state['canRedo']}, count={hist_state['count']}, isDirty={hist_state['isDirty']}")
 
 
 # validation.run() returns dict with 'ok' key (no crash with no manifest loaded)
@@ -264,14 +264,14 @@ assert "puTypes" in types_result, "types.get() missing 'puTypes' key"
 print(f"[smoke] types.get() OK: moduleTypes present, puTypes present")
 
 
-# risk.check() returns dict with 'ok' and 'hasRisk' keys
-raw = risk.check('{"commandType": "RemovePU"}')
-assert isinstance(raw, str), f"risk.check() should return str, got {type(raw)}"
+# actions.check_risk() returns dict with 'risky' and 'description' keys
+raw = actions.check_risk('{"action": "manifest.apply_command", "params": {"commandType": "RemovePU"}}')
+assert isinstance(raw, str), f"actions.check_risk() should return str, got {type(raw)}"
 risk_result = _parse(raw)
-assert isinstance(risk_result, dict), "risk.check() must return a JSON dict"
-assert "ok" in risk_result, "risk.check() missing 'ok' key"
-assert "hasRisk" in risk_result, "risk.check() missing 'hasRisk' key"
-print(f"[smoke] risk.check() OK: hasRisk={risk_result['hasRisk']}")
+assert isinstance(risk_result, dict), "actions.check_risk() must return a JSON dict"
+assert "risky" in risk_result, "actions.check_risk() missing 'risky' key"
+assert "description" in risk_result, "actions.check_risk() missing 'description' key"
+print(f"[smoke] actions.check_risk() OK: risky={risk_result['risky']}")
 
 
 # ---------------------------------------------------------------------------
@@ -303,4 +303,4 @@ print(f"[smoke] DiaChatPlugin clear_history() OK")
 # ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------
-print("[smoke] All EditorAPI smoke checks passed.")
+print("[smoke] All Editor Actions smoke checks passed.")

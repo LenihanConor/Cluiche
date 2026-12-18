@@ -90,7 +90,7 @@ describe('PUInspector', () => {
         render(<PUInspector puId="MainPU" />);
         const input = screen.getByTestId('freq-input');
         fireEvent.change(input, { target: { value: '120' } });
-        expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', {
+        expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', {
             commandType: 'SetPUFrequency',
             instanceId: 'MainPU',
             frequencyHz: 120,
@@ -109,7 +109,7 @@ describe('PUInspector', () => {
         const renderRemove = removeBtns.find(b => b.getAttribute('data-module-id') === 'RenderModule');
         expect(renderRemove).toBeTruthy();
         fireEvent.click(renderRemove!);
-        expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', {
+        expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', {
             commandType: 'RemoveModule',
             puId: 'MainPU',
             instanceId: 'RenderModule',
@@ -175,7 +175,7 @@ describe('PUInspector', () => {
             fireEvent.change(screen.getByTestId('add-module-type-select'), { target: { value: 'AudioModuleType' } });
             fireEvent.click(screen.getByTestId('add-module-confirm'));
 
-            expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', {
+            expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', {
                 commandType: 'AddModule',
                 puId: 'MainPU',
                 instanceId: 'AudioModule',
@@ -204,7 +204,7 @@ describe('PUInspector', () => {
             // Even if user clicks Add, no command should fire
             fireEvent.click(confirm);
             expect(bridgeRequest).not.toHaveBeenCalledWith(
-                'manifest.applyCommand',
+                'manifest.apply_command',
                 expect.objectContaining({ commandType: 'AddModule' }),
             );
         });
@@ -217,7 +217,7 @@ describe('PUInspector', () => {
 
             expect(screen.queryByTestId('add-module-form')).toBeNull();
             expect(bridgeRequest).not.toHaveBeenCalledWith(
-                'manifest.applyCommand',
+                'manifest.apply_command',
                 expect.objectContaining({ commandType: 'AddModule' }),
             );
         });
@@ -242,7 +242,7 @@ describe('PUInspector', () => {
             fireEvent.change(screen.getByTestId('add-module-type-select'), { target: { value: 'AudioModuleType' } });
             fireEvent.keyDown(screen.getByTestId('add-module-instance-input'), { key: 'Enter' });
 
-            expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', expect.objectContaining({
+            expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', expect.objectContaining({
                 commandType: 'AddModule',
                 instanceId: 'AudioModule',
                 typeId: 'AudioModuleType',

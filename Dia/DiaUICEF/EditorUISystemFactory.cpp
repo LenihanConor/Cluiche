@@ -15,6 +15,10 @@ namespace Dia
 			system->SetSubprocessPath(config.subprocessPath);
 			system->SetAssetBasePath(config.assetBasePath);
 			system->SetWindowedRendering(config.windowedRendering);
+			if (config.remoteDebuggingPort >= 0)
+				system->SetRemoteDebuggingPort(config.remoteDebuggingPort);
+			if (config.cachePath && config.cachePath[0] != '\0')
+				system->SetCachePath(config.cachePath);
 			system->Initialize();
 			return system;
 		}

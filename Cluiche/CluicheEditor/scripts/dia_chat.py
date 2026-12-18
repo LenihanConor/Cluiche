@@ -32,6 +32,16 @@ def _history_path(project_path):
 _SETTINGS_PATH = os.path.join('Cluiche', 'out', 'CluicheEditor', 'chat', 'settings.json')
 
 
+# Editor automation only: DIA_CHAT_BACKEND=fake swaps in the offline FakeBackend (dia_chat_backends)
+# for the whole session and makes chat read/write no saved state (settings, history).
+_FAKE_BACKEND_NAME = "fake"
+_FAKE_MODEL = "fake-model"
+
+
+def _fake_backend_requested():
+    return os.environ.get("DIA_CHAT_BACKEND", "").strip().lower() == _FAKE_BACKEND_NAME
+
+
 def _load_backend_settings():
     """Return (backend_name, model) from persisted settings, or defaults."""
     try:
@@ -249,7 +259,7 @@ class ToolDispatcher:
     Parameters
     ----------
     execute_action : callable(name: str, params: dict) -> dict
-        The DiaPython binding to DiaEditorAPI::ExecuteAction.
+        The DiaPython binding to the Editor Actions executor.
     notify_bridge : callable(topic: str, payload: dict) | None
         Optional callback to push error events to the UI.
     """
@@ -272,11 +282,11 @@ class ToolDispatcher:
                 result = {}
             return result
         except Exception as exc:
-            # Detect DiaEditorAPI not loaded (ImportError or missing dia_editor module)
+            # Detect Editor Actions not loaded (ImportError or missing dia_editor module)
             if isinstance(exc, ImportError) or 'dia_editor' in str(exc):
                 self._push('chat.error', {
                     'error_type': 'editor_api_unavailable',
-                    'message': 'DiaEditorAPI not loaded. Editor actions are disabled.',
+                    'message': 'Editor Actions not loaded. Editor actions are disabled.',
                 })
             raise ToolError(str(exc)) from exc
 
@@ -464,12 +474,12 @@ class ChatOrchestrator:
     token_callback   : callable(text: str, done: bool)
         Pushes streamed tokens to C++ (registered by ChatPanelBridge).
     manifest_getter  : callable() -> dict | None
-        Returns the DiaEditorAPI action manifest.  Returns None when
-        DiaEditorAPI is not loaded; chat continues in knowledge-only mode.
+        Returns the Editor Actions manifest.  Returns None when
+        Editor Actions are not loaded; chat continues in knowledge-only mode.
     execute_action   : callable(name: str, params: dict) -> dict
-        Calls C++ DiaEditorAPI::ExecuteAction.
+        Calls the C++ Editor Actions executor.
     confirm_callback : callable(call_id: str, fn: str, params: dict, description: str)
-        Triggers the C++ confirmation gate for destructive actions.
+        Shows the confirmation prompt for destructive or risky actions.
     notify_bridge    : callable(topic: str, payload: dict) | None
         Pushes error/status events to the React UI.  None disables UI
         error notifications (used in headless tests).
@@ -791,7 +801,7 @@ class ChatOrchestrator:
             if manifest is None:
                 _LOG.warning(
                     "dia_chat: manifest_getter returned None — "
-                    "DiaEditorAPI not loaded; continuing in knowledge-only mode"
+                    "Editor Actions not loaded; continuing in knowledge-only mode"
                 )
                 return []
             return manifest
@@ -821,10 +831,11 @@ class ChatOrchestrator:
         params = tool_call.params
         call_id = tool_call.call_id
 
-        # --- Destructive action gate ---
+        # --- Confirmation gate (effect tag + per-call risk check) ---
         manifest = self._parse_manifest(self._manifest_getter())
-        if self._is_destructive(fn, manifest):
-            description = self._get_action_description(fn, manifest)
+        needs_confirm, risk_description = self._needs_confirmation(fn, params, manifest)
+        if needs_confirm:
+            description = risk_description or self._get_action_description(fn, manifest)
             confirmed = self._await_confirmation(call_id, fn, params, description)
             if not confirmed:
                 self._push('chat.error', {
@@ -874,15 +885,46 @@ class ChatOrchestrator:
 
         return result_holder[0]
 
-    def _is_destructive(self, fn, manifest):
-        """Return True if the named action is marked destructive in the manifest."""
+    def _find_action(self, fn, manifest):
+        """Return the manifest entry dict for fn, or None."""
         if manifest is None:
-            return False
+            return None
         actions = manifest if isinstance(manifest, list) else manifest.get("actions", [])
         for action in actions:
             if isinstance(action, dict) and action.get("name") == fn:
-                return bool(action.get("destructive", False))
-        return False
+                return action
+        return None
+
+    def _needs_confirmation(self, fn, params, manifest):
+        """
+        Decide whether a tool call needs user confirmation.
+
+        Returns (needs_confirm: bool, risk_description: str).
+          observe       -> never confirm (risk check not called)
+          destructive   -> always confirm
+          control/unspecified -> confirm only when the action has a risk check
+                           and actions.check_risk reports risky.  If the check
+                           itself fails, treat as risky ("risk check failed").
+        """
+        action = self._find_action(fn, manifest)
+        if action is None:
+            return False, ""
+        effect = action.get("effect", "unspecified")
+        if effect == "observe":
+            return False, ""
+        if effect == "destructive":
+            return True, ""
+        if not action.get("hasRiskCheck", False):
+            return False, ""
+        try:
+            verdict = self._execute_action(
+                "actions.check_risk", {"action": fn, "params": params or {}}) or {}
+        except Exception as exc:
+            _LOG.warning("dia_chat: actions.check_risk('%s') failed: %s", fn, exc)
+            return True, "risk check failed"
+        if not isinstance(verdict, dict) or not verdict.get("risky", False):
+            return False, ""
+        return True, str(verdict.get("description", "") or "")
 
     def _get_action_description(self, fn, manifest):
         """Return the description string for an action, or empty string."""
@@ -930,7 +972,7 @@ class ChatOrchestrator:
 
     def on_confirm_response(self, call_id, confirmed):
         """
-        Resolve a pending destructive-action confirmation.
+        Resolve a pending action confirmation.
 
         Called by C++ (via the on_confirm_response module-level function)
         when the user clicks Confirm or Cancel in the chat panel.
@@ -994,6 +1036,8 @@ def initialize(token_callback, manifest_getter, execute_action, confirm_callback
     """
     global _orchestrator, _notify_bridge
     _notify_bridge = notify_bridge
+    if _fake_backend_requested():
+        project_path = ""  # automation: no persisted history read or written
     _orchestrator = ChatOrchestrator(
         token_callback=token_callback,
         manifest_getter=manifest_getter,
@@ -1047,7 +1091,8 @@ def set_backend(backend_name, model):
         backend = create_backend(backend_name, model)
         if _orchestrator is not None:
             _orchestrator.set_backend(backend, backend_name_hint=backend_name)
-            _save_backend_settings(backend_name, model)
+            if not _fake_backend_requested():
+                _save_backend_settings(backend_name, model)
         else:
             _LOG.warning(
                 "dia_chat: set_backend called before initialize(); "
@@ -1070,6 +1115,10 @@ def startup_probe():
     Called by C++ at plugin startup instead of the hardcoded set_backend().
     Falls back to ollama/qwen2.5-coder:14b if no settings file exists.
     """
+    if _fake_backend_requested():
+        _LOG.info("dia_chat: startup_probe: DIA_CHAT_BACKEND=fake, using the offline fake backend")
+        set_backend(_FAKE_BACKEND_NAME, _FAKE_MODEL)
+        return
     backend_name, model = _load_backend_settings()
     _LOG.info("dia_chat: startup_probe: loaded backend=%s model=%s", backend_name, model)
     set_backend(backend_name, model)
@@ -1083,6 +1132,20 @@ def query_model_list(backend_name):
     dropdown can be refreshed without switching the active backend.
     Pushes chat.backend_status { status: 'model_list', backend, models }.
     """
+    if _fake_backend_requested():
+        # Automation: never probe a real backend; (re)announce the fake so a late-mounting UI picks it up.
+        if _notify_bridge is not None:
+            try:
+                _notify_bridge('chat.backend_status', {
+                    'status': 'ok',
+                    'backend': _FAKE_BACKEND_NAME,
+                    'model': _FAKE_MODEL,
+                    'models': [_FAKE_MODEL],
+                    'available': True,
+                })
+            except Exception as exc:
+                _LOG.warning("dia_chat: query_model_list notify failed: %s", exc)
+        return
     try:
         from dia_chat_backends import create_backend
         backend = create_backend(backend_name)
@@ -1126,7 +1189,7 @@ def on_confirm_response(call_id, confirmed):
     """
     Forward a user confirmation/cancellation to the orchestrator.
 
-    Called by C++ after the user responds to a destructive-action prompt.
+    Called by C++ after the user responds to a confirmation prompt.
     """
     if _orchestrator is None:
         _LOG.warning("dia_chat: on_confirm_response called before initialize()")

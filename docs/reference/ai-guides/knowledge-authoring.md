@@ -23,7 +23,7 @@ Cluiche/Assets/CluicheEditor/ai_context/
 └── editor_actions.md           (AUTO-GENERATED — do NOT create)
 ```
 
-Only the first four are hand-authored. `editor_actions.md` is generated at runtime by `KnowledgeLoader` from the DiaEditorAPI manifest.
+Only the first four are hand-authored. `editor_actions.md` is generated at runtime by `KnowledgeLoader` from the Editor Actions manifest.
 
 ## Loading and Token Budget
 
@@ -157,12 +157,12 @@ with open("engine_overview.md") as f:
 **DO NOT create `editor_actions.md` manually.**
 
 `KnowledgeLoader` generates it at runtime by:
-1. Reading the DiaEditorAPI manifest
+1. Reading the Editor Actions manifest
 2. Extracting all registered actions (built-in + plugin-provided)
 3. Formatting as Markdown reference
 4. Injecting into system prompt before chat completion
 
-If you need to update action documentation, update the **DiaEditorAPI manifest** (not this file).
+If you need to update action documentation, update the **Editor Actions manifest** (not this file).
 
 ### Review Cycle
 

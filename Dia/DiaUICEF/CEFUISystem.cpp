@@ -12,6 +12,7 @@
 #include <DiaUI/Page.h>
 #include <DiaWindow/Interface/IWindow.h>
  
+#include "CEFDevToolsPort.h"
 #include "CEFPage.h"
 #include "CEFClientHandler.h"
 #include "CEFProcessHandler.h"
@@ -34,7 +35,7 @@ namespace Dia
 			CEFUISystemImpl(const Window::IWindow* windowContext)
 				: mWindowContext(windowContext)
 				, mIsInitialized(false)
-				, mRemoteDebuggingPort(9222)
+				, mRemoteDebuggingPort(kRemoteDebuggingPortUnset)
 				, mCachePath(".cef_cache")
 				, mAssetBasePath("./UI/")
 				, mSubprocessPath("DiaUICEF_TestSubprocess.exe")
@@ -53,6 +54,13 @@ namespace Dia
 				if (!name || !handler)
 					return;
 				mJSBridge->RegisterFunction(name, handler);
+			}
+
+			void UnregisterJSHandler(const char* name)
+			{
+				if (!name)
+					return;
+				mJSBridge->UnregisterFunction(name);
 			}
 
 			void CallJSFunction(const char* functionName, const char* argsJson)
@@ -99,11 +107,14 @@ namespace Dia
 				CefString(&settings.browser_subprocess_path).FromASCII(resolvedSubprocess.c_str());
 
 #ifdef _DEBUG
-				settings.remote_debugging_port = mRemoteDebuggingPort;
-				DIA_LOG_INFO("UI", "DiaUICEF: Remote debugging at http://localhost:%d", mRemoteDebuggingPort);
+				const bool isDebugBuild = true;
 #else
-				settings.remote_debugging_port = 0;
+				const bool isDebugBuild = false;
 #endif
+				const int resolvedPort = ResolveRemoteDebuggingPort(mRemoteDebuggingPort, isDebugBuild);
+				settings.remote_debugging_port = resolvedPort;
+				if (resolvedPort > 0)
+					DIA_LOG_INFO("UI", "DiaUICEF: Remote debugging at http://localhost:%d", resolvedPort);
 
 				std::string resolvedAssetBase = ResolveToAbsolute(mAssetBasePath);
 				mApp = new CEFProcessHandler(resolvedAssetBase);
@@ -469,6 +480,15 @@ namespace Dia
 			DIA_ASSERT(mImpl, "mImpl is NULL");
 			std::lock_guard<std::recursive_mutex> lock(mSystemMutex);
 			mImpl->RegisterJSHandler(name, handler);
+		}
+
+		//-------------------------------------------------------------------
+		void CEFUISystem::UnregisterJSHandler(const char* name)
+		{
+			if (!mImpl)
+				return;
+			std::lock_guard<std::recursive_mutex> lock(mSystemMutex);
+			mImpl->UnregisterJSHandler(name);
 		}
 
 		//-------------------------------------------------------------------

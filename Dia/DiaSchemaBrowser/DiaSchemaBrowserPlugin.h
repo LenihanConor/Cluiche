@@ -5,11 +5,15 @@
 
 #include <DiaCore/Json/external/json/json.h>
 
+#include <mutex>
+#include <string>
+
 namespace Dia
 {
 	namespace Editor
 	{
 		class WebUIBridge;
+		class PluginServiceLocator;
 	}
 
 	namespace SchemaBrowser
@@ -37,6 +41,8 @@ namespace Dia
 
 		private:
 			void RegisterRequestHandlers();
+			void RegisterGetStateAction();
+			void DeregisterActions();
 
 			// Walk up from the running executable to locate the repo root
 			// (the directory that contains pipeline.toml). Fills mRepoRoot.
@@ -53,6 +59,13 @@ namespace Dia
 			Json::Value BuildScanResult() const;
 
 			Dia::Editor::WebUIBridge* mBridge = nullptr;
+			Dia::Editor::PluginServiceLocator* mServices = nullptr;
+
+			// The UI reports its selection through schema.select; schema_browser.get_state reads it back.
+			// Written on the bridge thread, read on the action caller thread: guarded by mStateMutex.
+			mutable std::mutex mStateMutex;
+			std::string mSelectedId;
+			int mLastMessageCount = 0;
 			char mRepoRoot[1024];
 		};
 	}

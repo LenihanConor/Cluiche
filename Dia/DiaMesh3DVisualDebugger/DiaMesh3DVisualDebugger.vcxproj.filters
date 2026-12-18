@@ -24,9 +24,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="MeshStatsDrawer.h">
-    <ClInclude Include="Mesh3DDebugDomain.h" />
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Mesh3DDebugDomain.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="MeshBoundsDrawer.cpp">
@@ -36,8 +36,8 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="MeshStatsDrawer.cpp">
-    <ClCompile Include="Mesh3DDebugDomain.cpp" />
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Mesh3DDebugDomain.cpp" />
   </ItemGroup>
 </Project>

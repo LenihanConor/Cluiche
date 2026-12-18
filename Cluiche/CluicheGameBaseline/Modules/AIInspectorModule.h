@@ -9,10 +9,13 @@
 #include <DiaStreams/EventStreamWriter.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include "Modules/EntityModule.h"
-#include "Types/DebugServerPushEvent.h"
+#include "Types/InspectorPublishEvent.h"
+#include "Types/InspectorPublishStreamSink.h"
+#include <DiaCore/Json/external/json/json.h>
+#include <string>
 
-namespace Dia { namespace DebugServer { class DebugServer; } }
 namespace Dia { namespace AIBudget    { class AIBudgetModule; } }
+namespace Dia { namespace Entity      { class Domain; } }
 
 namespace Cluiche { namespace AppFlow {
 
@@ -20,8 +23,22 @@ class AIInspectorModule : public Dia::ApplicationFlow::SimModule
 {
 public:
     static const Dia::Core::StringCRC kTypeId;
+
+    // Topics the DiaAIInspector editor plugin subscribes to.
+    static const Dia::Core::StringCRC kBudgetTopic;   // "ai_budget.state"
+    static const Dia::Core::StringCRC kUtilityTopic;  // "utility_ai.state"
+    static const Dia::Core::StringCRC kRulesTopic;    // "rules.state"
+    static const Dia::Core::StringCRC kHTNTopic;      // "htn.state"
     static constexpr Dia::ApplicationFlow::PUAffinity kAllowedPUs = Dia::ApplicationFlow::PUAffinity::kSim;
     static constexpr const char* kDescription = "Pushes AI inspector payloads (budget/utility/rules/HTN) to the debug server";
+
+    // Debug-name table: payload ids are CRCs, so games register the readable names of their actions, rules,
+    // operators and operator params. Unregistered CRCs resolve to "0x%08X". Sim-PU only (no locking): register
+    // from the same PU that runs this module.
+    static void        RegisterDebugName(const Dia::Core::StringCRC& crc, const char* name);
+    static std::string ResolveName(const Dia::Core::StringCRC& crc);
+    static std::string ResolveName(uint32_t crcValue);
+    static void        ClearDebugNames();
 
     explicit AIInspectorModule(const Dia::Core::StringCRC& instanceId);
     ~AIInspectorModule() override;
@@ -32,9 +49,17 @@ protected:
     void                              DoUpdate(const Dia::SimTime::SimTimeContext& ctx) override;
     Dia::ApplicationFlow::StopResult  DoStop()           override;
 
-private:
 protected:
+    // Payload builders (one pass over the domain). `outHash` changes whenever the published content changes.
+    void BuildUtilityPayload(Dia::Entity::Domain& domain, Json::Value& outEntities, unsigned int& outHash);
+    void BuildRulesPayload  (Dia::Entity::Domain& domain, Json::Value& outEntities, unsigned int& outHash);
+    void BuildHTNPayload    (Dia::Entity::Domain& domain, Json::Value& outEntities, unsigned int& outHash);
+    static void ResetHTNHistory();
+
+    uint64_t mFrameCounter = 0;
+
     void PushBudget(float deltaTime);
+    Json::Value BuildBudgetPayload() const;
 
     // AIBudgetModule resolved at DoStart() — uses kInstanceId, not kTypeId,
     // so cannot use ModuleRef<T> default. Resolved manually via PU module search.
@@ -66,17 +91,16 @@ private:
 
     Dia::ApplicationFlow::ModuleRef<EntityModule> mEntityRef{this};
 
-    Dia::ApplicationFlow::EventStreamWriter<DebugServerPushEvent> mAIInspectWriter{
-        this, Dia::Core::StringCRC("DebugServerPush")};
-
-    Dia::DebugServer::DebugServer* mDebugServer = nullptr;
+    Dia::ApplicationFlow::EventStreamWriter<InspectorPublishEvent> mPublishWriter{
+        this, Dia::Core::StringCRC("InspectorPublish")};
+    // Sim-side sink: kLatest/kOrdered publishes travel to Main over the InspectorPublish stream.
+    InspectorPublishStreamSink mPublishSink{
+        [this](const InspectorPublishEvent& e) { return mPublishWriter.Send(e); }};
 
     // UtilityAI/Rules/HTN: last hash for change detection
     unsigned int mUtilityAILastHash = 0;
     unsigned int mRulesLastHash     = 0;
     unsigned int mHTNLastHash       = 0;
-
-    uint64_t mFrameCounter = 0;
 };
 
 } } // namespace Cluiche::AppFlow

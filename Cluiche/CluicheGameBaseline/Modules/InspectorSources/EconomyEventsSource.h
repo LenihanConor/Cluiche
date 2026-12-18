@@ -24,7 +24,7 @@ public:
     // IInspectorDataSource
     Dia::Core::StringCRC           GetTopic()  const override;
     Dia::DebugServer::SourcePolicy GetPolicy() const override;
-    void Activate  (Dia::DebugServer::DebugServer* server)          override;
+    void Activate  (Dia::DebugServer::IInspectorPublishSink* sink)          override;
     void Tick      (float dt, int connectionCount, int subCount)     override;
     void Deactivate()                                                override;
 
@@ -43,7 +43,7 @@ private:
     void PushToRing(const Json::Value& ev);
 
     Dia::Economy::EconomySystem&   mSystem;
-    Dia::DebugServer::DebugServer* mServer       = nullptr;
+    Dia::DebugServer::IInspectorPublishSink* mServer     = nullptr;
     int                            mLastSubCount = -1;
     unsigned int                   mFrame        = 0;
 

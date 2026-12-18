@@ -29,6 +29,10 @@ namespace Dia { namespace ApplicationFlow { namespace Editor {
         static RiskReport Assess(const ICommand& command,
                                  const ManifestEditorState& state,
                                  bool isLiveConnected);
+
+        // Same table, keyed by command type name ("RemovePU", "SetStreamCapacity", ...).
+        // Assess() delegates here. Null or unknown names, or !isLiveConnected, give no risk.
+        static RiskReport AssessType(const char* commandType, bool isLiveConnected);
     };
 
 }}} // namespace Dia::ApplicationFlow::Editor

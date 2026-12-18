@@ -227,7 +227,7 @@ namespace Dia { namespace ApplicationFlow {
                         mod.startTimeoutMs = modJson.get("start_timeout_ms", 10000.0f).asFloat();
                         mod.stopTimeoutMs  = modJson.get("stop_timeout_ms",  5000.0f).asFloat();
 
-                        // config — serialize back to string and store in configJson (String256)
+                        // config — serialize back to string and store in configJson
                         if (modJson.isMember("config"))
                         {
                             Json::FastWriter writer;
@@ -237,16 +237,7 @@ namespace Dia { namespace ApplicationFlow {
                             if (!configStr.empty() && configStr.back() == '\n')
                                 configStr.pop_back();
 
-                            static const unsigned int kMaxConfigLen = 255u;
-                            if (configStr.size() > kMaxConfigLen)
-                            {
-                                DIA_LOG_WARNING("ApplicationFlow",
-                                    "ApplicationManifestLoaderV2::ParseJson — config JSON for module '%s' exceeds 255 chars (%u), truncating",
-                                    modJson.isMember("instance_id") ? modJson["instance_id"].asCString() : "?",
-                                    static_cast<unsigned int>(configStr.size()));
-                                configStr.resize(kMaxConfigLen);
-                            }
-                            mod.configJson = configStr.c_str();
+                            mod.configJson = configStr;
                         }
 
                         pu.modules.Add(mod);

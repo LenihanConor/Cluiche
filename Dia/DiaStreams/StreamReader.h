@@ -24,8 +24,12 @@ public:
     StreamReader(Module* owner, const Dia::Core::StringCRC& streamId);
 
     const T* FetchLatest() const;
+    const T* FetchLatestLinked(StreamLink& outLink) const;
     // FetchClosestTo: returns latest; ring-buffer interpolation is future work
     const T* FetchClosestTo(const Dia::Core::TimeAbsolute& time) const;
+    // Completed writes to the backing store (0 if unconnected). Read BEFORE FetchLatest to get a
+    // sequence the fetched frame is guaranteed to be at least as new as.
+    uint64_t GetWriteCount() const;
     bool IsConnected() const;
 
     // Called from the owning module's OnConnectStreams() override.
@@ -55,6 +59,21 @@ template<typename T>
 inline const T* StreamReader<T>::FetchLatest() const
 {
     return mStore ? mStore->FetchLatest() : nullptr;
+}
+
+template<typename T>
+inline uint64_t StreamReader<T>::GetWriteCount() const
+{
+    return mStore ? mStore->GetWriteCount() : 0;
+}
+
+template<typename T>
+inline const T* StreamReader<T>::FetchLatestLinked(StreamLink& outLink) const
+{
+    if (mStore)
+        return mStore->FetchLatestLinked(outLink);
+    outLink.valid = false;
+    return nullptr;
 }
 
 template<typename T>

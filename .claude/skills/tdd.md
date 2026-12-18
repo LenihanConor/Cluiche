@@ -18,6 +18,7 @@ Does NOT apply to: bug fixes in existing code, mechanical tasks (vcxproj edits, 
 1. Read the AC or task description.
 2. Write a test that asserts the desired behavior. The test uses the API as a caller would.
 3. Run the test: `dia run googletest --filter="SuiteName*"`
+   (the filter routes to the owning layer suite, so only that exe is built; `--layer dia|draoi|cow|cluiche` scopes without a filter)
 4. **Confirm it FAILS.** Quote the failure output.
    - If it passes: the behavior already exists (or the test is tautological). Investigate which.
    - If it fails to compile: that's fine if the function doesn't exist yet. But the test structure must be valid once the function signature exists.

@@ -49,7 +49,7 @@ describe('useLiveStoreV2', () => {
     });
 
     it('store has no connect/disconnect actions', () => {
-        const s = useLiveStoreV2.getState() as Record<string, unknown>;
+        const s = useLiveStoreV2.getState() as unknown as Record<string, unknown>;
         expect(s['connect']).toBeUndefined();
         expect(s['disconnect']).toBeUndefined();
     });

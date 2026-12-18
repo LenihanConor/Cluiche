@@ -1,0 +1,54 @@
+{
+  "format": "draoi.guarantees",
+  "version": 1,
+  "site_kinds": [
+    { "id": "Draoi.Site.A", "protected": true,       "display_name": "Site A",       "colour": "#E8602C", "shape": "Triangle" },
+    { "id": "Draoi.Site.B", "protected": true,        "display_name": "Site B",   "colour": "#5B8DEF", "shape": "Diamond" },
+    { "id": "Draoi.Site.C", "display_name": "Site C", "colour": "#F2C94C", "shape": "Ring" },
+    { "id": "Draoi.Site.D", "protected": true,  "display_name": "Site D", "colour": "#B07CD8", "shape": "Star", "variant_label": "Variant", "variant_count": 6 }
+  ],
+  "guarantees": [
+    {
+      "id": "Draoi.Guarantee.AtoB",
+      "label": "Site A to Site B reachability",
+      "type": "reach_any",
+      "from": "Draoi.Site.A",
+      "to": "Draoi.Site.B",
+      "noun": "Site A",
+      "to_noun": "Site B",
+      "to_noun_plural": "Sites B"
+    },
+    {
+      "id": "Draoi.Guarantee.CSpacing",
+      "label": "Site C spacing",
+      "type": "min_spacing",
+      "kind": "Draoi.Site.C",
+      "minimum_param": "kCSpacingMinimum",
+      "noun": "Site C",
+      "noun_plural": "Sites C",
+      "minimum_key": "minimumSpacing",
+      "distance_key": "pairDistance"
+    },
+    {
+      "id": "Draoi.Guarantee.D",
+      "label": "Site D coverage",
+      "type": "variant_cover",
+      "kind": "Draoi.Site.D",
+      "variant_count": 6,
+      "to_stratum": "Interior",
+      "noun": "site-d",
+      "noun_plural": "sites-d",
+      "variant_noun": "Variant type",
+      "target_noun": "Interior",
+      "count_key": "sitesOfType",
+      "target_count_key": "interiorCells"
+    }
+  ],
+  "marker_overlay": {
+    "overlay_id": "site.c.markers",
+    "label": "Site C markers",
+    "kind": "Draoi.Site.C",
+    "spacing_guarantee": "Draoi.Guarantee.CSpacing",
+    "fallback_ring": 10
+  }
+}

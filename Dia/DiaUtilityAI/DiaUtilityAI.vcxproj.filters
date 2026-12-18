@@ -14,7 +14,6 @@
     </None>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="ResponseCurve.h" />
     <ClInclude Include="ScorerDef.h" />
     <ClInclude Include="ActionDef.h" />
     <ClInclude Include="GroupConsiderationContext.h" />
@@ -26,7 +25,6 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="ResponseCurve.cpp" />
     <ClCompile Include="GroupConsiderationContext.cpp" />
     <ClCompile Include="PersonalityProfile.cpp" />
     <ClCompile Include="UtilitySet.cpp" />

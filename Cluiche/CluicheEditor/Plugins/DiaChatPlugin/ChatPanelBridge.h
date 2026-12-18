@@ -7,6 +7,7 @@
 
 #include <mutex>
 #include <queue>
+#include <string>
 
 namespace Dia
 {
@@ -49,6 +50,11 @@ namespace CluicheEditor
 		// Called from main thread (EditorPU update loop) — drains the token queue.
 		void DoUpdate(float deltaTime);
 
+		// Conversation/backend state for chat.get_state (read-only; any thread).
+		void OnUserMessageSent();
+		void OnHistoryCleared();
+		Json::Value GetStateSnapshot() const;
+
 	private:
 		enum class EventType
 		{
@@ -80,5 +86,13 @@ namespace CluicheEditor
 		static constexpr float                      kMetricsPushInterval  = 2.0f;
 
 		ChatPanelBridgeHealth                       mHealth;
+
+		// Guarded by mStateMutex; written from the Python send thread, the main thread and UI events.
+		mutable std::mutex                          mStateMutex;
+		std::string                                 mStateBackend;
+		std::string                                 mStateModel;
+		bool                                        mStateAvailable    = false;
+		unsigned int                                mStateMessageCount = 0;
+		std::string                                 mStateLastRole;
 	};
 }

@@ -1,0 +1,136 @@
+{
+  "description": "A curve value must be an object that passes the same checks as a curve default: a number, an unknown shape, a member the shape does not have (data.wrong-type) and an out-of-range member (data.out-of-range) are each reported against the key.",
+  "schemas": [
+    {
+      "format": "dia.value_schema",
+      "version": 1,
+      "for": "conf.curve_pack",
+      "entries": [
+        {
+          "key": "fit.water",
+          "kind": "parameter",
+          "label": "fit.water",
+          "description": "d",
+          "type": "curve",
+          "default": {
+            "shape": "bell"
+          }
+        },
+        {
+          "key": "fit.heat",
+          "kind": "parameter",
+          "label": "fit.heat",
+          "description": "d",
+          "type": "curve",
+          "default": {
+            "shape": "quadratic",
+            "exponent": 3,
+            "invert": true
+          }
+        },
+        {
+          "key": "other",
+          "kind": "parameter",
+          "label": "other",
+          "description": "d",
+          "type": "float",
+          "min": 0,
+          "max": 10,
+          "default": 1
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "name": "Global/Curve/Packs/bad-a.curve.json",
+      "pack": true,
+      "content": {
+        "format": "conf.curve_pack",
+        "version": 1,
+        "basedOn": "bef546b01addbc25",
+        "fit.water": 3
+      }
+    },
+    {
+      "name": "Global/Curve/Packs/bad-b.curve.json",
+      "pack": true,
+      "content": {
+        "format": "conf.curve_pack",
+        "version": 1,
+        "basedOn": "bef546b01addbc25",
+        "fit.water": {
+          "shape": "wobble"
+        }
+      }
+    },
+    {
+      "name": "Global/Curve/Packs/bad-c.curve.json",
+      "pack": true,
+      "content": {
+        "format": "conf.curve_pack",
+        "version": 1,
+        "basedOn": "bef546b01addbc25",
+        "fit.water": {
+          "shape": "bell",
+          "steepness": 3
+        }
+      }
+    },
+    {
+      "name": "Global/Curve/Packs/bad-d.curve.json",
+      "pack": true,
+      "content": {
+        "format": "conf.curve_pack",
+        "version": 1,
+        "basedOn": "bef546b01addbc25",
+        "fit.water": {
+          "shape": "bell",
+          "width": 5
+        }
+      }
+    }
+  ],
+  "expected": [
+    {
+      "severity": "FAIL",
+      "rule": "data.wrong-type",
+      "file": "Global/Curve/Packs/bad-a.curve.json",
+      "key": "fit.water",
+      "path": "fit.water",
+      "record": null,
+      "messageContains": "'fit.water' curve value must be an object",
+      "suggestion": null
+    },
+    {
+      "severity": "FAIL",
+      "rule": "data.wrong-type",
+      "file": "Global/Curve/Packs/bad-b.curve.json",
+      "key": "fit.water",
+      "path": "fit.water",
+      "record": null,
+      "messageContains": "unknown shape 'wobble'",
+      "suggestion": null
+    },
+    {
+      "severity": "FAIL",
+      "rule": "data.wrong-type",
+      "file": "Global/Curve/Packs/bad-c.curve.json",
+      "key": "fit.water",
+      "path": "fit.water",
+      "record": null,
+      "messageContains": "'steepness' is not valid for shape 'bell'",
+      "suggestion": null
+    },
+    {
+      "severity": "FAIL",
+      "rule": "data.out-of-range",
+      "file": "Global/Curve/Packs/bad-d.curve.json",
+      "key": "fit.water",
+      "path": "fit.water",
+      "record": null,
+      "messageContains": "'width' is out of range for shape 'bell'",
+      "suggestion": null
+    }
+  ]
+}

@@ -38,6 +38,7 @@ public_api:
     - Dia/DiaCore/Containers/Arrays/ArrayIterator.h
     - Dia/DiaCore/Containers/Arrays/DynamicArray.h
     - Dia/DiaCore/Containers/Arrays/DynamicArrayC.h
+    - Dia/DiaCore/Containers/Arrays/GrowableArray.h
     - Dia/DiaCore/Containers/Arrays/ReverseArrayIterator.h
   namespaces: []
   entry_points:
@@ -54,6 +55,5 @@ dependencies:
   required:
     - dia.core.core
     - dia.core.memory
-    - dia.core.type
   forbidden: []
 ---

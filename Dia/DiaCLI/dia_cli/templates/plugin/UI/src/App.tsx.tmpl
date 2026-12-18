@@ -1,0 +1,38 @@
+import { useEffect, useState } from 'react';
+
+// Request type handled by {{Class}} (RegisterHandler) in C++.
+export const kGetStateType = '{{Lower}}.get_state';
+const kStateReqId = 'init_state';
+
+export default function App() {
+    const [state, setState] = useState<unknown>(null);
+
+    const requestState = () => {
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage({
+                __diaFromFrame: true,
+                payload: { type: kGetStateType, reqId: kStateReqId, data: {} },
+            }, '*');
+        }
+    };
+
+    useEffect(() => {
+        const onMessage = (e: MessageEvent) => {
+            const env = e.data;
+            if (env && env.__diaResponse === true && env.reqId === kStateReqId) {
+                setState(env.result);
+            }
+        };
+        window.addEventListener('message', onMessage);
+        requestState();
+        return () => window.removeEventListener('message', onMessage);
+    }, []);
+
+    return (
+        <div data-testid="{{Lower}}-root" style={{ padding: 8 }}>
+            <h1 style={{ fontSize: 13 }}>{{Project}}</h1>
+            <button data-testid="{{Lower}}-refresh" onClick={requestState}>Refresh</button>
+            <pre data-testid="{{Lower}}-state">{state === null ? 'No state yet' : JSON.stringify(state, null, 2)}</pre>
+        </div>
+    );
+}

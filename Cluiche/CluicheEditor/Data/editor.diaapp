@@ -17,7 +17,10 @@
                 { "instance_id": "SplashScreenModule",         "type_id": "SplashScreenModule",         "stages": ["Running"], "dependencies": [],                    "channels": [] },
                 { "instance_id": "EditorViewControllerModule", "type_id": "EditorViewControllerModule", "stages": ["Running"], "dependencies": [],                    "channels": [] },
                 { "instance_id": "EditorViewModule",           "type_id": "EditorViewModule",           "stages": ["Running"], "dependencies": [],                    "channels": [] },
-                { "instance_id": "PluginLoaderModule",         "type_id": "PluginLoaderModule",         "stages": ["Running"], "dependencies": [],                    "channels": [] }
+                { "instance_id": "PluginLoaderModule",         "type_id": "PluginLoaderModule",         "stages": ["Running"], "dependencies": [],                    "channels": [] },
+                { "instance_id": "EditorGatewayModule",        "type_id": "EditorGatewayModule",        "stages": ["Running"], "dependencies": ["EditorActionModule", "PluginLoaderModule"], "channels": [] },
+                { "instance_id": "EditorAutomationModule",     "type_id": "EditorAutomationModule",     "stages": ["Running"], "dependencies": ["EditorGatewayModule"], "channels": [] },
+                { "instance_id": "EditorReadinessModule",      "type_id": "EditorReadinessModule",      "stages": ["Running"], "dependencies": ["EditorGatewayModule", "EditorViewModule"], "channels": [] }
             ]
         }
     ]

@@ -37,4 +37,15 @@ non_responsibilities:
   - Component type definition (DiaReflect)
 
 spec: docs/specs/systems/dia/DiaEntityTemplateEditor.md
+dependent_modules:
+  - dia.core.containers.arrays
+  - dia.core.crc
+  - dia.core.json.external.json
+  - dia.editor
+  - dia.entity
+  - dia.observation
 ---
+
+## UI contract (EditorAutomation F7)
+
+Stable `data-testid`s used by `scenarios/cluicheeditor/entitytemplateeditor/test_select_template.py`: `et-root`, `et-item-<record id>` (one per listed blueprint; `aria-selected` is `true` on the selected one). Native state: `entity_template_editor.get_state` returns `{loaded, project_valid, loaded_path}` where `loaded_path` is the catalogue-relative path of the blueprint most recently loaded into the panel (read-only). Vitest in `UI/src/App.test.tsx` and `UI/src/components/BlueprintList.test.tsx` enforces the ids render.

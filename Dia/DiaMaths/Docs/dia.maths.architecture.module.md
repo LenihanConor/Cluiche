@@ -27,18 +27,26 @@ non_responsibilities:
   - Cross-cutting engine orchestration
 
 dependent_modules:
-  - dia.maths.core
   - dia.maths.matrix
+  - dia.maths.noise
   - dia.maths.quaternion
   - dia.maths.transform
   - dia.maths.vector
 
 public_api:
-  headers: []
-  namespaces: []
-  entry_points: []
+  headers:
+    - Dia/DiaMaths/Core/ResponseCurve.h
+  namespaces:
+    - Dia::Maths
+  entry_points:
+    - Dia::Maths::ResponseCurve - response-curve evaluation (linear, quadratic, exponential, logistic, sine, step) loadable from JSON
 
 dependencies:
-  required: []
+  required:
+    - dia.core.containers.hashtables
+    - dia.core.core
+    - dia.core.crc
+    - dia.core.json.external.json
+    - dia.core.reflect
   forbidden: []
 ---

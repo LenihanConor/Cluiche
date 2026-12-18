@@ -91,7 +91,7 @@ const AddModuleAffordance: React.FC<AddModuleAffordanceProps> = ({ puId, existin
 
     const handleAdd = () => {
         if (!canSubmit) return;
-        bridgeRequest('manifest.applyCommand', {
+        bridgeRequest('manifest.apply_command', {
             commandType: 'AddModule',
             puId,
             instanceId: trimmed,
@@ -242,7 +242,7 @@ export const PUInspector: React.FC<PUInspectorProps> = ({ puId }) => {
     const handleFreqChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const value = parseFloat(e.target.value);
         if (isNaN(value)) return;
-        bridgeRequest('manifest.applyCommand', {
+        bridgeRequest('manifest.apply_command', {
             commandType: 'SetPUFrequency',
             instanceId: puId,
             frequencyHz: value,
@@ -250,7 +250,7 @@ export const PUInspector: React.FC<PUInspectorProps> = ({ puId }) => {
     };
 
     const handleThreadChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        bridgeRequest('manifest.applyCommand', {
+        bridgeRequest('manifest.apply_command', {
             commandType: 'SetPUThread',
             instanceId: puId,
             dedicatedThread: e.target.checked,
@@ -258,7 +258,7 @@ export const PUInspector: React.FC<PUInspectorProps> = ({ puId }) => {
     };
 
     const handleRemoveModule = (moduleInstanceId: string) => {
-        bridgeRequest('manifest.applyCommand', {
+        bridgeRequest('manifest.apply_command', {
             commandType: 'RemoveModule',
             puId,
             instanceId: moduleInstanceId,

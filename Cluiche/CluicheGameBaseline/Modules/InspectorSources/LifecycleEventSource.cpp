@@ -22,9 +22,11 @@ namespace Cluiche { namespace AppFlow {
 
 LifecycleEventSource::LifecycleEventSource(
     Dia::ApplicationFlow::IApplicationInspectable* app,
-    const double* uptimeSecs)
+    const double* uptimeSecs,
+    Dia::DebugServer::DebugServer* stageBroadcaster)
     : mApp(app)
     , mUptimeSecs(uptimeSecs)
+    , mStageBroadcaster(stageBroadcaster)
 {
 }
 
@@ -39,9 +41,9 @@ Dia::DebugServer::SourcePolicy LifecycleEventSource::GetPolicy() const
     return { Dia::DebugServer::SourceStrategy::kEventDriven, 0.0f, 0, 0.0f };
 }
 
-void LifecycleEventSource::Activate(Dia::DebugServer::DebugServer* server)
+void LifecycleEventSource::Activate(Dia::DebugServer::IInspectorPublishSink* sink)
 {
-    EventDrivenSourceBase::Activate(server);
+    EventDrivenSourceBase::Activate(sink);
 
     if (!mApp) return;
     auto* lifecycleStore = mApp->FindStream(Dia::Core::StringCRC("$lifecycle"));
@@ -63,8 +65,8 @@ void LifecycleEventSource::Activate(Dia::DebugServer::DebugServer* server)
             switch (evt->kind)
             {
             case Dia::ApplicationFlow::LifecycleEventKind::kStageTransitionCommitted:
-                if (auto* s = GetServer())
-                    s->BroadcastStageTransition(evt->fromStage, evt->toStage);
+                if (mStageBroadcaster)
+                    mStageBroadcaster->BroadcastStageTransition(evt->fromStage, evt->toStage);
                 eventPayload["severity"] = "transition";
                 eventPayload["message"]  = std::string("Stage: ") + evt->fromStage.AsChar()
                                          + " -> " + evt->toStage.AsChar();

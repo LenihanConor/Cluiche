@@ -1,0 +1,20 @@
+{
+  "format": "cow.scenario",
+  "version": 1,
+  "id": "weather_testbed_t3_storm_movement",
+  "world": "coast_range",
+  "setup": [ "cow.weather.influence action=add kind=storm strength=1 weeks=1 centre=<chosen> radius=3" ],
+  "watch": "A storm is dropped on the ocean and carried by the wind. Step weeks and watch the low-pressure centre travel and bring rain.",
+  "checks": [
+    "weather_testbed.t3.centre_moves",
+    "weather_testbed.t3.ends_or_intensifies",
+    "weather_testbed.t3.not_stationary",
+    "weather_testbed.t3.travel_5_cells",
+    "weather_testbed.t3.wind_converges"
+  ],
+  "walkthrough": [
+    { "overlays": ["pressure", "wind"], "text": "The storm is the low in pressure. The wind arrows turn in towards its centre." },
+    { "overlays": ["pressure"], "text": "Step a few weeks. The centre should move off its starting cell." },
+    { "overlays": ["precipitation"], "text": "Rain follows the storm as it moves." }
+  ]
+}

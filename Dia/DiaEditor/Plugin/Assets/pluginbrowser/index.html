@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <title>Plugin Browser</title>
+  <!-- E2E contract (data-testid): pb-search, pb-chip-all|loaded|available, pb-list, pb-row-<typeId>,
+       pb-load-<typeId>, pb-unload-<typeId>, pb-detail-badge ("Loaded"/"Available"), pb-error.
+       Journeys depend on these IDs; do not rename without updating Tests/E2E. -->
   <style>
     *, *::before, *::after { box-sizing: border-box; }
 
@@ -110,21 +113,21 @@
 
     <!-- toolbar -->
     <div class="toolbar">
-      <input id="search" type="search" placeholder="Search plugins…" autocomplete="off" />
+      <input id="search" data-testid="pb-search" type="search" placeholder="Search plugins…" autocomplete="off" />
       <div class="chips">
-        <div class="chip active" data-filter="all">All</div>
-        <div class="chip" data-filter="loaded">Loaded</div>
-        <div class="chip" data-filter="available">Available</div>
+        <div class="chip active" data-filter="all" data-testid="pb-chip-all">All</div>
+        <div class="chip" data-filter="loaded" data-testid="pb-chip-loaded">Loaded</div>
+        <div class="chip" data-filter="available" data-testid="pb-chip-available">Available</div>
       </div>
     </div>
 
     <!-- plugin list -->
     <div class="list-wrap">
-      <div id="plugin-list"></div>
+      <div id="plugin-list" data-testid="pb-list"></div>
     </div>
 
     <!-- error banner -->
-    <div id="err-banner" class="err-banner"></div>
+    <div id="err-banner" data-testid="pb-error" class="err-banner"></div>
 
     <!-- detail pane -->
     <div class="detail-pane">
@@ -133,7 +136,7 @@
         <div class="detail-header">
           <span id="detail-name" class="detail-name"></span>
           <span id="detail-version" class="detail-version"></span>
-          <span id="detail-badge" class="badge"></span>
+          <span id="detail-badge" data-testid="pb-detail-badge" class="badge"></span>
         </div>
         <div id="detail-desc" class="detail-desc"></div>
       </div>
@@ -172,7 +175,7 @@ function t(t){return Array.isArray?Array.isArray(t):"[object Array]"===u(t)}func
           delete pending[msg.reqId];
           cb(msg.result);
         }
-        if (msg.__dia && msg.topic === "panels_changed") {
+        if (msg.__dia && (msg.topic === "panels_changed" || msg.topic === "plugin_browser_changed")) {
           fetchPlugins();
         }
       });
@@ -274,6 +277,7 @@ function t(t){return Array.isArray?Array.isArray(t):"[object Array]"===u(t)}func
         var row = document.createElement("div");
         row.className = "plugin-row" + (p.typeId === selectedId ? " selected" : "");
         row.setAttribute("data-typeid", p.typeId);
+        row.setAttribute("data-testid", "pb-row-" + p.typeId);
 
         row.addEventListener("click", function () {
           selectedId = this.getAttribute("data-typeid");
@@ -295,6 +299,7 @@ function t(t){return Array.isArray?Array.isArray(t):"[object Array]"===u(t)}func
           unloadBtn.className = "row-btn unload-btn";
           unloadBtn.textContent = "Unload";
           unloadBtn.setAttribute("data-typeid", p.typeId);
+          unloadBtn.setAttribute("data-testid", "pb-unload-" + p.typeId);
           unloadBtn.addEventListener("click", function (ev) {
             ev.stopPropagation();
             var typeId = this.getAttribute("data-typeid");
@@ -314,6 +319,7 @@ function t(t){return Array.isArray?Array.isArray(t):"[object Array]"===u(t)}func
           loadBtn.className = "row-btn load-btn";
           loadBtn.textContent = "Load";
           loadBtn.setAttribute("data-typeid", p.typeId);
+          loadBtn.setAttribute("data-testid", "pb-load-" + p.typeId);
           loadBtn.addEventListener("click", function (ev) {
             ev.stopPropagation();
             var typeId = this.getAttribute("data-typeid");

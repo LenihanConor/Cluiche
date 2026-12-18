@@ -1,0 +1,9 @@
+{
+    "name": "RenderTarget3DTestStage",
+    "manifest": "Stages/RenderTarget3DTestStage/misc/ApplicationFlow/render_target3d_test_stage.diaapp",
+    "config": {
+        "path_aliases": {
+            "stage_root": "."
+        }
+    }
+}

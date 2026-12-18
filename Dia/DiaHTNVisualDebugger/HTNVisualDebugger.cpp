@@ -2,7 +2,7 @@
 
 #ifdef DIA_DEBUG
 
-#include <DiaDebugDraw/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 #include <DiaHTN/HTNPlannerComponent.h>
 #include <DiaHTN/HTNPlan.h>
 

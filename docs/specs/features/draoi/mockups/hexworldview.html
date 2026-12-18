@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>HexWorld Viewer (DraoiHexWorldView) - mockup v4</title>
+<!--
+  v4 (2026-12-09). MOCKUP ONLY. Visual gate for docs/specs/features/draoi/extract-hexworld-view.md task 1.
+  Look: the approved CoWTestbedHost host layout v2 and the approved World Generation card v3.2.
+
+  ARCHITECTURE (user decisions 2026-12-09)
+   - ONE "HEXWORLD VIEWER" shared section, registered once by the host. Everything about LOOKING: layer tree, legend, look, overlays, selection, stats.
+   - Each system's TOOLS are its own CARD (World Generation, Weather, Hydrology, Ecology). Cards hold no view controls.
+   - Only loaded systems appear. Loaded but not ready is greyed with the reason; an active layer that goes unavailable falls back to Relief with one log line.
+
+  v4 CHANGES (from the v3 audit, folded into the spec's "Mockup audit rules")
+   1. Real layer ids. Terrain: the 36 rows of DraoiHexWorldTerrain/WorldLayerSource.cpp in their 9 groups (labels from worldgen.schema.json).
+      Weather: the 13 field entries of weather_layers.schema.json with its hotkeys (m t p r c k); its 4 event entries are NOT layers.
+      Hydrology: the 8 hydro.* layers of hydrology-debug.md (hotkeys are a proposal; that spec picks them in its first plan task). Ecology ids are illustrative.
+   2. Picker is a tree: system > group > layer, collapsible groups, a filter box. Groups other than the active one start collapsed.
+   3. Hotkeys come only from the view config. Terrain has none (parity with today). Camera keys are reserved (W A S D, Q E, arrows, + -, Home):
+      try VIEW CONFIG "reserved key" for the refusal log line.
+   4. Same label from two loaded systems is qualified by owner: Temperature (World Generation) / Temperature (Weather), Moisture likewise.
+   5. Overlays are the real ones: terrain Rivers (World), Neighbours 0-5 (Selection), Region edges + Sites (Regions), Guarantee evidence (Validation, CoW);
+      weather Wind arrows + Storm markers; hydrology Inundation (basin mask). Terrain Rivers and hydrology river_flow are different data; both can be on.
+   6. World Generation card is v3.2 again: progress box, last-outcome card (try the GEN / OUTCOME / VALIDATION buttons), OVERALL PASSED/FAILED,
+      violating-cell chips, measurements, 19 sliders, v3.2 command names. Map size + preset load stay at launch (v3.2), not on the card.
+   7. Real command names: GameSpeed setScale / step {days}; cow.weather.params/force/wind/load_preset; cow.hydro.preset/set_param/state/balance/basins.
+   8. LOOK clarified (user question 2026-12-09): "Week blend" only blends last week's values into this week's on the SAME layer; it never fades to terrain.
+      "Terrain under layer" mixes the Relief look (terrain colours + hillshade) under the data layer: 0 = data only, 1 = terrain only.
+      Both are marked "pending spike" (spec task 0). Terrain-under defaults to 0.35 in weather/hydrology stages (their configs set it), off in WorldGen.
+  10. SELECTION (user 2026-12-09: stays in the viewer): the active layer's system is listed first and open, with the active layer's row marked; other systems
+      show a one-line summary until opened; "Pin to map" keeps the rows in a corner panel on the map that updates as weeks commit and cells are clicked.
+   9. Category counts follow the active categorical layer. Every viewer block collapses. Camera/hover hint and the debug-draw drop count are shown.
+  [NEW] marks rows this feature adds to host layout v2. Sample data is procedural (a 66x42 coast_range look-alike), not the real sims.
+-->
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background:#0c0e10; font-family:'Consolas','Courier New',monospace; font-size:12px; color:#d4d4d4; height:100vh; overflow:hidden; user-select:none; }
+#viewport { position:fixed; left:520px; right:0; top:62px; bottom:0; display:flex; align-items:center; justify-content:center; }
+#panel { position:fixed; top:0; left:0; width:520px; height:100vh; background:#181818; border-right:1px solid #2a2a2a; display:flex; flex-direction:column; }
+.hdr { background:#1f1f1f; border-bottom:1px solid #2d2d2d; padding:7px 10px; display:flex; gap:8px; align-items:center; }
+.hdr .t { font-size:10px; color:#7a7a7a; letter-spacing:2px; font-weight:700; flex:1; }
+.pill { font-size:10px; padding:1px 6px; border-radius:8px; background:#243b2a; color:#7fd18b; } .pill.busy { background:#3b3524; color:#e0b84c; } .pill.fail { background:#3b2424; color:#e07070; }
+#scroll { flex:1; overflow-y:auto; } #scroll::-webkit-scrollbar { width:6px; } #scroll::-webkit-scrollbar-thumb { background:#333; }
+.sec { border-bottom:1px solid #2a2a2a; }
+.sec > .sh { display:flex; align-items:center; gap:6px; padding:5px 10px; background:#1c1c1c; color:#9a9a9a; font-size:10px; letter-spacing:1.5px; font-weight:700; cursor:pointer; }
+.sec > .sh .c { color:#555; width:10px; } .sec > .sh .r { margin-left:auto; color:#666; letter-spacing:0; font-weight:400; }
+.sec.closed > .sb { display:none; } .sec.closed > .sh .c::before { content:'\25B8'; } .sec:not(.closed) > .sh .c::before { content:'\25BE'; }
+.sec.shared > .sh { background:#1a2028; color:#8fb0e8; } .sec.cardsec > .sh { background:#241e18; color:#d9b27a; }
+.band { padding:3px 10px; font-size:9px; letter-spacing:2px; color:#6b7a8a; background:#12161a; border-bottom:1px solid #222; } .band.cards { color:#a08a62; background:#16130f; }
+.sb { padding:6px 10px 8px; }
+.row { display:flex; align-items:center; gap:6px; margin:3px 0; } .row label { width:128px; color:#aaa; flex-shrink:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.row .v { width:52px; text-align:right; color:#9ec7e8; flex-shrink:0; }
+.track { position:relative; flex:1; height:14px; display:flex; align-items:center; } .track input[type=range] { width:100%; height:3px; accent-color:#5a9fd4; cursor:pointer; }
+.dtick { position:absolute; top:1px; width:1px; height:12px; background:#666; pointer-events:none; }
+.modified label { color:#e8c97a; }
+.sub { color:#666; font-size:10px; letter-spacing:1px; margin:7px 0 2px; display:flex; align-items:center; gap:6px; }
+.sub.fold { cursor:pointer; } .sub .car { color:#555; width:10px; }
+input[type=text], input[type=number], select { background:#101010; border:1px solid #333; color:#d4d4d4; font:inherit; padding:2px 5px; height:20px; } input[type=text] { flex:1; min-width:0; }
+button { background:#2a2a2a; border:1px solid #3a3a3a; color:#d4d4d4; font:inherit; padding:2px 9px; height:21px; cursor:pointer; }
+button:hover { background:#333; } button.pri { background:#2a4a66; border-color:#3d6a92; } button.dng { background:#5a2a2a; border-color:#8a4040; } button.on { background:#2a4a66; border-color:#3d6a92; }
+button:disabled { opacity:.35; cursor:default; }
+.seg { display:flex; } .seg button { border-right-width:0; } .seg button:last-child { border-right-width:1px; }
+.seg2 { display:flex; flex-wrap:wrap; } .seg2 button { border-right-width:0; } .seg2 button:last-child { border-right-width:1px; }
+.rst { height:19px; padding:0 5px; font-size:11px; }
+.tim { display:grid; grid-template-columns:110px 1fr 84px; gap:2px 6px; align-items:center; } .tim .n { color:#aaa; } .tim .b { height:7px; background:#222; } .tim .b i { display:block; height:100%; background:#5a9fd4; } .tim .ms { text-align:right; color:#9ec7e8; }
+.legend { display:flex; flex-wrap:wrap; gap:2px 10px; margin:4px 0; color:#aaa; } .legend i { display:inline-block; width:9px; height:9px; margin-right:4px; }
+.ramp { height:10px; border:1px solid #333; margin:4px 0 1px; } .rl { display:flex; justify-content:space-between; color:#9ec7e8; font-size:10px; }
+.tg { display:flex; flex-wrap:wrap; gap:2px 12px; margin:1px 0 3px 12px; } .tg label { color:#aaa; cursor:pointer; } .tg input { vertical-align:middle; margin-right:3px; } .tg label.off { color:#555; cursor:default; } .tg .gl { color:#666; font-size:10px; width:100%; margin-top:2px; }
+.own-h { display:flex; align-items:center; gap:6px; cursor:pointer; color:#9a9a9a; margin:4px 0 1px; } .own-h .car, .grp-h .car { color:#555; width:10px; } .own-h .why { color:#e0b84c; font-size:10px; } .own-h .n { color:#666; font-size:10px; margin-left:auto; }
+.grp-h { display:flex; align-items:center; gap:6px; cursor:pointer; color:#888; margin:1px 0 0 14px; font-size:11px; } .grp-h .n { color:#555; font-size:10px; }
+.lyr { display:flex; align-items:center; gap:6px; margin-left:34px; padding:1px 6px; cursor:pointer; color:#bbb; border-left:2px solid transparent; } .lyr:hover { background:#222; }
+.lyr.act { background:#1c2a3a; border-left-color:#5a9fd4; color:#e6eef8; } .lyr.dis { color:#555; cursor:default; } .lyr.dis:hover { background:none; }
+.lyr .id { color:#5a6a7a; font-size:10px; } .lyr .hk { margin-left:auto; color:#e0b84c; font-size:10px; } .lyr.dis .hk { color:#555; } .lyr .q { color:#8fb0e8; font-size:10px; }
+.kv { display:grid; grid-template-columns:110px 1fr; gap:1px 8px; margin-left:12px; } .kv .k { color:#777; } .kv .lay { color:#9ec7e8; } .kv .na { color:#6a6a6a; font-style:italic; grid-column:1/3; }
+.cmd { color:#4f6a80; font-size:9px; letter-spacing:.5px; margin:-1px 0 2px 0; }
+.expl { color:#7a8a9a; font-size:10px; margin:0 0 3px 134px; }
+.dim { color:#777; } .ok { color:#7fd18b; } .bad { color:#e07070; } .warnc { color:#e0b84c; } .mono { color:#9ec7e8; }
+.badge { font-size:10px; padding:0 6px; border-radius:3px; background:#243b2a; color:#7fd18b; } .badge.warn { background:#3b3524; color:#e0b84c; } .badge.bad { background:#3b2424; color:#e07070; } .badge.own { background:#1c2a3a; color:#6f9ad0; } .badge.mute { background:#262626; color:#888; } .badge.spike { background:#2c2433; color:#b48ad9; }
+.uses { font-size:9px; color:#8a7a5a; letter-spacing:0; font-weight:400; }
+.logline { display:flex; gap:8px; padding:3px 10px; background:#2c1c1c; border-bottom:1px solid #5a3030; color:#e0a0a0; font-size:10px; } .logline b { color:#e07070; } .logline.warn { background:#2c281a; border-color:#5a4d2a; color:#d9c07a; } .logline.warn b { color:#e0b84c; }
+.stub { color:#666; font-style:italic; padding:2px 0; }
+.box { background:#141414; border:1px solid #2a2a2a; padding:6px 8px; margin:4px 0; } .box .ttl { display:flex; align-items:center; gap:6px; margin-bottom:3px; } .box .ttl b { color:#888; font-size:10px; letter-spacing:1px; }
+.hint { color:#e0b84c; font-size:10px; margin:2px 0; } .toast { color:#7fd18b; font-size:10px; margin:3px 0; }
+.prog { height:6px; background:#222; margin:4px 0 2px; } .prog i { display:block; height:100%; background:#e0b84c; } .progl { display:flex; justify-content:space-between; color:#aaa; font-size:10px; }
+.cnt { display:grid; grid-template-columns:110px 1fr 44px; gap:2px 6px; align-items:center; } .cnt .b { height:7px; background:#222; } .cnt .b i { display:block; height:100%; }
+.g-row { border-top:1px solid #222; padding:3px 0; } .g-head { display:flex; align-items:center; gap:6px; cursor:pointer; } .g-head .id { flex:1; } .g-body { display:none; margin:3px 0 3px 16px; color:#aaa; } .g-row.open .g-body { display:block; }
+.diag { color:#e0a0a0; margin:2px 0; } .chips { display:flex; flex-wrap:wrap; gap:3px; } .chip { background:#2a2020; border:1px solid #5a3030; color:#e0a0a0; padding:0 5px; font-size:10px; cursor:pointer; }
+.mgrid { display:grid; grid-template-columns:150px 1fr; gap:1px 8px; }
+.new { color:#e07a5f; font-size:9px; margin-left:4px; letter-spacing:0; font-weight:400; }
+.moved { color:#6a6a6a; font-size:10px; border-left:2px solid #333; padding-left:6px; margin:4px 0; }
+canvas { border:1px solid #222; }
+#scen { position:fixed; left:520px; right:0; top:0; height:62px; background:#13161a; border-bottom:1px solid #262b31; display:flex; flex-wrap:wrap; align-items:center; align-content:center; gap:3px 14px; padding:3px 10px; white-space:nowrap; overflow:hidden; }
+#scen .g { display:flex; align-items:center; gap:3px; } #scen .g b { color:#6b7a8a; font-size:9px; letter-spacing:1px; margin-right:3px; } #scen button { height:18px; padding:0 6px; font-size:11px; }
+.vlab { position:fixed; right:10px; bottom:8px; color:#6b7a8a; font-size:11px; text-align:right; line-height:1.5; }
+#pinbox { position:fixed; right:12px; top:72px; width:330px; background:rgba(20,22,26,.92); border:1px solid #2d3a4a; padding:6px 8px; display:none; font-size:11px; } #pinbox .ph { display:flex; color:#8fb0e8; font-size:10px; letter-spacing:1.5px; font-weight:700; margin-bottom:3px; } #pinbox .ph span { margin-left:auto; color:#666; cursor:pointer; letter-spacing:0; font-weight:400; }
+#hud { position:fixed; left:532px; bottom:8px; color:#9ec7e8; font-size:11px; line-height:1.5; }
+</style>
+</head>
+<body>
+
+<div id="scen">
+  <div class="g"><b>STAGE</b><button data-k="scn" data-v="s1">WorldGenTestbed</button><button data-k="scn" data-v="weather">WeatherTestbed</button><button data-k="scn" data-v="hydro">HydrologyTestbed standalone</button><button data-k="scn" data-v="coupled">HydrologyTestbed coupled</button><button data-k="scn" data-v="full">FullWorldTestbed</button></div>
+  <div class="g"><b>WEATHER</b><button data-k="wx" data-v="ready">ready</button><button data-k="wx" data-v="spin">spinning up</button><button data-k="wx" data-v="fail">Failing</button></div>
+  <div class="g"><b>VIEW CONFIG</b><button data-k="cfg" data-v="full">all offered</button><button data-k="cfg" data-v="notemp">omits weather temperature</button><button data-k="cfg" data-v="bad">unknown id</button><button data-k="cfg" data-v="reserved">reserved key</button></div>
+  <div class="g" id="wgScen"><b>GEN</b><button data-k="gen" data-v="idle">idle</button><button data-k="gen" data-v="running">running</button><b style="margin-left:6px">OUTCOME</b><button data-k="outcome" data-v="success">success</button><button data-k="outcome" data-v="unsat">unsat</button><button data-k="outcome" data-v="timeout">timeout</button><button data-k="outcome" data-v="cancel">cancel</button><button data-k="outcome" data-v="error">error</button><b style="margin-left:6px">VALIDATION</b><button data-k="val" data-v="pass">pass</button><button data-k="val" data-v="fail">fail</button></div>
+</div>
+
+<div id="viewport"><canvas id="map"></canvas></div>
+<div id="hud"></div>
+<div id="pinbox"></div>
+<div class="vlab" id="vlab"></div>
+
+<div id="panel">
+  <div class="hdr"><span class="t">DEBUG PANEL &middot; CoWTestbedHost HOST</span><span class="pill" id="pill">Ready</span></div>
+  <div id="logbox"></div>
+  <div id="scroll"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const W = 66, H = 42, R0 = 7.2, N = W * H, ri = (x, y) => y * W + x;
+const cw = Math.round(W * 1.5 * R0 + R0 * 0.5), ch = Math.round((H + 0.5) * Math.sqrt(3) * R0);
+const cv = $('map'); cv.width = cw; cv.height = ch; const g = cv.getContext('2d');
+const hexC = (x, y) => [R0 + x * 1.5 * R0, (y + 0.5 + (x & 1) * 0.5) * Math.sqrt(3) * R0];
+function hexPath(x, y, r) { const [px, py] = hexC(x, y); g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i; g.lineTo(px + r * Math.cos(a), py + r * Math.sin(a)); } g.closePath(); }
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+function rampAt(st, t) { t = clamp(t); const n = st.length - 1, f = t * n, i = Math.min(n - 1, Math.floor(f)); return lerp(st[i], st[i + 1], f - i); }
+const hex2rgb = hx => [1, 3, 5].map(o => parseInt(hx.substr(o, 2), 16));
+const nbr = x => (x & 1) ? [[1,0],[1,1],[0,1],[-1,1],[-1,0],[0,-1]] : [[1,-1],[1,0],[0,1],[-1,0],[-1,-1],[0,-1]];
+function neighbours(i) { const x = i % W, y = (i / W) | 0, o = []; for (const [dx, dy] of nbr(x)) { const a = x + dx, b = y + dy; if (a >= 0 && b >= 0 && a < W && b < H) o.push(ri(a, b)); } return o; }
+
+// ---- sample terrain ------------------------------------------------------------------------------------------------------------
+const noise = (x, y) => Math.sin(x * 0.31 + Math.sin(y * 0.23) * 1.7) * 0.5 + Math.sin(y * 0.37 + x * 0.11) * 0.5 + Math.sin((x + y) * 0.17) * 0.35;
+const elev = new Float32Array(N), raw = new Float32Array(N), water = new Uint8Array(N), distW = new Float32Array(N).fill(99), down = new Int32Array(N).fill(-1), dirOf = new Uint8Array(N), acc = new Float32Array(N), ridge = new Float32Array(N);
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const dx = (x - W * 0.55) / (W * 0.5), dy = (y - H * 0.5) / (H * 0.55), rg = Math.exp(-Math.pow((x - W * 0.42) / 5, 2));
+  const e = 0.62 - Math.sqrt(dx * dx + dy * dy) * 0.55 + noise(x, y) * 0.16 + rg * 0.38 * (0.6 + 0.4 * Math.sin(y * 0.2));
+  raw[ri(x, y)] = clamp(e + noise(y, x) * 0.04); elev[ri(x, y)] = Math.max(0, e); water[ri(x, y)] = e < 0.30 ? 1 : 0; ridge[ri(x, y)] = rg; }
+{ const q = []; for (let i = 0; i < N; i++) if (water[i]) { distW[i] = 0; q.push(i); } for (let h = 0; h < q.length; h++) for (const j of neighbours(q[h])) if (distW[j] > distW[q[h]] + 1) { distW[j] = distW[q[h]] + 1; q.push(j); } }
+for (let i = 0; i < N; i++) { let best = -1, be = elev[i], bk = 6; neighbours(i).forEach((j, k) => { if (elev[j] < be) { be = elev[j]; best = j; bk = k; } }); down[i] = best; dirOf[i] = water[i] ? 6 : bk; }
+{ const order = [...Array(N).keys()].sort((a, b) => elev[b] - elev[a]); for (const i of order) { acc[i] += water[i] ? 0 : 1; if (down[i] >= 0 && !water[i]) acc[down[i]] += acc[i]; } }
+const isRiver = i => !water[i] && acc[i] > 18;
+const lakeId = i => (!water[i] && elev[i] < 0.36 && distW[i] > 3) ? 1 + ((i % W) / 20 | 0) : 0;
+const region = i => (((i % W) / 11 | 0) + ((((i / W) | 0) / 9) | 0) * 6);
+const latOf = i => ((i / W) | 0) / (H - 1);
+const climTemp = i => clamp(0.8 - latOf(i) * 0.4 - elev[i] * 0.5), climMoist = i => water[i] ? 0.9 : clamp(0.8 - distW[i] * 0.07);
+const TT = [['Deep water','#d86161'],['Shallow water','#d89d61'],['Lake','#d8d861'],['River','#9dd861'],['Lowland','#61d861'],['Hills','#61d89d'],['Highland','#61d8d8'],['Mountain','#619dd8'],['Peak','#6161d8'],['Cliff','#9d61d8'],['Pass','#d861d8'],['Volcano','#d8619d']];
+const ttype = i => water[i] ? (distW[i] === 0 && neighbours(i).some(j => !water[j]) ? 1 : 0) : lakeId(i) ? 2 : isRiver(i) ? 3 : elev[i] > 0.9 ? 8 : elev[i] > 0.78 ? 7 : elev[i] > 0.66 ? 6 : elev[i] > 0.52 ? 5 : 4;
+const BIOMES = [['Grassland','#a6c04a'],['Forest','#2f7d3a'],['Wetland','#4fb39a'],['Desert','#d9b45a'],['Alpine','#c4c9d1'],['Ocean','#1f4f8f']];
+const biome = i => water[i] ? 5 : elev[i] > 0.78 ? 4 : ((i % W) > W * 0.45 && distW[i] > 5) ? 3 : distW[i] < 3 ? 2 : (elev[i] > 0.55 ? 1 : 0);
+const SITES = [[14, 11, 'Hearth', '#ffd34d'], [41, 28, 'Nexus', '#d94dff'], [30, 20, 'World throne', '#4dffd3'], [52, 9, 'Dynasty start', '#ff7a4d'], [22, 33, 'Dynasty start', '#ff7a4d']];
+// Relief look: terrain colours + hillshade (the worldgen.relief default base layer); also what "Terrain under layer" mixes in
+const R_TERR = [[40,60,40],[140,120,80],[240,240,240]];
+const hill = (x, y) => clamp(0.55 - (elev[ri(Math.min(W - 1, x + 1), y)] - elev[ri(Math.max(0, x - 1), y)]) * 3);
+const reliefCol = new Array(N); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = ri(x, y), h = hill(x, y) * 255; reliefCol[i] = water[i] ? lerp([20, 50, 100], [40, 90, 150], clamp(elev[i] / 0.3)) : lerp(rampAt(R_TERR, elev[i]), [h, h, h], 0.35); }
+
+// ---- sample sims for week w -------------------------------------------------------------------------------------------------------
+const storm = w => ({ x: 4 + ((w * 2.2) % (W - 8)), y: 22 + Math.sin(w * 0.35) * 5, r: 6.5, k: 0.6 + 0.4 * Math.sin(w * 0.12) });
+function sims(w) {
+  const warm = 0.5 + 0.5 * Math.sin(Math.PI * 2 * ((w % 52) / 52 - 0.25)), melt = Math.max(0, Math.sin(Math.PI * 2 * ((w % 52) / 52 - 0.05))), s = storm(w);
+  const o = {}; ['temp','moist','precip','snow','cloud','anom','press','wa','ws','wtg','coff','flow','soil','ground','surf','flood','ice','glac','veg','herb'].forEach(k => o[k] = new Float32Array(N));
+  o.pass = new Uint8Array(N);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = ri(x, y), e = elev[i], gx = elev[ri(Math.min(W - 1, x + 1), y)] - elev[ri(Math.max(0, x - 1), y)];
+    const d = Math.hypot(x - s.x, y - s.y), sf = Math.exp(-d * d / (s.r * s.r)) * s.k;
+    const t = clamp(0.72 - (y / (H - 1)) * 0.35 - e * 0.45 + (warm - 0.5) * 0.42 + (water[i] ? 0.04 : 0)), m = water[i] ? 0.85 : clamp(0.75 - distW[i] * 0.07 + (0.5 - warm) * 0.08);
+    o.temp[i] = t; o.moist[i] = clamp(m + sf * 0.2); o.precip[i] = clamp((water[i] ? 0.02 : m * 0.12 + Math.max(0, gx) * 1.4 + e * 0.04) + sf * 0.55);
+    o.anom[i] = -0.3 * sf; o.press[i] = clamp(0.55 - e * 0.2 - 0.3 * sf); o.cloud[i] = clamp(o.precip[i] * 1.6 + m * 0.3); o.snow[i] = water[i] ? 0 : clamp((0.34 - t) * 3.2 * (0.3 + e));
+    o.wa[i] = sf * 1.6 * Math.sin(Math.atan2(y - s.y, x - s.x)); o.ws[i] = clamp(0.35 + sf * 0.5); o.wtg[i] = water[i] ? 0 : clamp(o.precip[i] * (t > 0.34 ? 1 : 0.2) + o.snow[i] * melt * 0.5); o.coff[i] = (warm - 0.5) * 0.4 + 0.5;
+    o.flow[i] = water[i] ? 0 : isRiver(i) ? clamp(Math.log(1 + acc[i]) / 5 * (0.6 + 0.6 * melt)) : 0;
+    o.soil[i] = water[i] ? 1 : clamp(o.moist[i] * 0.7 + o.precip[i] * 0.6); o.ground[i] = water[i] ? 1 : clamp(0.6 - e * 0.4 + o.soil[i] * 0.3); o.surf[i] = lakeId(i) ? 0.8 : water[i] ? 1 : clamp(o.precip[i] * 0.4);
+    o.flood[i] = (isRiver(i) && o.flow[i] > 0.8 && melt > 0.7) ? 1 : 0; o.ice[i] = (isRiver(i) || lakeId(i)) && t < 0.3 ? clamp((0.3 - t) * 4) : 0; o.glac[i] = !water[i] && e > 0.88 && t < 0.25 ? clamp(e - 0.6) : 0;
+    o.pass[i] = water[i] ? 3 : o.ice[i] > 0.4 ? 4 : o.flood[i] ? 3 : isRiver(i) ? 2 : o.soil[i] > 0.7 ? 1 : 0;
+    o.veg[i] = water[i] ? 0 : clamp(o.soil[i] * 0.9 * (1 - Math.abs(t - 0.55) * 1.6)); o.herb[i] = water[i] ? 0 : clamp(o.veg[i] * 0.8 * (0.6 + 0.4 * Math.sin(w * 0.15 + x * 0.1))); }
+  return o;
+}
+
+// ---- systems and their OFFERS (real ids) --------------------------------------------------------------------------------------------
+const SYS = { terrain:{ n:'World Generation', owner:'DraoiHexWorldTerrain' }, a4:{ n:'Weather', owner:'DraoiHexWorldWeather' }, a5:{ n:'Hydrology', owner:'DraoiHexWorldHydrology' }, a1:{ n:'Ecology', owner:'DraoiHexWorldEcology' } };
+const R_SEQ = [[20,24,36],[60,110,170],[200,230,250]], R_WARM = [[30,30,40],[190,120,60],[250,220,120]], R_DIV = [[200,60,60],[40,44,52],[60,120,200]], R_TEMP = [[40,70,200],[230,220,120],[220,60,40]];
+const cat = (labels, colours) => labels.map((l, k) => [l, colours ? colours[k] : `hsl(${k * 360 / labels.length},45%,55%)`]);
+const L = (own, grp, id, n, o) => Object.assign({ own, grp, id, n }, o);
+const LAYERS = [
+  // DraoiHexWorldTerrain WorldLayerSource.cpp rows (labels from worldgen.schema.json); no hotkeys (parity with today)
+  L('terrain','Terrain','worldgen.relief','Relief',{ relief:true, base:true }),
+  L('terrain','Terrain','worldgen.elevation','Elevation',{ ramp:R_TERR, v:(s,i)=>elev[i] }),
+  L('terrain','Terrain','worldgen.latitude','Latitude',{ ramp:[[200,80,40],[220,200,90],[60,110,200]], v:(s,i)=>latOf(i) }),
+  L('terrain','Terrain','worldgen.elevation_raw','Raw elevation',{ ramp:R_TERR, v:(s,i)=>raw[i] }),
+  L('terrain','Terrain','worldgen.slope','Slope',{ ramp:R_WARM, v:(s,i)=>clamp(Math.abs(elev[i]-(down[i]>=0?elev[down[i]]:elev[i]))*8) }),
+  L('terrain','Terrain','worldgen.terrain_type','Terrain type',{ cat:cat(TT.map(t=>t[0]),TT.map(t=>t[1])), c:i=>ttype(i) }),
+  L('terrain','Landmass','worldgen.coast_distance','Coast distance',{ ramp:R_SEQ, v:(s,i)=>clamp(distW[i]/20) }),
+  L('terrain','Landmass','worldgen.land_potential','Land potential',{ ramp:R_WARM, v:(s,i)=>clamp(elev[i]+0.2) }),
+  L('terrain','Landmass','worldgen.island_potential','Island potential',{ ramp:R_WARM, v:(s,i)=>clamp(0.5+noise(i%W,(i/W)|0)*0.4) }),
+  L('terrain','Landmass','worldgen.landmass','Landmass id',{ ramp:R_SEQ, v:(s,i)=>water[i]?0:1/16 }),
+  L('terrain','Mountains','worldgen.ridge_mask','Ridge mask',{ ramp:R_WARM, v:(s,i)=>ridge[i] }),
+  L('terrain','Mountains','worldgen.barrier_mask','Barrier mask',{ ramp:R_WARM, v:(s,i)=>ridge[i]>0.6?1:0 }),
+  L('terrain','Mountains','worldgen.pass_mask','Pass mask',{ cat:cat(['No pass','Pass'],['#333333','#e0b84c']), c:i=>ridge[i]>0.6&&((i/W)|0)%13===6?1:0 }),
+  L('terrain','Mountains','worldgen.volcanic','Volcanic',{ cat:cat(['Not volcanic','Volcanic'],['#333333','#d8619d']), c:i=>Math.hypot(i%W-27,((i/W)|0)-30)<2?1:0 }),
+  L('terrain','Water','worldgen.filled_elevation','Filled elevation',{ ramp:R_TERR, v:(s,i)=>Math.max(elev[i],lakeId(i)?0.36:0) }),
+  L('terrain','Water','worldgen.basin_depth','Basin depth',{ ramp:R_SEQ, v:(s,i)=>lakeId(i)?clamp((0.36-elev[i])*20):0 }),
+  L('terrain','Water','worldgen.flow_accumulation','Flow accumulation',{ ramp:R_SEQ, v:(s,i)=>clamp(Math.log(1+acc[i])/Math.log(200)) }),
+  L('terrain','Water','worldgen.valley_carve','Valley carve',{ ramp:R_SEQ, v:(s,i)=>isRiver(i)?0.6:0 }),
+  L('terrain','Water','worldgen.ocean_depth','Ocean depth',{ ramp:R_SEQ, v:(s,i)=>water[i]?clamp((0.3-elev[i])*3):0 }),
+  L('terrain','Water','worldgen.water_source','Water source',{ cat:cat(['None','Ocean','Lake','River']), c:i=>water[i]?1:lakeId(i)?2:isRiver(i)?3:0 }),
+  L('terrain','Water','worldgen.flow_direction','Flow direction',{ cat:cat(['NE','N','NW','SW','S','SE','Sink']), c:i=>dirOf[i] }),
+  L('terrain','Water','worldgen.river_mask','River mask',{ cat:cat(['No river','River'],['#333333','#4fa0e0']), c:i=>isRiver(i)?1:0 }),
+  L('terrain','Water','worldgen.lake_mask','Lake mask',{ cat:cat(['None','Lake 1','Lake 2','Lake 3','Lake 4']), c:i=>lakeId(i) }),
+  L('terrain','Zones','worldgen.zone_cost','Zone cost',{ ramp:R_WARM, v:(s,i)=>clamp(elev[i]*0.8+ridge[i]*0.3) }),
+  L('terrain','Zones','worldgen.stratum','Depth zone',{ cat:cat(['None','First shores','Wild reaches','Ancient interiors']), c:i=>water[i]?0:distW[i]<4?1:distW[i]<9?2:3 }),
+  L('terrain','Climate','worldgen.temperature','Temperature',{ ramp:R_TEMP, v:(s,i)=>climTemp(i) }),
+  L('terrain','Climate','worldgen.moisture','Moisture',{ ramp:[[90,70,40],[90,115,130],[40,160,220]], v:(s,i)=>climMoist(i) }),
+  L('terrain','Climate','worldgen.water_distance','Water distance',{ ramp:R_SEQ, v:(s,i)=>clamp(distW[i]/32) }),
+  L('terrain','Climate','worldgen.air_moisture','Air moisture',{ ramp:R_SEQ, v:(s,i)=>clamp(climMoist(i)*0.9+0.05) }),
+  L('terrain','Climate','worldgen.rain_out','Rain out',{ ramp:R_SEQ, v:(s,i)=>clamp(ridge[i]*0.8) }),
+  L('terrain','Biomes','worldgen.biome_score','Biome score',{ ramp:R_DIV, v:(s,i)=>clamp(0.4+noise(i%W,(i/W)|0)*0.3) }),
+  L('terrain','Biomes','worldgen.biome_pin','Biome pin',{ cat:cat(['None','Wetland','Forest','Desert','Alpine']), c:i=>0 }),
+  L('terrain','Biomes','worldgen.biome_index','Biome',{ cat:BIOMES, c:i=>biome(i) }),
+  L('terrain','Biomes','worldgen.fixup_changes','Biome fix-ups',{ cat:cat(['None','Changed','Alpine fallback']), c:i=>elev[i]>0.9?2:0 }),
+  L('terrain','Regions','worldgen.regions','Regions',{ cat:'regions', c:i=>region(i) }),
+  L('terrain','Regions','worldgen.strata_set','Stratum set',{ cat:cat(['None','Set A','Set B']), c:i=>water[i]?0:1+(region(i)&1) }),
+  // weather_layers.schema.json "kind: field" entries, sidecar hotkeys
+  L('a4','Climate','weather.temperature','Temperature',{ k:'t', ramp:R_TEMP, v:(s,i)=>s.temp[i] }),
+  L('a4','Climate','weather.moisture','Moisture',{ k:'m', ramp:[[90,70,40],[90,115,130],[40,160,220]], v:(s,i)=>s.moist[i] }),
+  L('a4','Climate','weather.climate_offset','Climate offset',{ ramp:R_DIV, v:(s,i)=>s.coff[i] }),
+  L('a4','Air','weather.pressure','Pressure',{ k:'p', ramp:[[60,40,90],[90,120,140],[220,220,180]], v:(s,i)=>s.press[i] }),
+  L('a4','Air','weather.pressure_anomaly','Pressure anomaly',{ ramp:R_DIV, v:(s,i)=>s.anom[i]+0.5 }),
+  L('a4','Air','weather.wind_speed','Wind speed',{ ramp:R_WARM, v:(s,i)=>s.ws[i] }),
+  L('a4','Air','weather.wind_direction','Wind direction',{ ramp:[[200,60,60],[60,200,60],[60,60,200],[200,60,60]], v:(s,i)=>(s.wa[i]/6.283+1)%1 }),
+  L('a4','Air','weather.wind_east','Wind east',{ ramp:R_DIV, v:(s,i)=>0.5+Math.cos(s.wa[i])*s.ws[i]*0.5 }),
+  L('a4','Air','weather.wind_north','Wind north',{ ramp:R_DIV, v:(s,i)=>0.5+Math.sin(s.wa[i])*s.ws[i]*0.5 }),
+  L('a4','Water','weather.precipitation','Precipitation',{ k:'r', ramp:[[30,40,50],[45,80,150],[60,120,255]], v:(s,i)=>s.precip[i] }),
+  L('a4','Water','weather.cloud_cover','Cloud cover',{ k:'c', ramp:[[30,34,40],[130,132,138],[230,230,235]], v:(s,i)=>s.cloud[i] }),
+  L('a4','Water','weather.water_to_ground','Water to ground',{ ramp:R_SEQ, v:(s,i)=>s.wtg[i] }),
+  L('a4','Water','weather.snow_pack','Snow pack',{ k:'k', ramp:[[40,44,40],[145,148,148],[250,252,255]], v:(s,i)=>s.snow[i] }),
+  // hydrology-debug.md hydro.* layers (hotkeys are a proposal; chosen in that spec's first plan task)
+  L('a5','Water','hydro.river_flow','River flow',{ k:'f', ramp:[[30,34,40],[60,140,210],[150,230,255]], v:(s,i)=>s.flow[i] }),
+  L('a5','Water','hydro.surface','Surface water',{ k:'u', ramp:R_SEQ, v:(s,i)=>s.surf[i] }),
+  L('a5','Water','hydro.soil','Soil moisture',{ k:'o', ramp:[[70,50,30],[120,100,70],[60,150,170]], v:(s,i)=>s.soil[i] }),
+  L('a5','Water','hydro.ground','Ground water',{ k:'g', ramp:[[40,30,20],[70,90,110],[80,160,220]], v:(s,i)=>s.ground[i] }),
+  L('a5','Water','hydro.flooded','Flooded',{ ramp:[[40,40,40],[200,80,80],[255,120,120]], v:(s,i)=>s.flood[i] }),
+  L('a5','Ice','hydro.ice','Ice',{ k:'i', ramp:[[30,34,40],[150,190,220],[250,252,255]], v:(s,i)=>s.ice[i] }),
+  L('a5','Ice','hydro.glacier','Glacier',{ ramp:[[30,34,40],[150,190,220],[250,252,255]], v:(s,i)=>s.glac[i] }),
+  L('a5','Passage','hydro.passability','Passability',{ k:'n', cat:cat(['Dry','Wet','Fordable','Deep','Frozen'],['#8a8a8a','#b39a6a','#d9c94a','#1f2f6f','#f0f4f8']), c:(i,s)=>s.pass[i] }),
+  // ecology (illustrative ids; its debug spec is not written)
+  L('a1','Populations','eco.vegetation','Vegetation',{ k:'v', ramp:[[60,50,30],[80,140,60],[40,200,80]], v:(s,i)=>s.veg[i] }),
+  L('a1','Populations','eco.herbivores','Herbivores',{ k:'h', ramp:[[30,30,40],[170,140,80],[240,200,90]], v:(s,i)=>s.herb[i] }),
+];
+const RESERVED = ['w','a','s','d','q','e','home','+','-','='];
+const OVERLAYS = [
+  { id:'rivers', n:'Rivers', grp:'World', own:'terrain' }, { id:'selection.neighbours', n:'Neighbours 0-5', grp:'Selection', own:'terrain' },
+  { id:'regions.edges', n:'Region edges', grp:'Regions', own:'terrain' }, { id:'sites', n:'Sites', grp:'Regions', own:'terrain', cow:true, kinds:['Hearth','Nexus','World throne','Dynasty start'] },
+  { id:'guarantee.evidence', n:'Guarantee evidence', grp:'Validation', own:'terrain', cow:true, s1only:true, auto:true },
+  { id:'weather.wind', n:'Wind arrows', grp:'Air', own:'a4' }, { id:'weather.storms', n:'Storm markers', grp:'Events', own:'a4' },
+  { id:'hydro.inundation', n:'Inundation (basin mask)', grp:'Water', own:'a5' },
+  { id:'eco.herds', n:'Herd markers', grp:'Populations', own:'a1' },
+];
+const SCN = {
+  s1:      { sys:['terrain'], cards:['s1'], mode:'WorldGen testbed (generated)', bundle:'generated (not a bundle)', hash:'e91b05d7', layer:'worldgen.relief', shade:false },
+  weather: { sys:['terrain','a4'], cards:['a4'], mode:'Weather testbed', bundle:'coast_range_small', hash:'a3f9c2e1', layer:'weather.precipitation', shade:true },
+  hydro:   { sys:['terrain','a5'], cards:['a5'], mode:'Hydrology testbed (standalone, scripted water input)', bundle:'coast_range_small', hash:'a3f9c2e1', layer:'hydro.river_flow', shade:true },
+  coupled: { sys:['terrain','a4','a5'], cards:['a4','a5'], mode:'Hydrology testbed (coupled to weather)', bundle:'coast_range_small', hash:'a3f9c2e1', layer:'hydro.river_flow', shade:true },
+  full:    { sys:['terrain','a4','a5','a1'], cards:['a4','a5','a1'], mode:'Full world sim', bundle:'coast_range_standard', hash:'7c21e0b4', layer:'eco.vegetation', shade:true },
+};
+
+// ---- state -----------------------------------------------------------------------------------------------------------------------------
+const S = { scn:'weather', wx:'ready', cfg:'full', gen:'idle', outcome:'success', val:'pass', layer:'weather.precipitation', week:23, playing:false, sel:{ x:19, y:12 },
+            trans:600, shade:true, shs:0.35, ova:0.85, filter:'', drops:0,
+            ov:{ 'rivers':true, 'selection.neighbours':false, 'regions.edges':false, 'sites':true, 'guarantee.evidence':false, 'weather.wind':true, 'weather.storms':true, 'hydro.inundation':true, 'eco.herds':false },
+            kinds:{ 'Hearth':true, 'Nexus':true, 'World throne':true, 'Dynasty start':true },
+            pin:false, fold:{}, sec:{ world:false, health:false }, card:{}, val2:{}, gopen:true, seed:'12345678', toast:'', fallback:'', prev:null, cur:null, t0:0 };
+S.cur = sims(S.week);
+const cfg = () => SCN[S.scn];
+const loaded = own => cfg().sys.includes(own);
+function availability(own) { if (own === 'a4' && S.wx === 'spin') return 'weather spinning up'; if (own === 'a4' && S.wx === 'fail') return 'weather Failing'; return ''; }
+function layersNow() { let l = LAYERS.filter(x => loaded(x.own)); if (S.cfg === 'notemp') l = l.filter(x => x.id !== 'weather.temperature'); return l; }
+function hotkeyOf(l) { if (S.cfg === 'reserved' && l.id === 'weather.wind_speed') return null; return l.k || null; }
+function labelOf(l) { const same = layersNow().filter(o => o.n === l.n && o.own !== l.own); return same.length ? `${l.n} <span class="q">(${SYS[l.own].n})</span>` : l.n; }
+const plain = l => labelOf(l).replace(/<[^>]+>/g, '');
+function overlaysNow() { return OVERLAYS.filter(o => loaded(o.own) && (!o.s1only || S.scn === 's1')); }
+const season = w => ['Spring','Summer','Autumn','Winter'][Math.floor((w % 52) / 13)];
+function activeLayer() { return layersNow().find(l => l.id === S.layer) || layersNow()[0]; }
+function checkFallback() { const A = activeLayer(); const why = availability(A.own); if (why) { S.fallback = `viewer: layer ${A.id} unavailable (${why}); showing worldgen.relief`; S.layer = 'worldgen.relief'; } }
+const fold = (k, def = true) => S.fold[k] === undefined ? def : S.fold[k];
+const caret = open => open ? '&#9662;' : '&#9656;';
+
+// ---- shared sections ---------------------------------------------------------------------------------------------------------------------
+function sec(id, title, owner, sum, body, isNew) { const cl = S.sec[id] === false ? ' closed' : ''; return `<div class="sec shared${cl}"><div class="sh" data-act="sec" data-v="${id}"><span class="c"></span>${title}${isNew ? ' <span class="new">[NEW name]</span>' : ''} <span class="badge own">owner: ${owner}</span><span class="r">${sum}</span></div><div class="sb">${body}</div></div>`; }
+function secWorld() { const c = cfg(); return sec('world', 'WORLD', 'WorldAssets', `${c.bundle} &middot; 66x42 &middot; ${c.hash}`,
+  `<div class="kv" style="margin-left:0"><span class="k">Launched with</span><span class="mono">${c.bundle}</span><span class="k">Size</span><span>66x42 &middot; 2,772 cells</span><span class="k">Terrain hash</span><span class="mono">${c.hash}</span><span class="k">Mode</span><span>${c.mode}</span><span class="k">Systems loaded</span><span>${c.sys.map(s => SYS[s].n).join(', ')}</span></div><div class="cmd">cow.world.status &middot; size and preset are chosen at launch (v3.2)</div>`); }
+function secClock() { const w = S.week; return sec('clock', 'CLOCK', 'GameSpeedController', `${S.playing ? 'playing' : 'paused'} &middot; wk ${w % 52 + 1} &middot; ${season(w)}`,
+  `<div class="kv" style="margin-left:0"><span class="k">Date</span><span>day ${w * 7} &middot; week ${w % 52 + 1} &middot; year ${Math.floor(w / 52) + 1} &middot; ${season(w)}</span></div>
+   <div class="row"><label>Speed</label><div class="seg"><button data-act="play" data-v="0" class="${S.playing ? '' : 'on'}">Pause</button><button data-act="play" data-v="1" class="${S.playing ? 'on' : ''}">Play</button></div></div>
+   <div class="cmd">GameSpeed: setScale {scale} (0 = pause)</div>
+   <div class="row"><label>Step (paused)</label><button data-act="step" data-v="1" class="pri">Week</button><button data-act="step" data-v="13">Season</button><button data-act="step" data-v="52">Year</button></div><div class="cmd">GameSpeed: step {days: 7 | 91 | 364}</div>`); }
+function secHealth() {
+  const MS = { terrain:[38, 60], a4:[3.1, 8], a5:[1.8, 4], a1:[2.4, 6] }, rows = cfg().sys.filter(s => s !== 'terrain' || S.scn === 's1');
+  let h = '<div class="tim">' + rows.map(s => `<span class="n">${SYS[s].n}</span><span class="b"><i style="width:${MS[s][0] / MS[s][1] * 100}%"></i></span><span class="ms">${MS[s][0]} / ${MS[s][1]} ms</span>`).join('')
+        + `<span class="n">HexWorld Viewer <span class="new">[NEW]</span></span><span class="b"><i style="width:18%"></i></span><span class="ms">0.9 / 5 ms</span></div>`;
+  h += `<div class="kv" style="margin-left:0"><span class="k">Viewer <span class="new">[NEW]</span></span><span>${layersNow().length} layers &middot; ${overlaysNow().length} overlays &middot; uploads ${S.week} &middot; dropped lines <span class="${S.drops ? 'warnc' : 'mono'}">${S.drops}</span></span></div>`;
+  rows.forEach(s => { const why = availability(s); if (why === 'weather Failing') h += '<div><span class="badge bad">Failing</span> <span class="dim">Weather: sidecar fault (sample); its viewer options are greyed.</span></div>'; else if (why) h += '<div><span class="badge warn">Starting</span> <span class="dim">Weather: spin-up week 31 of 52; its viewer options are greyed.</span></div>'; });
+  if (S.scn === 's1') h += `<div class="sub">WORLD GENERATION &middot; last outcome ${S.outcome} &middot; stage timings</div><div class="tim">` + [['SeedFields', 3], ['Landmass', 9], ['Mountains', 7], ['Barrier', 4], ['Elevation', 6], ['Drainage', 5], ['Rivers', 8], ['Lakes', 3], ['Climate', 5]].map((s, i) => `<span class="n">${i} ${s[0]}</span><span class="b"><i style="width:${s[1] / 9 * 100}%"></i></span><span class="ms">${s[1]} ms</span>`).join('') + '</div>';
+  h += '<div class="cmd">cow.health.status</div>';
+  const worst = S.wx === 'fail' && loaded('a4') ? 'Weather Failing' : S.wx === 'spin' && loaded('a4') ? 'Weather starting' : 'ready';
+  return sec('health', 'HEALTH', 'host roll-up', `${rows.length + 1} rows &middot; ${worst}`, h);
+}
+function block(key, title, right, body, def = true) { const open = fold(key, def); return `<div class="sub fold" data-act="fold" data-v="${key}"><span class="car">${caret(open)}</span>${title}<span class="dim" style="letter-spacing:0;margin-left:auto">${right || ''}</span></div>${open ? body : ''}`; }
+function ownHead(key, o, count, def = true) { const open = fold(key, def), why = availability(o); return [open, `<div class="own-h" data-act="fold" data-v="${key}"><span class="car">${caret(open)}</span><span style="color:#ccc">${SYS[o].n}</span><span class="badge own">${SYS[o].owner}</span>${why ? `<span class="why">${why}</span>` : ''}<span class="n">${count}</span></div>`]; }
+function statsOf(A) { if (A.cat || A.relief) return 'categorical'; let mn = 9, mx = -9, sm = 0; for (let i = 0; i < N; i++) { const v = A.v(S.cur, i); mn = Math.min(mn, v); mx = Math.max(mx, v); sm += v; } return `${mn.toFixed(2)} / ${(sm / N).toFixed(2)} / ${mx.toFixed(2)}`; }
+function layerTree() {
+  const ls = layersNow(), A = activeLayer(), f = S.filter.toLowerCase();
+  let h = `<div class="row"><label>Filter</label><input type="text" id="flt" placeholder="type to narrow (label or id)" value="${S.filter}"></div>`;
+  cfg().sys.forEach(o => { const mine = ls.filter(l => l.own === o && (!f || plain(l).toLowerCase().includes(f) || l.id.includes(f))); if (!mine.length) return; const why = availability(o);
+    const [open, head] = ownHead('t.' + o, o, `${mine.length} layer${mine.length > 1 ? 's' : ''}`); h += head; if (!open) return;
+    [...new Set(mine.map(l => l.grp))].forEach(gp => { const gl = mine.filter(l => l.grp === gp), hasAct = gl.includes(A), gk = 'g.' + o + '.' + gp, gOpen = f ? true : fold(gk, hasAct || o !== 'terrain');
+      h += `<div class="grp-h" data-act="fold" data-v="${gk}" data-open="${gOpen ? 1 : 0}"><span class="car">${caret(gOpen)}</span>${gp}<span class="n">${gl.length}</span>${hasAct && !gOpen ? '<span class="n" style="color:#5a9fd4">&bull; active</span>' : ''}</div>`;
+      if (gOpen) h += gl.map(l => { const hk = hotkeyOf(l); return `<div class="lyr${l === A ? ' act' : ''}${why ? ' dis' : ''}" data-act="layer" data-v="${l.id}" title="${l.id}${why ? ' - ' + why : ''}"><span>${labelOf(l)}</span><span class="id">${l.id}</span>${l.base ? '<span class="badge mute">default</span>' : ''}<span class="hk">${hk ? '[' + hk.toUpperCase() + ']' : ''}</span></div>`; }).join(''); }); });
+  if (S.cfg === 'notemp' && loaded('a4')) h += '<div class="stub">weather.temperature is offered but not in the CoW view config: not registered, no hotkey, no cells.* entry <span class="new">[NEW]</span></div>';
+  if (loaded('a4')) h += '<div class="stub">Weather\'s 4 sidecar event entries (weather.storm, storm_track, drought, drought_end) are not layers; storms draw as the Storm markers overlay.</div>';
+  h += '<div class="cmd">cells.layers.view {layer} &middot; hotkeys from the view config only; camera keys W A S D Q E, arrows, + - and Home are reserved</div>';
+  return h;
+}
+function legend(A) {
+  let h = '';
+  if (A.relief) h += '<div class="dim">Terrain colours by elevation with hillshade; water by depth. The default base layer.</div>';
+  else if (A.cat) h += '<div class="legend">' + (A.cat === 'regions' ? '<span class="dim">12 regions, palette colours</span>' : A.cat.map(b => `<span><i style="background:${b[1]}"></i>${b[0]}</span>`).join('')) + '</div>';
+  else h += `<div class="ramp" style="background:linear-gradient(90deg,${A.ramp.map(c2 => `rgb(${c2})`).join(',')})"></div><div class="rl"><span>min</span><span>${plain(A)}</span><span>max</span></div>`;
+  return h + '<div class="cmd">range and ramp from the owner\'s sidecar (cow.worldgen.layers / cow.weather.layers / hydro)</div>';
+}
+function look() {
+  const isRelief = activeLayer().relief;
+  return `<div class="row"><label>Week blend</label><div class="track"><input type="range" data-act="trans" min="0" max="1500" step="50" value="${S.trans}"><span class="dtick" style="left:0%"></span></div><span class="v">${S.trans ? S.trans + ' ms' : 'snap'}</span></div>
+    <div class="expl">When a week commits, last week's colours on this same layer blend into this week's over this time. It never fades to terrain. Snap = jump straight to the new week. Try Play.</div>
+    <div class="row"><label>Terrain under layer</label><div class="seg"><button data-act="shade" data-v="0" class="${S.shade ? '' : 'on'}">Off</button><button data-act="shade" data-v="1" class="${S.shade ? 'on' : ''}">On</button></div><span class="dim">${isRelief ? 'n/a: the active layer is the terrain' : ''}</span></div>
+    <div class="row"><label>Terrain mix</label><div class="track"><input type="range" data-act="shs" min="0" max="100" value="${Math.round(S.shs * 100)}" ${S.shade ? '' : 'disabled'}><span class="dtick" style="left:35%"></span></div><span class="v">${S.shs.toFixed(2)}</span></div>
+    <div class="expl">Mixes the Relief look (terrain colours + hillshade) into the data layer so coasts and mountains stay readable. 0 = data only, 1 = terrain only (the data layer is gone). Weather and hydrology stages start at 0.35.</div>
+    <div class="row"><label>Overlay alpha</label><div class="track"><input type="range" data-act="ova" min="20" max="100" value="${Math.round(S.ova * 100)}"><span class="dtick" style="left:81%"></span></div><span class="v">${S.ova.toFixed(2)}</span></div>
+    <div class="cmd">cells.layers.look {transition_ms, terrain_shade, shade_strength, overlay_alpha} &middot; live attributes with sidecar ranges</div>`;
+}
+function overlays() {
+  let h = '';
+  cfg().sys.forEach(o => { const ovs = overlaysNow().filter(v => v.own === o); if (!ovs.length) return; const why = availability(o), [open, head] = ownHead('o.' + o, o, `${ovs.filter(v => S.ov[v.id]).length} of ${ovs.length} on`); h += head; if (!open) return;
+    h += '<div class="tg">'; [...new Set(ovs.map(v => v.grp))].forEach(gp => { h += `<span class="gl">${gp}</span>` + ovs.filter(v => v.grp === gp).map(v => `<label class="${why || v.auto ? 'off' : ''}" title="${v.id}"><input type="checkbox" data-act="ov" data-v="${v.id}" ${S.ov[v.id] ? 'checked' : ''} ${why || v.auto ? 'disabled' : ''}>${v.n}${v.cow ? ' <span class="badge mute">CoW</span>' : ''}${v.auto ? ' <span class="dim">(on while a Validate row is open)</span>' : ''}</label>`).join(''); }); h += '</div>';
+    const sites = ovs.find(v => v.id === 'sites'); if (sites && S.ov.sites) h += '<div class="tg" style="margin-left:28px">' + sites.kinds.map(k => `<label><input type="checkbox" data-act="kind" data-v="${k}" ${S.kinds[k] ? 'checked' : ''}>${k}</label>`).join('') + '</div>'; });
+  return h + '<div class="cmd">cells.layers.overlay {id, on} &middot; site kinds: cow.worldgen sites {kind, on}</div>';
+}
+function selSummary(o, s) { const i = ri(s.x, s.y), d = S.cur, f = v => v.toFixed(2), why = availability(o); if (why) return why;
+  if (o === 'terrain') return `${TT[ttype(i)][0]} &middot; elev ${f(elev[i])} &middot; region #${region(i) + 1}`;
+  if (o === 'a4') return `rain ${f(d.precip[i])} &middot; temp ${f(d.temp[i])} &middot; wind ${((d.wa[i] * 57.3 + 360) % 360).toFixed(0)}&deg;`;
+  if (o === 'a5') return `flow ${f(d.flow[i])} &middot; soil ${f(d.soil[i])} &middot; ${['Dry','Wet','Fordable','Deep','Frozen'][d.pass[i]]}`;
+  return `veg ${f(d.veg[i])} &middot; herb ${f(d.herb[i])}`; }
+function selBlocks(withFold) { const s = S.sel, A = activeLayer(), order = [A.own, ...cfg().sys.filter(o => o !== A.own)]; let h = '';
+  order.forEach(o => { const key = 's.' + o, open = withFold ? fold(key, o === A.own) : o === A.own;
+    let rows = selRows(o, s); if (o === A.own) rows = rows.replace(`<span class="k">${A.n}</span>`, `<span class="k" style="color:#5a9fd4">&#9656; ${A.n}</span>`);
+    h += `<div class="own-h" ${withFold ? `data-act="fold" data-v="${key}"` : ''}><span class="car">${caret(open)}</span><span style="color:#ccc">${SYS[o].n}</span>${o === A.own ? '<span class="badge own">active layer</span>' : ''}${availability(o) ? `<span class="why">${availability(o)}</span>` : ''}${open ? '' : `<span class="n">${selSummary(o, s)}</span>`}</div>`;
+    if (open) h += '<div class="kv">' + rows + '</div>'; });
+  return h; }
+function selection() {
+  let h = `<div class="row"><button data-act="pin" class="${S.pin ? 'on' : ''}">${S.pin ? 'Unpin from map' : 'Pin to map'}</button><span class="dim">keeps these rows on the map while you scroll the cards <span class="new">[NEW]</span></span></div>`;
+  h += selBlocks(true);
+  return h + '<div class="cmd">cells.selection.set {x, y} (click the map) &middot; rows from CellDetailRegistry providers &middot; active layer\'s system first, others one-line until opened</div>'; }
+function counts(A) {
+  if (A.relief) return '<div class="dim">Relief is a look, not a value layer; pick Elevation for stats.</div>';
+  if (!A.cat) return `<div class="kv" style="margin-left:0"><span class="k">min / mean / max</span><span class="mono">${statsOf(A)}</span></div>`;
+  const list = A.cat === 'regions' ? [...Array(12).keys()].map(k => ['Region ' + (k + 1), `rgb(${regionCol(k)})`]) : A.cat, n = new Array(list.length).fill(0);
+  for (let i = 0; i < N; i++) { const c = A.c(i, S.cur); if (c < n.length) n[c]++; }
+  return '<div class="cnt">' + list.map((b, k) => { const p = n[k] / N * 100; return `<span>${b[0]}</span><span class="b"><i style="width:${Math.min(100, p * 2)}%;background:${b[1]}"></i></span><span style="text-align:right;color:#9ec7e8">${p.toFixed(0)}%</span>`; }).join('') + '</div>';
+}
+function secViewer() {
+  const A = activeLayer(), c = cfg();
+  let h = block('v.layer', 'LAYER', `${layersNow().length} offered by ${c.sys.length} system${c.sys.length > 1 ? 's' : ''}`, layerTree());
+  h += block('v.legend', 'LEGEND: ' + plain(A).toUpperCase(), '', legend(A));
+  h += block('v.look', 'LOOK <span class="new">[NEW]</span> <span class="badge spike">blend + terrain mix pending spike (task 0)</span>', '', look());
+  h += block('v.ov', 'OVERLAYS', 'registered by systems', overlays());
+  h += block('v.sel', `SELECTION (${S.sel.x}, ${S.sel.y})`, 'each system adds its rows', selection());
+  h += block('v.stats', A.cat ? 'CATEGORY COUNTS: ' + plain(A).toUpperCase() : 'STATS: ' + plain(A).toUpperCase(), 'follows the active layer', counts(A));
+  return sec('viewer', 'HEXWORLD VIEWER', 'DiaCellLayers &middot; map by DraoiHexWorldView', `${plain(A)} &middot; ${c.sys.length} system${c.sys.length > 1 ? 's' : ''}`, h, true);
+}
+function selRows(o, s) { const i = ri(s.x, s.y), d = S.cur, f = v => v.toFixed(2), why = availability(o);
+  if (why) return `<span class="na">unavailable: ${why}</span>`;
+  if (o === 'terrain') { let h = `<span class="k">Cell</span><span>${s.x},${s.y}</span><span class="k">Terrain</span><span>${TT[ttype(i)][0]}</span><span class="k">Elevation</span><span class="lay">${f(elev[i])}</span><span class="k">Latitude</span><span class="lay">${f(latOf(i))}</span><span class="k">Water source</span><span>${['None','Ocean','Lake','River'][water[i] ? 1 : lakeId(i) ? 2 : isRiver(i) ? 3 : 0]}</span><span class="k">Stratum</span><span>${['None','First shores','Wild reaches','Ancient interiors'][water[i] ? 0 : distW[i] < 4 ? 1 : distW[i] < 9 ? 2 : 3]}</span><span class="k">Landmass</span><span>${water[i] ? 0 : 1}</span><span class="k">Downstream</span><span>${down[i] >= 0 && !water[i] ? down[i] : 'none'}</span><span class="k">Region</span><span class="lay">#${region(i) + 1}</span>`;
+    const here = SITES.filter(t => t[0] === s.x && t[1] === s.y); h += `<span class="k">Sites here</span><span>${here.length ? here.map(t => t[2]).join(', ') : '<span class="dim">none</span>'}</span>`; return h; }
+  if (o === 'a4') return (S.cfg === 'notemp' ? '' : `<span class="k">Temperature</span><span class="lay">${f(d.temp[i])}</span>`) + `<span class="k">Moisture</span><span class="lay">${f(d.moist[i])}</span><span class="k">Pressure</span><span class="lay">${f(d.press[i])} (anom ${f(d.anom[i])})</span><span class="k">Precipitation</span><span class="lay">${f(d.precip[i])}</span><span class="k">Cloud cover</span><span class="lay">${f(d.cloud[i])}</span><span class="k">Snow pack</span><span class="lay">${f(d.snow[i])}</span><span class="k">Wind</span><span class="lay">${((d.wa[i] * 57.3 + 360) % 360).toFixed(0)}&deg; @ ${f(d.ws[i])}</span>`;
+  if (o === 'a5') return `<span class="k">River state</span><span>${!isRiver(i) ? 'not a river' : d.ice[i] > 0.4 ? 'Frozen' : d.flood[i] ? 'Flood' : d.flow[i] < 0.2 ? 'Low' : 'Normal'}</span><span class="k">River flow</span><span class="lay">${f(d.flow[i])}</span><span class="k">Surface / soil</span><span class="lay">${f(d.surf[i])} / ${f(d.soil[i])}</span><span class="k">Ground water</span><span class="lay">${f(d.ground[i])}</span><span class="k">Ice / glacier</span><span class="lay">${f(d.ice[i])} / ${f(d.glac[i])}</span><span class="k">Passability</span><span>${['Dry','Wet','Fordable','Deep','Frozen'][d.pass[i]]}</span>`;
+  return `<span class="k">Vegetation</span><span class="lay">${f(d.veg[i])}</span><span class="k">Herbivores</span><span class="lay">${f(d.herb[i])}</span>`; }
+
+// ---- cards (tools only) ---------------------------------------------------------------------------------------------------------------------
+function card(id, title, body) { const cl = S.card[id] === false ? ' closed' : ''; return `<div class="sec cardsec${cl}"><div class="sh" data-act="card" data-v="${id}"><span class="c"></span>${title} <span class="uses">uses: world, clock, health, viewer</span><span class="r">card</span></div><div class="sb">${body}</div></div>`; }
+function slider(c, p) { const key = c + '.' + p[0], v = S.val2[key] === undefined ? p[5] : S.val2[key], mod = Math.abs(v - p[5]) > 1e-9, pct = (p[5] - p[2]) / (p[3] - p[2]) * 100, busy = c === 'wg' && S.gen === 'running';
+  return `<div class="row${mod ? ' modified' : ''}"><label title="${p[0]}">${p[1]}</label><div class="track"><input type="range" min="${p[2]}" max="${p[3]}" step="${p[4]}" value="${v}" data-act="par" data-v="${key}" ${busy ? 'disabled' : ''}><span class="dtick" style="left:${pct}%"></span></div><span class="v">${p[4] >= 1 ? v : (+v).toFixed(2)}</span><button class="rst" data-act="parrst" data-v="${key}" ${mod && !busy ? '' : 'disabled'}>&#8634;</button></div>`; }
+const SHAPE = [ ['Landmass', [['landFraction','Land fraction',.2,.65,.01,.42],['continents','Continents',1,3,1,1],['islands','Islands',0,6,1,4],['continentIslands','Continent islands',0,1,.01,.7],['peninsulas','Peninsulas',0,3,1,2],['coastline','Coastline',0,1,.01,.5]]],
+  ['Mountains', [['mountainousness','Mountainousness',0,1,.01,.55],['spineToRing','Spine to ring',0,1,.01,.15],['orientationDeg','Orientation (deg)',0,360,1,30]]],
+  ['Barrier', [['passes','Passes',0,4,1,2],['barrier','Barrier',0,1,.01,.6]]], ['Relief', [['ruggedness','Ruggedness',0,1,.01,.4]]],
+  ['Water', [['rivers','Rivers',0,1,.01,.5],['valleyDepth','Valley depth',0,1,.01,.4],['lakes','Lakes',0,12,1,4]]],
+  ['Climate', [['latitudeNorthDeg','Latitude north',-90,90,1,60],['latitudeSouthDeg','Latitude south',-90,90,1,20],['temperatureOffset','Temperature offset',-.3,.3,.01,0],['moistureOffset','Moisture offset',-.3,.3,.01,0]]] ];
+const OUT = { success:{ b:'Success', c:'', t:'Generated on attempt 1 of 6 &middot; 38 ms &middot; revision 14', x:'Layout guarantee satisfied.' },
+  unsat:{ b:'Unsatisfiable', c:'bad', t:'6 of 6 attempts failed &middot; 2.1 s', x:'Last failure: WorldLayoutGuarantee (RegionCountRange, NodeSpacing). The previous world is kept.' },
+  timeout:{ b:'Timeout', c:'warn', t:'Budget exceeded after attempt 4 &middot; 5.0 s of 5.0 s', x:'Timed out before a world satisfied the guarantees. The previous world is kept.' },
+  cancel:{ b:'Cancelled', c:'mute', t:'Cancelled during attempt 2 &middot; 0.9 s', x:'You cancelled the Regenerate. The previous world is kept.' },
+  error:{ b:'Error', c:'bad', t:'Failed at attempt 1', x:'Terrain generation error: ocean border check failed (seed 12345678). See the Errors log.' } };
+const VIOL = [[23, 14], [24, 15], [31, 9]];
+function cardS1() {
+  const busy = S.gen === 'running', o = OUT[S.outcome], pass = S.val === 'pass';
+  let b = block('wg.seed', 'SEED &amp; REGENERATE', busy ? 'generating' : '', `
+    <div class="row"><label>Seed</label><input type="text" value="${S.seed}" ${busy ? 'disabled' : ''}><button data-act="rnd" ${busy ? 'disabled' : ''}>Random</button><button class="pri" data-act="regen" ${busy ? 'disabled' : ''}>Regenerate</button><button class="dng" data-act="cancel" ${busy ? '' : 'disabled'}>Cancel</button></div>
+    <div class="cmd">cmd: setSeed {seed} &middot; regenerate &middot; cancel</div>
+    ${busy ? '<div class="prog"><i style="width:36%"></i></div><div class="progl"><span>attempt 3 of 6</span><span>1.8 s of 5.0 s budget</span></div><div class="dim" style="font-size:10px">Attempt 1: layout check failed (RegionCountRange) &middot; attempt 2: failed (NodeSpacing)</div>' : ''}
+    <div class="row"><label>Status</label><span style="color:#aaa">${busy ? 'Generating&hellip; attempt 3 of 6 &middot; busy' : 'Complete &middot; revision 14 &middot; 38 ms'}</span></div>
+    <div class="box"><div class="ttl"><b>LAST REGENERATE</b><span class="badge ${o.c}">${o.b}</span><span class="dim" style="margin-left:auto">${busy ? 'in progress' : 'report revision 14'}</span></div><div>${o.t}</div><div class="dim">${o.x}</div>
+      <div class="row" style="margin:4px 0 0"><button>Show attempts (report)</button><span class="dim">${S.outcome === 'success' ? '1 attempt' : '6 attempts &middot; first 3 shown'}</span></div></div>
+    ${S.toast ? `<div class="toast">${S.toast}</div>` : ''}`);
+  let vb = `<div class="row"><button class="pri" data-act="validate" ${busy ? 'disabled' : ''}>Validate</button><span class="dim">ran on revision 14 &middot; 2.1 ms</span></div><div class="cmd">cmd: validate &middot; expandGuarantee {id} (an open row turns on Guarantee evidence in the viewer)</div>
+    <div class="box"><div class="ttl"><b>OVERALL</b><span class="badge ${pass ? '' : 'bad'}">${pass ? 'PASSED' : 'FAILED'}</span><span class="dim" style="margin-left:auto">${pass ? 'all guarantees satisfied' : '1 guarantee failed'}</span></div></div>
+    <div class="g-row${S.gopen ? ' open' : ''}"><div class="g-head" data-act="guar"><span class="dim">${caret(S.gopen)}</span><span class="id">WorldLayoutGuarantee</span><span class="badge ${pass ? '' : 'bad'}">${pass ? 'satisfied' : 'violated'}</span></div><div class="g-body">`;
+  vb += pass ? '<div class="dim">No violations.</div><div class="sub">MEASUREMENTS</div><div class="mgrid"><span>mainland regions</span><span>14 (10-16)</span><span>built-in nodes</span><span>117 (node-limited)</span><span>absorbed cells</span><span>0</span><span>fragment cells</span><span>0</span></div>'
+    : `<div class="diag">RegionCountRange: mainland has 9 regions, expected 10-16.</div><div class="diag">NodeSpacing: 3 node pairs closer than 3 (terrain cause: barrier corridor on narrow ridge).</div><div class="sub">VIOLATING CELLS (click to select)</div><div class="chips">${VIOL.map(q => `<span class="chip" data-act="chip" data-v="${q[0]},${q[1]}">(${q[0]}, ${q[1]})</span>`).join('')}</div><div class="sub">MEASUREMENTS</div><div class="mgrid"><span>mainland regions</span><span class="bad">9 (10-16)</span><span>node pairs too close</span><span class="bad">3</span></div>`;
+  vb += '</div></div><div class="dim" style="font-size:10px;margin-top:3px">The dragon layer (CoW) registers its own guarantees here (Hearth-Nexus, dynasty spacing, world throne).</div>';
+  b += block('wg.val', 'VALIDATION', pass ? '1 of 1 satisfied' : '0 of 1 satisfied', vb);
+  b += block('wg.shape', 'TERRAIN SHAPE', '19 sliders &middot; live preview &middot; ephemeral', '<div class="cmd">cmd: set param {key, value} per slider (live, ephemeral)</div>' + SHAPE.map(gr => `<div class="dim" style="font-size:10px;margin:4px 0 1px;letter-spacing:1px">${gr[0].toUpperCase()}</div>` + gr[1].map(p => slider('wg', p)).join('')).join(''));
+  b += '<div class="moved">Registered with the host (no controls on this card): layers, legend, overlays, site kinds and cell rows &rarr; HexWorld Viewer &middot; stage timings and last outcome &rarr; Health.</div>';
+  return card('s1', 'WORLD GENERATION', b);
+}
+function params(c, list, cmd) { const nm = list.filter(p => S.val2[c + '.' + p[0]] !== undefined && Math.abs(S.val2[c + '.' + p[0]] - p[5]) > 1e-9).length;
+  return block(c + '.par', 'PARAMETERS', nm ? nm + ' modified (not saved)' : 'sidecar defaults', list.map(p => slider(c, p)).join('') + `<div class="cmd">${cmd}</div>`); }
+function cardA4() { const why = availability('a4'), off = why ? 'disabled' : '';
+  let b = why ? `<div class="hint">${why === 'weather Failing' ? 'Weather is Failing (sidecar fault, sample). Pokes are disabled until it recovers.' : 'Spinning up: week 31 of 52. Pokes are disabled until the first committed week.'}</div>` : '';
+  b += params('a4', [['wind.strength','wind.strength',0,2,.05,1],['orographic.lift','orographic.lift',0,2,.05,.8],['evaporation.rate','evaporation.rate',0,1,.01,.35],['snow.melt_rate','snow.melt_rate',0,1,.01,.4],['temperature.lapse','temperature.lapse',0,1,.01,.5]], 'cow.weather.params {action: set, key, value}');
+  b += block('a4.poke', 'LIVE POKES', '', `
+    <div class="row"><label>Force storm at</label><input type="number" value="${S.sel.x}" style="width:50px"><input type="number" value="${S.sel.y}" style="width:50px"><button class="pri" ${off}>Force</button></div><div class="cmd">cow.weather.force {x, y} (defaults to the viewer selection)</div>
+    <div class="row"><label>Wind in region</label><select>${['water','near_water','far_water','high','upland'].map(x => `<option>${x}</option>`).join('')}</select><input type="number" value="90" style="width:50px" title="degrees"><button class="pri" ${off}>Set</button></div><div class="cmd">cow.weather.wind {action: set_region, selector, degrees} (stage selectors.json)</div>
+    <div class="row"><label>Load preset</label><select>${['rain_shadow','drought','coastal_storm','winter_snow','spring_melt'].map(x => `<option>${x}</option>`).join('')}</select><button class="pri" ${off}>Load</button></div><div class="cmd">cow.weather.load_preset {name}</div>`);
+  return card('a4', 'WEATHER', b); }
+function cardA5() { const coupled = loaded('a4');
+  let b = block('a5.in', 'WATER INPUT', coupled ? 'coupled to Weather' : 'standalone', '<div class="seg2">' + ['melt_pulse','wet_then_dry','ice_age','flash_flood_fords'].map((p, k) => `<button class="${k === 0 ? 'on' : ''}">${p}</button>`).join('') + '</div>'
+    + `<div class="hint">${coupled ? 'Coupled: a preset sets fills only; rain and melt come from Weather.' : 'Standalone: no Weather in this stage; the preset scripts rain and melt.'}</div><div class="cmd">cow.hydro.preset {name}</div>`);
+  b += params('a5', [['soil.infiltration','soil.infiltration',0,1,.01,.45],['routing.runoff','routing.runoff',0,1,.01,.6],['surface.evaporation','surface.evaporation',0,1,.01,.3]], 'cow.hydro.set_param {key, value}');
+  b += block('a5.read', 'READOUTS', '', '<div class="tim" style="grid-template-columns:70px 1fr 52px">' + [['soil', 100, 3412], ['ground', 71, 2420], ['surface', 38, 1297], ['ice', 22, 751]].map(s => `<span class="n">${s[0]}</span><span class="b"><i style="width:${s[1]}%"></i></span><span class="ms">${s[2]}</span>`).join('') + '</div>'
+    + '<div class="kv" style="margin:4px 0 0"><span class="k">Balance error</span><span class="mono">0.03 % of throughput</span><span class="k">Basins</span><span class="mono">4 &middot; fullest 82 %</span></div><div class="cmd">cow.hydro.state &middot; cow.hydro.balance &middot; cow.hydro.basins</div>');
+  return card('a5', 'HYDROLOGY', b); }
+function cardA1() { let b = '<div class="stub">PLACEHOLDER: the Ecology debug spec is not written; only the card shape is shown. Layer and command ids are illustrative.</div>';
+  b += block('a1.poke', 'CLIMATE POKES', '', '<div class="row"><label>Temperature shift</label><input type="number" value="0" step=".5" style="width:60px"><button class="pri">Apply</button></div><div class="cmd">cow.ecology.climate {delta_temp}</div>');
+  b += block('a1.read', 'READOUTS', '', '<div class="kv" style="margin-left:0"><span class="k">Populations</span><span class="mono">14 species</span><span class="k">Near extinction</span><span class="mono">0</span></div><div class="cmd">cow.ecology.state</div>');
+  return card('a1', 'ECOLOGY (placeholder)', b); }
+const CARDS = { s1:cardS1, a4:cardA4, a5:cardA5, a1:cardA1 };
+
+// ---- render -------------------------------------------------------------------------------------------------------------------------------
+function render() {
+  const sc = $('scroll'), keep = sc.scrollTop, c = cfg(), focus = document.activeElement && document.activeElement.id === 'flt';
+  let logs = '';
+  if (S.cfg === 'bad') logs += '<div class="logline"><b>ERROR</b><span>view config weather_view.json: unknown field id "weather.precip_typo" (skipped; the other fields built)</span></div>';
+  if (S.cfg === 'reserved' && loaded('a4')) logs += '<div class="logline warn"><b>WARN</b><span>view config weather_view.json: hotkey "w" on weather.wind_speed is a reserved camera key; refused (layer still in the picker)</span></div>';
+  if (S.fallback) logs += `<div class="logline warn"><b>LOG</b><span>${S.fallback}</span></div>`;
+  $('logbox').innerHTML = logs;
+  sc.innerHTML = '<div class="band">SHARED SECTIONS &middot; drawn once by the host</div>' + secWorld() + secClock() + secHealth() + secViewer() + '<div class="band cards">CARDS &middot; one per loaded system, tools only</div>' + c.cards.map(k => CARDS[k]()).join('');
+  sc.scrollTop = keep;
+  const bad = (S.wx === 'fail' && loaded('a4')), warn = S.cfg === 'bad' || (S.wx === 'spin' && loaded('a4'));
+  $('pill').textContent = bad ? 'Failing' : warn ? 'Degraded' : 'Ready'; $('pill').className = 'pill' + (bad ? ' fail' : warn ? ' busy' : '');
+  document.querySelectorAll('#scen button').forEach(b => b.classList.toggle('on', S[b.dataset.k] === b.dataset.v));
+  $('wgScen').style.display = S.scn === 's1' ? 'flex' : 'none';
+  const pb = $('pinbox'); pb.style.display = S.pin ? 'block' : 'none'; if (S.pin) pb.innerHTML = `<div class="ph">SELECTION (${S.sel.x}, ${S.sel.y}) &middot; WEEK ${S.week % 52 + 1}<span id="unpin">unpin &#10005;</span></div>` + selBlocks(false);
+  const up = $('unpin'); if (up) up.onclick = () => { S.pin = false; render(); };
+  const flt = $('flt'); if (flt) { flt.oninput = e => { S.filter = e.target.value; render(); }; if (focus) { flt.focus(); flt.setSelectionRange(flt.value.length, flt.value.length); } }
+}
+function setLayer(id) { const A = layersNow().find(l => l.id === id); if (!A || availability(A.own)) return; S.layer = id; S.prev = null; S.fallback = ''; render(); }
+function commit(w) { S.prev = S.cur; S.week = w; S.cur = sims(w); S.t0 = performance.now(); render(); }
+
+$('panel').addEventListener('click', e => { const t = e.target.closest('[data-act]'); if (!t || t.tagName === 'INPUT' && t.type !== 'checkbox') return; const a = t.dataset.act, v = t.dataset.v;
+  if (a === 'sec') S.sec[v] = S.sec[v] === false; else if (a === 'card') S.card[v] = S.card[v] === false;
+  else if (a === 'fold') S.fold[v] = t.dataset.open !== undefined ? t.dataset.open !== '1' : !fold(v);
+  else if (a === 'layer') { setLayer(v); return; }
+  else if (a === 'pin') S.pin = !S.pin;
+  else if (a === 'play') S.playing = v === '1'; else if (a === 'step') { S.playing = false; commit(S.week + (+v)); return; }
+  else if (a === 'shade') S.shade = v === '1'; else if (a === 'ov') S.ov[v] = t.checked; else if (a === 'kind') S.kinds[v] = t.checked;
+  else if (a === 'guar') { S.gopen = !S.gopen; S.ov['guarantee.evidence'] = S.gopen; }
+  else if (a === 'chip') { const [x, y] = v.split(',').map(Number); S.sel = { x, y }; }
+  else if (a === 'rnd') { S.seed = String(Math.floor(Math.random() * 1e8)); S.toast = 'seed set; press Regenerate'; }
+  else if (a === 'regen') { S.gen = 'running'; S.toast = ''; } else if (a === 'cancel') { S.gen = 'idle'; S.outcome = 'cancel'; }
+  else if (a === 'validate') S.toast = 'validated just now &middot; 2.0 ms';
+  else if (a === 'parrst') delete S.val2[v]; else return;
+  render(); });
+$('panel').addEventListener('input', e => { const a = e.target.dataset.act; if (!a) return; const val = +e.target.value, vEl = e.target.closest('.row') && e.target.closest('.row').querySelector('.v');
+  if (a === 'trans') { S.trans = val; if (vEl) vEl.textContent = val ? val + ' ms' : 'snap'; }
+  if (a === 'shs') { S.shs = val / 100; if (vEl) vEl.textContent = S.shs.toFixed(2); }
+  if (a === 'ova') { S.ova = val / 100; if (vEl) vEl.textContent = S.ova.toFixed(2); }
+  if (a === 'par') { S.val2[e.target.dataset.v] = val; if (vEl) vEl.textContent = (+e.target.step >= 1 ? val : val.toFixed(2)); } });
+$('panel').addEventListener('change', e => { if (e.target.dataset.act === 'par') render(); });
+document.querySelectorAll('#scen button').forEach(b => b.onclick = () => { S[b.dataset.k] = b.dataset.v; S.fallback = '';
+  if (b.dataset.k === 'scn') { S.layer = cfg().layer; S.shade = cfg().shade; S.gopen = true; S.ov['guarantee.evidence'] = S.scn === 's1'; S.toast = ''; S.filter = ''; S.fold = {}; }
+  if (b.dataset.k === 'val') S.gopen = true;
+  if (!layersNow().find(l => l.id === S.layer)) S.layer = layersNow()[0].id;
+  checkFallback(); render(); });
+document.addEventListener('keydown', e => { if (['INPUT', 'SELECT'].includes(e.target.tagName)) return; const key = e.key.toLowerCase();
+  if (RESERVED.includes(key) || key.startsWith('arrow')) { $('hud').dataset.cam = 'last key ' + e.key + ' went to the camera'; return; }
+  const A = layersNow().find(x => hotkeyOf(x) === key); if (A) setLayer(A.id); });
+cv.onclick = e => { const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; let best = null, bd = 1e9;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const [px, py] = hexC(x, y), d = (px - mx) ** 2 + (py - my) ** 2; if (d < bd) { bd = d; best = { x, y }; } }
+  if (best && bd <= R0 * R0) { S.sel = best; render(); } };
+let hover = null; cv.onmousemove = e => { const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, x = Math.round((mx - R0) / (1.5 * R0)), y = Math.round(my / (Math.sqrt(3) * R0) - 0.5 - (x & 1) * 0.5); hover = (x >= 0 && y >= 0 && x < W && y < H) ? { x, y } : null; };
+cv.onmouseleave = () => hover = null;
+setInterval(() => { if (S.playing) commit(S.week + 1); }, 1000);
+setInterval(() => { if (S.scn === 's1' && S.gen === 'running') { S.gen = 'idle'; S.outcome = 'success'; render(); } }, 6000);
+
+// ---- the map (DraoiHexWorldView in the game view) --------------------------------------------------------------------------------------------
+const regionCol = k => [80 + (k * 53) % 150, 90 + (k * 97) % 140, 90 + (k * 31) % 150];
+const hslCache = {}; function hslRgb(s) { if (hslCache[s]) return hslCache[s]; const m = s.match(/hsl\(([\d.]+),(\d+)%,(\d+)%\)/), h = +m[1] / 360, sa = +m[2] / 100, l = +m[3] / 100; const q = l < .5 ? l * (1 + sa) : l + sa - l * sa, p = 2 * l - q;
+  const f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }; return hslCache[s] = [f(h + 1 / 3) * 255, f(h) * 255, f(h - 1 / 3) * 255]; }
+function colour(A, d, i) { if (A.relief) return reliefCol[i]; if (A.cat) { if (A.cat === 'regions') return regionCol(A.c(i, d)); const e = A.cat[A.c(i, d)] || A.cat[0], c = e[1]; return c[0] === '#' ? hex2rgb(c) : hslRgb(c); } return rampAt(A.ramp, A.v(d, i)); }
+function arrow(px, py, an, len) { const ex = px + Math.cos(an) * len, ey = py + Math.sin(an) * len; g.beginPath(); g.moveTo(px - Math.cos(an) * len * 0.4, py - Math.sin(an) * len * 0.4); g.lineTo(ex, ey);
+  g.moveTo(ex, ey); g.lineTo(ex - Math.cos(an - 0.5) * 3, ey - Math.sin(an - 0.5) * 3); g.moveTo(ex, ey); g.lineTo(ex - Math.cos(an + 0.5) * 3, ey - Math.sin(an + 0.5) * 3); g.stroke(); }
+function frame(now) {
+  const A = activeLayer(), live = A.own !== 'terrain';
+  let a = 1; if (S.prev && S.trans > 0 && live) { a = clamp((now - S.t0) / S.trans); if (a >= 1) S.prev = null; } else if (!live) S.prev = null;
+  g.fillStyle = '#0c0e10'; g.fillRect(0, 0, cw, ch);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = ri(x, y);
+    let c = colour(A, S.cur, i); if (a < 1 && S.prev) c = lerp(colour(A, S.prev, i), c, a);   // week blend: last week -> this week, same layer
+    if (S.shade && !A.relief) c = lerp(c, reliefCol[i], S.shs);                                // terrain mix: 0 = data only, 1 = terrain only
+    g.fillStyle = `rgb(${c.map(Math.round)})`; hexPath(x, y, R0 + 0.4); g.fill(); }
+  g.globalAlpha = S.ova; const on = id => S.ov[id] && overlaysNow().some(o => o.id === id) && !availability((OVERLAYS.find(o => o.id === id) || {}).own);
+  let lines = 0;
+  if (on('regions.edges')) { g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 1; for (let x = 11; x < W; x += 11) { const [px] = hexC(x, 0); g.beginPath(); g.moveTo(px - R0 * 0.75, 0); g.lineTo(px - R0 * 0.75, ch); g.stroke(); } for (let y = 9; y < H; y += 9) { const [, py] = hexC(0, y); g.beginPath(); g.moveTo(0, py - R0); g.lineTo(cw, py - R0); g.stroke(); } }
+  if (on('rivers')) { g.strokeStyle = '#5fb0ff'; g.lineWidth = 1.4; for (let i = 0; i < N; i++) if (isRiver(i) && down[i] >= 0) { const [px, py] = hexC(i % W, (i / W) | 0), [qx, qy] = hexC(down[i] % W, (down[i] / W) | 0); g.beginPath(); g.moveTo(px, py); g.lineTo(qx, qy); g.stroke(); lines++; } }
+  if (on('hydro.inundation')) { g.fillStyle = 'rgba(80,150,230,.45)'; g.strokeStyle = '#9fd0ff'; g.lineWidth = 1; for (let i = 0; i < N; i++) if (lakeId(i) || S.cur.flood[i]) { hexPath(i % W, (i / W) | 0, R0 - 1); g.fill(); if (S.cur.flood[i]) g.stroke(); } }
+  if (on('weather.wind')) { g.strokeStyle = '#f3f3f3'; g.lineWidth = 1; for (let y = 1; y < H; y += 3) for (let x = 1; x < W; x += 3) { const i = ri(x, y), [px, py] = hexC(x, y); arrow(px, py, S.cur.wa[i], 3 + S.cur.ws[i] * 8); lines += 3; } }
+  if (on('weather.storms')) { const s = storm(S.week), [px, py] = hexC(Math.round(s.x), Math.round(s.y)); g.strokeStyle = '#ff6a4d'; g.lineWidth = 2; g.beginPath(); g.arc(px, py, s.r * R0 * 1.2, 0, 7); g.stroke(); g.fillStyle = '#ff6a4d'; g.font = '11px Consolas'; g.fillText('storm #' + (1 + Math.floor(S.week / 26)), px + 6, py - s.r * R0 * 1.2 - 4); }
+  if (on('eco.herds')) { g.fillStyle = '#f0d070'; for (let k = 0; k < 9; k++) { const x = 8 + ((k * 7 + S.week) % (W - 16)), y = 6 + ((k * 11 + S.week * 2) % (H - 12)); if (!water[ri(x, y)]) { const [px, py] = hexC(x, y); g.beginPath(); g.arc(px, py, 3, 0, 7); g.fill(); } } }
+  if (on('sites')) for (const [sx, sy, k, c] of SITES) if (S.kinds[k]) { const [px, py] = hexC(sx, sy); g.fillStyle = c; g.beginPath(); g.arc(px, py, R0 * 0.55, 0, 7); g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1; g.stroke(); }
+  if (on('guarantee.evidence') && S.gopen) { if (S.val === 'fail') { g.strokeStyle = '#e07070'; g.lineWidth = 2; VIOL.forEach(([x, y]) => { hexPath(x, y, R0 - 0.5); g.stroke(); }); } else { g.strokeStyle = '#7fd18b'; g.lineWidth = 1; for (let k = 0; k < 12; k++) { const [px, py] = hexC(5 + (k % 6) * 11, 4 + ((k / 6) | 0) * 18); g.beginPath(); g.arc(px, py, 3, 0, 7); g.stroke(); } } }
+  if (on('selection.neighbours')) { g.fillStyle = '#ffffff'; g.font = '9px Consolas'; neighbours(ri(S.sel.x, S.sel.y)).forEach((j, k) => { const [px, py] = hexC(j % W, (j / W) | 0); g.fillText(String(k), px - 2.5, py + 3); }); }
+  g.globalAlpha = 1;
+  if (hover) { g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1; hexPath(hover.x, hover.y, R0 - 0.5); g.stroke(); }
+  g.strokeStyle = '#fff'; g.lineWidth = 2; hexPath(S.sel.x, S.sel.y, R0 - 0.3); g.stroke();
+  S.drops = lines > 1800 ? lines - 1800 : 0;
+  const hv = hover && !A.cat && !A.relief ? ` &middot; hover (${hover.x}, ${hover.y}) ${A.v(S.cur, ri(hover.x, hover.y)).toFixed(2)}` : hover ? ` &middot; hover (${hover.x}, ${hover.y})` : '';
+  $('hud').innerHTML = `${plain(A)} <span style="color:#5a6a7a">${A.id}</span> &middot; week ${S.week % 52 + 1} (${season(S.week)})${S.prev && a < 1 ? ' &middot; blending to this week ' + Math.round(a * 100) + '%' : ''}${S.shade && !A.relief ? ' &middot; terrain mix ' + S.shs.toFixed(2) : ''}${hv}<br><span style="color:#6b7a8a">camera: W A S D / arrows pan &middot; Q E / + - zoom &middot; Home reset &middot; wheel zoom &middot; click selects${$('hud').dataset.cam ? ' &middot; ' + $('hud').dataset.cam : ''}</span>`;
+  requestAnimationFrame(frame);
+}
+$('vlab').innerHTML = 'MOCKUP v4 &middot; HexWorld Viewer + per-system cards<br>[NEW] = added to host layout v2 &middot; sample data &middot; real layer ids';
+render(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

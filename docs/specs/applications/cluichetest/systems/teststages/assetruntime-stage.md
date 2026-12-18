@@ -219,7 +219,7 @@ def test_asset_concurrent_load_and_clean_reload(dia_client):
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
 | 0 | Create `assetruntime-stage.mockup.html` — 3 texture quads (red/green/blue) + JSON data card in world space, asset panel, reload snapshot, checkpoint panel, HUD | Visual sign-off before C++ | Done | sonnet | |
-| 1 | Add `JsonPassthroughHandler.h/.cpp` to `Dia/DiaAssetRuntime/Handlers/`; register with prefix `"json"` in `AssetServiceModule::EnsureHandlersRegistered()`; add to `DiaAssetRuntime.vcxproj` | `dia run googletest` passes (no regressions) | Todo | sonnet | Prerequisite for JSON asset in T-2 |
+| 1 | Add `JsonPassthroughHandler.h/.cpp` to `Dia/DiaAssetRuntime/Handlers/`; register with prefix `"json"` in `AssetServiceModule::EnsureHandlersRegistered()`; add to `DiaAssetRuntime.vcxproj` | `dia run googletest` passes (no regressions) | Todo | sonnet | Prerequisite for JSON asset in HexWorldEditor |
 | 2 | Create 4 test asset files (3×1×1 PNG textures + 1 JSON config) under `Cluiche/Assets/Stages/AssetRuntimeStage/assets/`; register all 4 in `assets.runtime.json` under stage `stage.asset_runtime_stage` | Assets resolve via `runtime.ResolveAssetPath()` | Todo | haiku | Minimal valid content |
 | 3 | Create `AssetRuntimeStageModule.h/.cpp` skeleton — `kTypeId`, `DIA_MODULE` macro, empty stubs | Compiles, module registered | Todo | haiku | |
 | 4 | Implement DoStart: increment `mEntryCount`; register 2 checkpoints; return `kReady` | Checkpoints registered | Todo | sonnet | No explicit RequestStageLoad — AssetServiceModule fires it |
@@ -234,8 +234,8 @@ def test_asset_concurrent_load_and_clean_reload(dia_client):
 
 ## Dependencies
 
-- T-1 (JsonPassthroughHandler) must complete before T-2 (JSON asset registration)
-- T-2 and T-3 can run in parallel after T-1
+- HexWorldInspector (JsonPassthroughHandler) must complete before HexWorldEditor (JSON asset registration)
+- HexWorldEditor and T-3 can run in parallel after HexWorldInspector
 - T-4, T-5, T-6, T-7 depend on T-3 (sequential — each builds on previous)
 - T-8, T-9, T-10, T-11 can run in parallel after T-7
 - T-12 requires T-8 through T-11 complete, plus **Infrastructure spec Tasks 1-6**

@@ -1,4 +1,3 @@
-import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, act, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -34,13 +33,17 @@ vi.mock("react-mosaic-component", () => ({
       </div>
     );
   },
-  MosaicWindow: ({ children, title, toolbarControls }: any) => {
+  MosaicWindow: ({ children, title, toolbarControls, renderToolbar }: any) => {
     const titleText = typeof title === "string" ? title : title?.props?.children ?? "";
     return (
       <div data-testid={`window-${titleText}`}>
         <div data-testid={`controls-${titleText}`}>
-          {title}
-          {toolbarControls}
+          {renderToolbar ? renderToolbar() : (
+            <>
+              {title}
+              {toolbarControls}
+            </>
+          )}
         </div>
         {children}
       </div>
@@ -272,8 +275,6 @@ describe("DockingManager – tab groups", () => {
     render(<DockingManager />);
     await waitFor(() => screen.getByText("Console"));
 
-    // find the × button next to Console tab
-    const tabDivs = document.querySelectorAll('[data-testid="tile-tabgroup\\:g2"] div > div > div');
     // Click the × on the Console tab
     const consoleCross = screen.getAllByTitle("Remove from group")[0];
     await userEvent.click(consoleCross);

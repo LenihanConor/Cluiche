@@ -2,7 +2,8 @@
 dia_chat_backends.py -- LLM backend implementations for DiaChatPlugin.
 
 Provides OllamaBackend, ClaudeBackend, and GeminiBackend, each implementing
-ILLMBackend from dia_chat.py.
+ILLMBackend from dia_chat.py, plus FakeBackend (editor automation only: selected
+through the DIA_CHAT_BACKEND=fake environment variable, see dia_chat.py).
 
 All third-party imports (anthropic, google.generativeai, httpx, requests) are
 deferred inside try/except ImportError so this file imports cleanly with only
@@ -304,7 +305,7 @@ class ClaudeBackend(ILLMBackend):
         Stream a chat completion from Anthropic Claude.
 
         Yields TokenChunk, ToolCall, Done, or Error events.
-        Maps DiaEditorAPI tool dicts to Anthropic's tool format.
+        Maps Editor Actions tool dicts to Anthropic's tool format.
         """
         try:
             import anthropic
@@ -552,6 +553,42 @@ class GeminiBackend(ILLMBackend):
 
 
 # ---------------------------------------------------------------------------
+# FakeBackend (editor automation only)
+# ---------------------------------------------------------------------------
+
+class FakeBackend(ILLMBackend):
+    """
+    Deterministic, instant, offline backend for the editor smoke journeys.
+
+    Streams the single reply "echo: <last user message>" and reports itself
+    available.  Never touches the network and needs no API key.  Only reachable
+    when dia_chat selects it (DIA_CHAT_BACKEND=fake) or create_backend("fake").
+    """
+
+    # dia_chat._check_backend_availability treats any non-Ollama backend as a
+    # cloud backend and demands a key; the fake needs none, so it carries a placeholder.
+    api_key = "fake"
+
+    def __init__(self, model="fake-model"):
+        self.model = model
+
+    def is_available(self):
+        return True
+
+    def list_models(self):
+        return [self.model]
+
+    def stream_chat(self, messages, tools):
+        last_user = ""
+        for msg in reversed(messages):
+            if msg.get("role") == "user":
+                last_user = msg.get("content", "")
+                break
+        yield TokenChunk("echo: {0}".format(last_user), False)
+        yield Done()
+
+
+# ---------------------------------------------------------------------------
 # Factory
 # ---------------------------------------------------------------------------
 
@@ -562,7 +599,7 @@ def create_backend(name, model=None, **kwargs):
     Parameters
     ----------
     name : str
-        One of "ollama", "claude", "gemini".
+        One of "ollama", "claude", "gemini", "fake" (automation only).
     model : str or None
         Model name override. Falls back to backend-specific defaults.
     **kwargs
@@ -598,6 +635,9 @@ def create_backend(name, model=None, **kwargs):
             kwargs.setdefault("model", "gemini-1.5-flash")
         return GeminiBackend(**kwargs)
 
+    if name == "fake":
+        return FakeBackend(model=model or "fake-model")
+
     raise ValueError(
-        "Unknown backend '{0}'. Expected one of: ollama, claude, gemini.".format(name)
+        "Unknown backend '{0}'. Expected one of: ollama, claude, gemini, fake.".format(name)
     )

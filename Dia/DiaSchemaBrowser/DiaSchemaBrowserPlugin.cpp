@@ -2,6 +2,11 @@
 #include <DiaEditor/Plugin/EditorPluginRegistrationMacros.h>
 #include <DiaEditor/Plugin/EditorPluginContext.h>
 #include <DiaEditor/UI/WebUIBridge.h>
+#include <DiaEditor/Plugin/PluginServiceLocator.h>
+#include <DiaEditor/EditorActions/EditorActionRegistryService.h>
+#include <DiaEditor/EditorActions/EditorActionRegistry.h>
+#include <DiaEditor/EditorActions/EditorActionDescriptor.h>
+#include <DiaAPI/CommandRegistry/CommandRegistry.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaCore/CRC/StringCRC.h>
 
@@ -71,19 +76,74 @@ namespace Dia
 	namespace SchemaBrowser
 	{
 		static const Dia::Core::StringCRC kCmdScan("schema.scan");
+		static const Dia::Core::StringCRC kCmdSelect("schema.select");
 
 		void DiaSchemaBrowserPlugin::OnLoad(const Dia::Editor::EditorPluginContext& context)
 		{
 			DIA_LOG_INFO("Editor", "DiaSchemaBrowserPlugin: OnLoad");
 			mBridge = context.mBridge;
+			mServices = context.mServices;
+			{
+				std::lock_guard<std::mutex> lock(mStateMutex);
+				mSelectedId.clear();
+				mLastMessageCount = 0;
+			}
 			mRepoRoot[0] = '\0';
 			ResolveRepoRoot();
 			RegisterRequestHandlers();
+			RegisterGetStateAction();
+		}
+
+		// <prefix>.get_state (read-only): the minimum the F7 smoke journey asserts.
+		void DiaSchemaBrowserPlugin::RegisterGetStateAction()
+		{
+			if (mServices == nullptr)
+				return;
+			Dia::Editor::EditorActionRegistryService* regSvc =
+				mServices->GetService<Dia::Editor::EditorActionRegistryService>();
+			if (regSvc == nullptr || regSvc->GetRegistry() == nullptr)
+				return;
+
+			Dia::Editor::EditorActionDescriptor getState;
+			getState.name = Dia::Core::StringCRC("schema_browser.get_state");
+			getState.meta.description = "Returns { loaded, selected, message_count } for the Schema Browser: the message type selected in the UI and the count from the last scan. Read-only; used by the editor smoke journey.";
+			getState.meta.category = "schema_browser";
+			getState.meta.owner = "DiaSchemaBrowserPlugin";
+			getState.meta.effect = Dia::API::CommandEffect::kObserve;
+			getState.dispatchThread = Dia::Editor::DispatchThread::kCallerThread;
+			getState.handler = [this](const Json::Value& /*data*/) -> Json::Value
+			{
+				std::lock_guard<std::mutex> lock(mStateMutex);
+				Json::Value result;
+				result["loaded"] = true;
+				result["selected"] = mSelectedId;
+				result["message_count"] = mLastMessageCount;
+				return result;
+			};
+			regSvc->GetRegistry()->RegisterAction(getState);
+		}
+
+		void DiaSchemaBrowserPlugin::DeregisterActions()
+		{
+			if (mServices == nullptr)
+				return;
+			Dia::Editor::EditorActionRegistryService* regSvc =
+				mServices->GetService<Dia::Editor::EditorActionRegistryService>();
+			if (regSvc != nullptr && regSvc->GetRegistry() != nullptr)
+				regSvc->GetRegistry()->DeregisterActionsForOwner(Dia::Core::StringCRC("DiaSchemaBrowserPlugin"));
 		}
 
 		void DiaSchemaBrowserPlugin::OnUnload()
 		{
 			DIA_LOG_INFO("Editor", "DiaSchemaBrowserPlugin: OnUnload");
+			DeregisterActions();
+			if (mBridge != nullptr)
+			{
+				// The handlers capture this; leaving them registered would call into a destroyed plug-in on reload.
+				mBridge->UnregisterRequestHandler(kCmdScan);
+				mBridge->UnregisterRequestHandler(kCmdSelect);
+			}
+			mServices = nullptr;
 			mBridge = nullptr;
 		}
 
@@ -217,9 +277,23 @@ namespace Dia
 				[this](const Json::Value& /*data*/) -> Json::Value
 				{
 					Json::Value result = BuildScanResult();
+					{
+						std::lock_guard<std::mutex> lock(mStateMutex);
+						mLastMessageCount = result["messageCount"].asInt();
+					}
 					DIA_LOG_INFO("Editor",
 						"DiaSchemaBrowserPlugin: scan found %d file(s), %d message(s)",
 						result["fileCount"].asInt(), result["messageCount"].asInt());
+					return result;
+				});
+
+			mBridge->RegisterRequestHandler(kCmdSelect,
+				[this](const Json::Value& data) -> Json::Value
+				{
+					std::lock_guard<std::mutex> lock(mStateMutex);
+					mSelectedId = data.isMember("id") ? data["id"].asString() : std::string();
+					Json::Value result;
+					result["ok"] = true;
 					return result;
 				});
 		}

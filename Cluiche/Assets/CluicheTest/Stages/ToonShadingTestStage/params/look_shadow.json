@@ -1,0 +1,9 @@
+{
+  "format": "dia.toon_shadow_params",
+  "version": 1,
+  "shadow.colourR": 0.45,
+  "shadow.colourG": 0.52,
+  "shadow.colourB": 0.75,
+  "shadow.tint": 0.6,
+  "shadow.lift": 0.3
+}

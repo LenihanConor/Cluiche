@@ -5,14 +5,15 @@
 #include <DiaEditor/UI/WebUIBridge.h>
 #include <DiaEditor/AppEditor/AppEditorController.h>
 #include <DiaEditor/LiveConnection/GameConnectionManager.h>
-#include <DiaEditor/EditorAPI/EditorActionDescriptor.h>
-#include <DiaEditor/EditorAPI/EditorActionRegistryService.h>
+#include <DiaEditor/EditorActions/EditorActionDescriptor.h>
+#include <DiaEditor/EditorActions/EditorActionRegistryService.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Trace/DiaTrace.h>
 #include <DiaCore/Json/external/json/json.h>
 #include <DiaApplicationFlowEditor/V2/ManifestLoader.h>
 #include <DiaApplicationFlowEditor/V2/ManifestSaver.h>
 #include <DiaApplicationFlowEditor/V2/ManifestValidator.h>
+#include <DiaApplicationFlowEditor/V2/RiskAssessor.h>
 #include <DiaApplicationFlowEditor/V2/Commands/PUCommands.h>
 #include <DiaApplicationFlowEditor/V2/Commands/ModuleCommands.h>
 #include <DiaApplicationFlowEditor/V2/Commands/StageCommands.h>
@@ -23,6 +24,14 @@
 #include <windows.h>
 
 namespace Dia { namespace Editor {
+
+    // Returns a pointer into the request's own storage. Json::Value::get() returns a
+    // temporary by value, so `data.get(k, "").asCString()` dangles at end of statement.
+    static const char* RequestString(const Json::Value& data, const char* key, const char* fallback)
+    {
+        const Json::Value& v = data[key];   // const operator[]: null value when absent, no insert
+        return v.isString() ? v.asCString() : fallback;
+    }
 
     static const char* OverflowPolicyToString(Dia::ApplicationFlow::OverflowPolicy policy)
     {
@@ -142,16 +151,14 @@ namespace Dia { namespace Editor {
 
     static const Dia::Core::StringCRC kReqManifestLoad("manifest.load");
     static const Dia::Core::StringCRC kReqManifestSave("manifest.save");
-    static const Dia::Core::StringCRC kReqManifestGetState("manifest.getState");
-    static const Dia::Core::StringCRC kReqManifestApplyCommand("manifest.applyCommand");
+    static const Dia::Core::StringCRC kReqManifestGetState("manifest.get_state");
+    static const Dia::Core::StringCRC kReqManifestApplyCommand("manifest.apply_command");
     static const Dia::Core::StringCRC kReqHistoryUndo("history.undo");
     static const Dia::Core::StringCRC kReqHistoryRedo("history.redo");
-    static const Dia::Core::StringCRC kReqHistoryGetState("history.getState");
+    static const Dia::Core::StringCRC kReqHistoryGetState("history.get_state");
     static const Dia::Core::StringCRC kReqValidationRun("validation.run");
     static const Dia::Core::StringCRC kReqTypesGet("types.get");
     static const Dia::Core::StringCRC kReqTypesRefresh("types.refresh");
-    static const Dia::Core::StringCRC kReqRiskCheck("risk.check");
-    static const Dia::Core::StringCRC kReqRiskConfirm("risk.confirm");
 
     DiaApplicationFlowEditorPlugin::DiaApplicationFlowEditorPlugin()
         : EditorPluginBase({
@@ -211,8 +218,6 @@ namespace Dia { namespace Editor {
         RegisterHandler(kReqValidationRun,        [this](const Json::Value& d) { return HandleValidationRun(d); });
         RegisterHandler(kReqTypesGet,             [this](const Json::Value& d) { return HandleTypesGet(d); });
         RegisterHandler(kReqTypesRefresh,         [this](const Json::Value& d) { return HandleTypesRefresh(d); });
-        RegisterHandler(kReqRiskCheck,            [this](const Json::Value& d) { return HandleRiskCheck(d); });
-        RegisterHandler(kReqRiskConfirm,          [this](const Json::Value& d) { return HandleRiskConfirm(d); });
 
         DualRegisterActions();
 
@@ -409,7 +414,7 @@ namespace Dia { namespace Editor {
     {
         Json::Value result;
 
-        DIA_LOG_INFO("Editor", "AppFlowEditor: manifest.getState called, hasManifest=%d pendingPath='%s'",
+        DIA_LOG_INFO("Editor", "AppFlowEditor: manifest.get_state called, hasManifest=%d pendingPath='%s'",
             (int)mEditorState.hasManifest,
             mPendingManifestPath.IsEmpty() ? "<none>" : mPendingManifestPath.AsCStr());
 
@@ -427,7 +432,7 @@ namespace Dia { namespace Editor {
         {
             result["ok"]    = false;
             result["error"] = "no manifest loaded";
-            DIA_LOG_INFO("Editor", "AppFlowEditor: manifest.getState — still no manifest after retry");
+            DIA_LOG_INFO("Editor", "AppFlowEditor: manifest.get_state — still no manifest after retry");
             return result;
         }
 
@@ -467,73 +472,73 @@ namespace Dia { namespace Editor {
         // ----- Processing Unit commands -----
         if (cmdType == "AddPU")
         {
-            const char* idStr = data.get("instanceId", "").asCString();
+            const char* idStr = RequestString(data, "instanceId", "");
             const float freq  = data.get("frequencyHz", 30.0f).asFloat();
             const bool thread = data.get("dedicatedThread", false).asBool();
             cmd = new AddPUCommand(Dia::Core::StringCRC(idStr), freq, thread);
         }
         else if (cmdType == "RemovePU")
         {
-            const char* idStr = data.get("instanceId", "").asCString();
+            const char* idStr = RequestString(data, "instanceId", "");
             cmd = new RemovePUCommand(Dia::Core::StringCRC(idStr));
         }
         else if (cmdType == "SetPUFrequency")
         {
-            const char* idStr = data.get("instanceId", "").asCString();
+            const char* idStr = RequestString(data, "instanceId", "");
             const float freq  = data.get("frequencyHz", 30.0f).asFloat();
             cmd = new SetPUFrequencyCommand(Dia::Core::StringCRC(idStr), freq);
         }
         else if (cmdType == "SetPUThread")
         {
-            const char* idStr = data.get("instanceId", "").asCString();
+            const char* idStr = RequestString(data, "instanceId", "");
             const bool thread = data.get("dedicatedThread", false).asBool();
             cmd = new SetPUThreadCommand(Dia::Core::StringCRC(idStr), thread);
         }
         else if (cmdType == "ReorderPU")
         {
-            const char* idStr = data.get("instanceId", "").asCString();
+            const char* idStr = RequestString(data, "instanceId", "");
             const int newIdx  = data.get("newIndex", 0).asInt();
             cmd = new ReorderPUCommand(Dia::Core::StringCRC(idStr), newIdx);
         }
         // ----- Module commands -----
         else if (cmdType == "AddModule")
         {
-            const char* puId    = data.get("puId", "").asCString();
-            const char* instStr = data.get("instanceId", "").asCString();
-            const char* typeStr = data.get("typeId", "").asCString();
+            const char* puId    = RequestString(data, "puId", "");
+            const char* instStr = RequestString(data, "instanceId", "");
+            const char* typeStr = RequestString(data, "typeId", "");
             cmd = new AddModuleCommand(Dia::Core::StringCRC(puId),
                                        Dia::Core::StringCRC(instStr),
                                        Dia::Core::StringCRC(typeStr));
         }
         else if (cmdType == "RemoveModule")
         {
-            const char* puId    = data.get("puId", "").asCString();
-            const char* instStr = data.get("instanceId", "").asCString();
+            const char* puId    = RequestString(data, "puId", "");
+            const char* instStr = RequestString(data, "instanceId", "");
             cmd = new RemoveModuleCommand(Dia::Core::StringCRC(puId),
                                           Dia::Core::StringCRC(instStr));
         }
         else if (cmdType == "AddModuleDep")
         {
-            const char* puId    = data.get("puId", "").asCString();
-            const char* modStr  = data.get("instanceId", "").asCString();
-            const char* depStr  = data.get("dependency", "").asCString();
+            const char* puId    = RequestString(data, "puId", "");
+            const char* modStr  = RequestString(data, "instanceId", "");
+            const char* depStr  = RequestString(data, "dependency", "");
             cmd = new AddModuleDepCommand(Dia::Core::StringCRC(puId),
                                           Dia::Core::StringCRC(modStr),
                                           Dia::Core::StringCRC(depStr));
         }
         else if (cmdType == "RemoveModuleDep")
         {
-            const char* puId    = data.get("puId", "").asCString();
-            const char* modStr  = data.get("instanceId", "").asCString();
-            const char* depStr  = data.get("dependency", "").asCString();
+            const char* puId    = RequestString(data, "puId", "");
+            const char* modStr  = RequestString(data, "instanceId", "");
+            const char* depStr  = RequestString(data, "dependency", "");
             cmd = new RemoveModuleDepCommand(Dia::Core::StringCRC(puId),
                                              Dia::Core::StringCRC(modStr),
                                              Dia::Core::StringCRC(depStr));
         }
         else if (cmdType == "SetModuleStages")
         {
-            const char* puId    = data.get("puId", "").asCString();
-            const char* modStr  = data.get("instanceId", "").asCString();
+            const char* puId    = RequestString(data, "puId", "");
+            const char* modStr  = RequestString(data, "instanceId", "");
             const Json::Value& stagesArr = data["stages"];
             const unsigned int count = stagesArr.isArray() ? stagesArr.size() : 0u;
             Dia::Core::StringCRC stageIds[64];
@@ -549,26 +554,26 @@ namespace Dia { namespace Editor {
         }
         else if (cmdType == "SetModuleStartTimeout")
         {
-            const char* puId    = data.get("puId", "").asCString();
-            const char* modStr  = data.get("instanceId", "").asCString();
+            const char* puId    = RequestString(data, "puId", "");
+            const char* modStr  = RequestString(data, "instanceId", "");
             const float v       = data.get("startTimeoutMs", 0.0f).asFloat();
             cmd = new SetModuleStartTimeoutCommand(Dia::Core::StringCRC(puId),
                                                    Dia::Core::StringCRC(modStr), v);
         }
         else if (cmdType == "SetModuleStopTimeout")
         {
-            const char* puId    = data.get("puId", "").asCString();
-            const char* modStr  = data.get("instanceId", "").asCString();
+            const char* puId    = RequestString(data, "puId", "");
+            const char* modStr  = RequestString(data, "instanceId", "");
             const float v       = data.get("stopTimeoutMs", 0.0f).asFloat();
             cmd = new SetModuleStopTimeoutCommand(Dia::Core::StringCRC(puId),
                                                   Dia::Core::StringCRC(modStr), v);
         }
         else if (cmdType == "AddModuleChannel")
         {
-            const char* puId   = data.get("puId", "").asCString();
-            const char* modStr = data.get("instanceId", "").asCString();
-            const char* sStr   = data.get("streamId", "").asCString();
-            const char* role   = data.get("role", "reads").asCString();
+            const char* puId   = RequestString(data, "puId", "");
+            const char* modStr = RequestString(data, "instanceId", "");
+            const char* sStr   = RequestString(data, "streamId", "");
+            const char* role   = RequestString(data, "role", "reads");
             cmd = new AddModuleChannelCommand(Dia::Core::StringCRC(puId),
                                               Dia::Core::StringCRC(modStr),
                                               Dia::Core::StringCRC(sStr),
@@ -576,10 +581,10 @@ namespace Dia { namespace Editor {
         }
         else if (cmdType == "RemoveModuleChannel")
         {
-            const char* puId   = data.get("puId", "").asCString();
-            const char* modStr = data.get("instanceId", "").asCString();
-            const char* sStr   = data.get("streamId", "").asCString();
-            const char* role   = data.get("role", "reads").asCString();
+            const char* puId   = RequestString(data, "puId", "");
+            const char* modStr = RequestString(data, "instanceId", "");
+            const char* sStr   = RequestString(data, "streamId", "");
+            const char* role   = RequestString(data, "role", "reads");
             cmd = new RemoveModuleChannelCommand(Dia::Core::StringCRC(puId),
                                                  Dia::Core::StringCRC(modStr),
                                                  Dia::Core::StringCRC(sStr),
@@ -588,118 +593,118 @@ namespace Dia { namespace Editor {
         // ----- Stage commands -----
         else if (cmdType == "AddStage")
         {
-            const char* nameStr = data.get("name", "").asCString();
-            const char* mp      = data.get("manifestPath", "").asCString();
+            const char* nameStr = RequestString(data, "name", "");
+            const char* mp      = RequestString(data, "manifestPath", "");
             cmd = new AddStageCommand(Dia::Core::StringCRC(nameStr), mp);
         }
         else if (cmdType == "RemoveStage")
         {
-            const char* nameStr = data.get("name", "").asCString();
+            const char* nameStr = RequestString(data, "name", "");
             cmd = new RemoveStageCommand(Dia::Core::StringCRC(nameStr));
         }
         else if (cmdType == "RenameStage")
         {
-            const char* oldStr  = data.get("oldName", "").asCString();
-            const char* newStr  = data.get("newName", "").asCString();
+            const char* oldStr  = RequestString(data, "oldName", "");
+            const char* newStr  = RequestString(data, "newName", "");
             cmd = new RenameStageCommand(Dia::Core::StringCRC(oldStr),
                                          Dia::Core::StringCRC(newStr));
         }
         else if (cmdType == "SetStageTrigger")
         {
-            const char* nameStr = data.get("name", "").asCString();
+            const char* nameStr = RequestString(data, "name", "");
             const bool isAuto   = data.get("isAuto", false).asBool();
             cmd = new SetStageTriggerCommand(Dia::Core::StringCRC(nameStr), isAuto);
         }
         else if (cmdType == "AddStageTransition")
         {
-            const char* stageStr  = data.get("name", "").asCString();
-            const char* targetStr = data.get("target", "").asCString();
+            const char* stageStr  = RequestString(data, "name", "");
+            const char* targetStr = RequestString(data, "target", "");
             cmd = new AddStageTransitionCommand(Dia::Core::StringCRC(stageStr),
                                                 Dia::Core::StringCRC(targetStr));
         }
         else if (cmdType == "RemoveStageTransition")
         {
-            const char* stageStr  = data.get("name", "").asCString();
-            const char* targetStr = data.get("target", "").asCString();
+            const char* stageStr  = RequestString(data, "name", "");
+            const char* targetStr = RequestString(data, "target", "");
             cmd = new RemoveStageTransitionCommand(Dia::Core::StringCRC(stageStr),
                                                    Dia::Core::StringCRC(targetStr));
         }
         else if (cmdType == "SetInitialStage")
         {
-            const char* nameStr = data.get("name", "").asCString();
+            const char* nameStr = RequestString(data, "name", "");
             cmd = new SetInitialStageCommand(Dia::Core::StringCRC(nameStr));
         }
         else if (cmdType == "ReorderStage")
         {
-            const char* nameStr = data.get("name", "").asCString();
+            const char* nameStr = RequestString(data, "name", "");
             const int newIdx    = data.get("newIndex", 0).asInt();
             cmd = new ReorderStageCommand(Dia::Core::StringCRC(nameStr), newIdx);
         }
         // ----- Stream commands -----
         else if (cmdType == "AddStream")
         {
-            const char* idStr   = data.get("id", "").asCString();
-            const char* kindStr = data.get("kind", "").asCString();
-            const char* plStr   = data.get("payloadType", "").asCString();
+            const char* idStr   = RequestString(data, "id", "");
+            const char* kindStr = RequestString(data, "kind", "");
+            const char* plStr   = RequestString(data, "payloadType", "");
             cmd = new AddStreamCommand(idStr,
                                        Dia::Core::StringCRC(kindStr),
                                        Dia::Core::StringCRC(plStr));
         }
         else if (cmdType == "RemoveStream")
         {
-            const char* idStr = data.get("streamId", data.get("id", "").asCString()).asCString();
+            const char* idStr = RequestString(data, "streamId", RequestString(data, "id", ""));
             cmd = new RemoveStreamCommand(Dia::Core::StringCRC(idStr));
         }
         else if (cmdType == "SetStreamKind")
         {
-            const char* idStr = data.get("streamId", "").asCString();
-            const char* vStr  = data.get("value", "").asCString();
+            const char* idStr = RequestString(data, "streamId", "");
+            const char* vStr  = RequestString(data, "value", "");
             cmd = new SetStreamKindCommand(Dia::Core::StringCRC(idStr),
                                            Dia::Core::StringCRC(vStr));
         }
         else if (cmdType == "SetStreamPayload" || cmdType == "SetStreamPayloadType")
         {
-            const char* idStr = data.get("streamId", "").asCString();
-            const char* vStr  = data.get("value", "").asCString();
+            const char* idStr = RequestString(data, "streamId", "");
+            const char* vStr  = RequestString(data, "value", "");
             cmd = new SetStreamPayloadCommand(Dia::Core::StringCRC(idStr),
                                               Dia::Core::StringCRC(vStr));
         }
         else if (cmdType == "SetStreamFromPU")
         {
-            const char* idStr = data.get("streamId", "").asCString();
-            const char* vStr  = data.get("value", "").asCString();
+            const char* idStr = RequestString(data, "streamId", "");
+            const char* vStr  = RequestString(data, "value", "");
             cmd = new SetStreamFromPUCommand(Dia::Core::StringCRC(idStr),
                                              Dia::Core::StringCRC(vStr));
         }
         else if (cmdType == "SetStreamToPU")
         {
-            const char* idStr = data.get("streamId", "").asCString();
-            const char* vStr  = data.get("value", "").asCString();
+            const char* idStr = RequestString(data, "streamId", "");
+            const char* vStr  = RequestString(data, "value", "");
             cmd = new SetStreamToPUCommand(Dia::Core::StringCRC(idStr),
                                            Dia::Core::StringCRC(vStr));
         }
         else if (cmdType == "SetStreamCapacity")
         {
-            const char* idStr = data.get("streamId", "").asCString();
+            const char* idStr = RequestString(data, "streamId", "");
             const unsigned int v = data.get("value", 0u).asUInt();
             cmd = new SetStreamCapacityCommand(Dia::Core::StringCRC(idStr), v);
         }
         else if (cmdType == "SetStreamMaxReaders")
         {
-            const char* idStr = data.get("streamId", "").asCString();
+            const char* idStr = RequestString(data, "streamId", "");
             const unsigned int v = data.get("value", 0u).asUInt();
             cmd = new SetStreamMaxReadersCommand(Dia::Core::StringCRC(idStr), v);
         }
         else if (cmdType == "SetStreamOverflow")
         {
-            const char* idStr = data.get("streamId", "").asCString();
-            const char* vStr  = data.get("value", "drop-oldest").asCString();
+            const char* idStr = RequestString(data, "streamId", "");
+            const char* vStr  = RequestString(data, "value", "drop-oldest");
             const OverflowPolicy p = ParseOverflowPolicy(Dia::Core::StringCRC(vStr));
             cmd = new SetStreamOverflowCommand(Dia::Core::StringCRC(idStr), p);
         }
         else if (cmdType == "SetStreamMultiWriter")
         {
-            const char* idStr = data.get("streamId", "").asCString();
+            const char* idStr = RequestString(data, "streamId", "");
             const bool v      = data.get("value", false).asBool();
             cmd = new SetStreamMultiWriterCommand(Dia::Core::StringCRC(idStr), v);
         }
@@ -718,7 +723,7 @@ namespace Dia { namespace Editor {
             return result;
         }
 
-        DIA_LOG_INFO("Editor", "AppFlowEditor: applyCommand %s", cmdType.c_str());
+        DIA_LOG_INFO("Editor", "AppFlowEditor: apply_command %s", cmdType.c_str());
         if (mMetricCommandsTotal) mMetricCommandsTotal->Inc();
         mCommandHistory.Execute(cmd, mEditorState);
         mEditorState.isDirty = !mCommandHistory.IsAtSavePoint();
@@ -976,58 +981,6 @@ namespace Dia { namespace Editor {
         return HandleTypesGet(data);
     }
 
-    Json::Value DiaApplicationFlowEditorPlugin::HandleRiskCheck(const Json::Value& data)
-    {
-        Json::Value result;
-        result["ok"] = true;
-
-        if (mGameConnection == nullptr || !mGameConnection->IsConnected())
-        {
-            result["hasRisk"] = false;
-            return result;
-        }
-
-        static const char* const kRiskyCommands[] = {
-            "RemovePU", "RemoveModule",
-            "SetStreamCapacity", "SetStreamMaxReaders",
-            "SetPUFrequency", "RemoveStage"
-        };
-        static const char* const kRiskyDescriptions[] = {
-            "Removing a processing unit while live may crash the runtime.",
-            "Removing a module while live may crash the runtime.",
-            "Changing stream capacity while live will cause a runtime reconfiguration.",
-            "Changing stream max readers while live will cause a runtime reconfiguration.",
-            "Changing PU frequency while live will affect timing of the running simulation.",
-            "Removing a stage while live may leave the runtime in an inconsistent state."
-        };
-        static const unsigned int kRiskyCount =
-            sizeof(kRiskyCommands) / sizeof(kRiskyCommands[0]);
-
-        const std::string cmdType = data.isMember("commandType")
-                                    ? data["commandType"].asString() : "";
-
-        for (unsigned int i = 0; i < kRiskyCount; ++i)
-        {
-            if (cmdType == kRiskyCommands[i])
-            {
-                result["hasRisk"]     = true;
-                result["condition"]   = kRiskyCommands[i];
-                result["description"] = kRiskyDescriptions[i];
-                return result;
-            }
-        }
-
-        result["hasRisk"] = false;
-        return result;
-    }
-
-    Json::Value DiaApplicationFlowEditorPlugin::HandleRiskConfirm(const Json::Value& /*data*/)
-    {
-        Json::Value result;
-        result["ok"] = true;
-        return result;
-    }
-
     void DiaApplicationFlowEditorPlugin::OnNavigate(const Dia::Core::StringCRC& instanceId)
     {
         DIA_LOG_INFO("Editor", "DiaApplicationFlowEditorPlugin::OnNavigate: instanceId='%s'", instanceId.AsChar());
@@ -1053,7 +1006,7 @@ namespace Dia { namespace Editor {
         DIA_LOG_INFO("Editor", "DiaApplicationFlowEditorPlugin::OnNavigate: navigating to stage '%s'", stageName);
 
         // Route through AppEditorController so the navigate call is observable, testable,
-        // and callable via the DiaEditorAPI Python interface without duplication.
+        // and callable via the Editor Actions Python interface without duplication.
         if (GetServices() != nullptr)
         {
             Dia::Editor::AppEditorController* ctrl =
@@ -1082,13 +1035,15 @@ namespace Dia { namespace Editor {
 
         // Helper lambda to register a single action descriptor (no params)
         auto reg = [&](const char* name, const char* description, const char* category,
+                       Dia::API::CommandEffect effect,
                        Dia::Editor::ActionHandler handler)
         {
             Dia::Editor::EditorActionDescriptor d;
             d.name           = Dia::Core::StringCRC(name);
-            d.description    = description;
-            d.category       = category;
-            d.owner          = "DiaApplicationFlowEditorPlugin";
+            d.meta.description = description;
+            d.meta.category    = category;
+            d.meta.owner       = "DiaApplicationFlowEditorPlugin";
+            d.meta.effect      = effect;
             d.dispatchThread = Dia::Editor::DispatchThread::kMainThread;
             d.handler        = std::move(handler);
             api->RegisterAction(d);
@@ -1096,37 +1051,44 @@ namespace Dia { namespace Editor {
 
         // Helper lambda to register an action descriptor with params
         auto regP = [&](const char* name, const char* description, const char* category,
+                        Dia::API::CommandEffect effect,
                         Dia::Editor::ActionHandler handler,
-                        const Dia::Editor::EditorActionParam* paramArr, unsigned int paramCount)
+                        const Dia::Editor::EditorActionParam* paramArr, unsigned int paramCount,
+                        Dia::API::CommandRiskCheck riskCheck = Dia::API::CommandRiskCheck())
         {
             Dia::Editor::EditorActionDescriptor d;
             d.name           = Dia::Core::StringCRC(name);
-            d.description    = description;
-            d.category       = category;
-            d.owner          = "DiaApplicationFlowEditorPlugin";
+            d.meta.description = description;
+            d.meta.category    = category;
+            d.meta.owner       = "DiaApplicationFlowEditorPlugin";
+            d.meta.effect      = effect;
             d.dispatchThread = Dia::Editor::DispatchThread::kMainThread;
             d.handler        = std::move(handler);
-            for (unsigned int i = 0; i < paramCount; ++i)
-                d.params.params.Add(paramArr[i]);
+            d.meta.params     = paramArr;
+            d.meta.paramCount = paramCount;
+            d.riskCheck       = std::move(riskCheck);
             api->RegisterAction(d);
         };
 
-        // 1. manifest.getState
-        reg("manifest.getState",
+        // 1. manifest.get_state
+        reg("manifest.get_state",
             "Returns the full current manifest state: file path, dirty flag, and the complete manifest structure (stages, processingUnits, streams, initialStage, version). If no manifest is loaded but a pending path exists (set during project open), retries the load before responding. Use this to read the manifest after load or after applying commands.",
             "manifest",
+            Dia::API::CommandEffect::kObserve,
             [this](const Json::Value& d) -> Json::Value { return HandleManifestGetState(d); });
 
-        // 2. history.getState
-        reg("history.getState",
+        // 2. history.get_state
+        reg("history.get_state",
             "Returns the current command history state without modifying it. Use before calling history.undo or history.redo to check whether those operations are available.",
             "history",
+            Dia::API::CommandEffect::kObserve,
             [this](const Json::Value& d) -> Json::Value { return HandleHistoryGetState(d); });
 
         // 3. types.get
         reg("types.get",
-            "Returns the list of all known module types and processing unit types available to be added to the manifest. Each entry has a typeId and a description. Use typeId values with manifest.applyCommand AddModule and AddPU commands. Types are loaded from registeredtypes.diaschema at plugin load time.",
+            "Returns the list of all known module types and processing unit types available to be added to the manifest. Each entry has a typeId and a description. Use typeId values with manifest.apply_command AddModule and AddPU commands. Types are loaded from registeredtypes.diaschema at plugin load time.",
             "types",
+            Dia::API::CommandEffect::kObserve,
             [this](const Json::Value& d) -> Json::Value { return HandleTypesGet(d); });
 
         // 4. manifest.load
@@ -1137,8 +1099,9 @@ namespace Dia { namespace Editor {
             params[0].required    = true;
             params[0].description = "Absolute path to the .diaapp manifest file to load.";
             regP("manifest.load",
-                "Loads a .diaapp manifest from disk into the editor. Parses the file, populates the in-memory manifest state, resets the command history, and starts the file watcher. Call this before any manifest.applyCommand or manifest.save calls. Returns ok=false with an error string if the file is missing, malformed, or fails schema validation.",
+                "Loads a .diaapp manifest from disk into the editor. Parses the file, populates the in-memory manifest state, resets the command history, and starts the file watcher. Call this before any manifest.apply_command or manifest.save calls. Returns ok=false with an error string if the file is missing, malformed, or fails schema validation.",
                 "manifest",
+                Dia::API::CommandEffect::kControl,
                 [this](const Json::Value& d) -> Json::Value { return HandleManifestLoad(d); },
                 params, 1);
         }
@@ -1147,53 +1110,57 @@ namespace Dia { namespace Editor {
         reg("manifest.save",
             "Saves the current in-memory manifest state to disk. Runs validation first — if there are any validation errors, the save is blocked and the errors are returned. Clears the dirty flag and resets the command history save point on success. No-op if no manifest is loaded.",
             "manifest",
+            Dia::API::CommandEffect::kControl,
             [this](const Json::Value& d) -> Json::Value { return HandleManifestSave(d); });
 
-        // 6. manifest.applyCommand
+        // 6. manifest.apply_command
         {
             Dia::Editor::EditorActionParam params[1];
             params[0].name        = "commandType";
             params[0].type        = "string";
             params[0].required    = true;
             params[0].description = "Command type string — see description for full list.";
-            regP("manifest.applyCommand",
-                "Executes a structural edit command against the loaded manifest and pushes the updated state to the UI. All commands are undoable via history.undo. Returns ok=true with updated canUndo/canRedo/isDirty flags on success. Use types.get to enumerate valid typeId values for AddModule/AddPU. Use risk.check before risky commands when the editor is live-connected to a running game. Supported commandTypes: AddPU, RemovePU, SetPUFrequency, SetPUThread, ReorderPU, AddModule, RemoveModule, AddModuleDep, RemoveModuleDep, SetModuleStages, SetModuleStartTimeout, SetModuleStopTimeout, AddModuleChannel, RemoveModuleChannel, AddStage, RemoveStage, RenameStage, SetStageTrigger, AddStageTransition, RemoveStageTransition, SetInitialStage, ReorderStage, AddStream, RemoveStream, SetStreamKind, SetStreamPayloadType, SetStreamFromPU, SetStreamToPU, SetStreamCapacity, SetStreamMaxReaders, SetStreamOverflow, SetStreamMultiWriter.",
+            Dia::API::CommandRiskCheck applyRisk = [this](const Json::Value& p) -> Dia::API::CommandRisk
+            {
+                Dia::API::CommandRisk risk;
+                if (!p.isObject() || !p.isMember("commandType") || !p["commandType"].isString())
+                    return risk;
+                const bool live = (mGameConnection != nullptr && mGameConnection->IsConnected());
+                const std::string cmdType = p["commandType"].asString();
+                const Dia::ApplicationFlow::Editor::RiskReport report =
+                    Dia::ApplicationFlow::Editor::RiskAssessor::AssessType(cmdType.c_str(), live);
+                risk.risky = report.HasRisk();
+                snprintf(risk.description, sizeof(risk.description), "%s", report.description);
+                return risk;
+            };
+            regP("manifest.apply_command",
+                "Executes a structural edit command against the loaded manifest and pushes the updated state to the UI. All commands are undoable via history.undo. Returns ok=true with updated canUndo/canRedo/isDirty flags on success. Use types.get to enumerate valid typeId values for AddModule/AddPU. Before risky commands while the editor is live-connected to a running game, call actions.check_risk with action=manifest.apply_command and params containing commandType. Supported commandTypes: AddPU, RemovePU, SetPUFrequency, SetPUThread, ReorderPU, AddModule, RemoveModule, AddModuleDep, RemoveModuleDep, SetModuleStages, SetModuleStartTimeout, SetModuleStopTimeout, AddModuleChannel, RemoveModuleChannel, AddStage, RemoveStage, RenameStage, SetStageTrigger, AddStageTransition, RemoveStageTransition, SetInitialStage, ReorderStage, AddStream, RemoveStream, SetStreamKind, SetStreamPayloadType, SetStreamFromPU, SetStreamToPU, SetStreamCapacity, SetStreamMaxReaders, SetStreamOverflow, SetStreamMultiWriter.",
                 "manifest",
+                Dia::API::CommandEffect::kControl,
                 [this](const Json::Value& d) -> Json::Value { return HandleManifestApplyCommand(d); },
-                params, 1);
+                params, 1, applyRisk);
         }
 
         // 7. validation.run
         reg("validation.run",
-            "Validates the loaded manifest against all structural rules — duplicate IDs, missing dependencies, unreachable stages, stream routing errors. Returns the full issue list with severity, target entity, human-readable message, and an optional suggestedCommand that can be passed directly to manifest.applyCommand to auto-fix the issue. Returns ok=false if no manifest is loaded.",
+            "Validates the loaded manifest against all structural rules — duplicate IDs, missing dependencies, unreachable stages, stream routing errors. Returns the full issue list with severity, target entity, human-readable message, and an optional suggestedCommand that can be passed directly to manifest.apply_command to auto-fix the issue. Returns ok=false if no manifest is loaded.",
             "validation",
+            Dia::API::CommandEffect::kObserve,
             [this](const Json::Value& d) -> Json::Value { return HandleValidationRun(d); });
 
         // 8. history.undo
         reg("history.undo",
-            "Undoes the last manifest.applyCommand operation. Returns ok=false if there is nothing to undo. On success, pushes the updated manifest state to the UI and returns updated canUndo/canRedo/isDirty flags. Call history.getState first to check canUndo.",
+            "Undoes the last manifest.apply_command operation. Returns ok=false if there is nothing to undo. On success, pushes the updated manifest state to the UI and returns updated canUndo/canRedo/isDirty flags. Call history.get_state first to check canUndo.",
             "history",
+            Dia::API::CommandEffect::kControl,
             [this](const Json::Value& d) -> Json::Value { return HandleHistoryUndo(d); });
 
         // 9. history.redo
         reg("history.redo",
-            "Redoes the last undone manifest.applyCommand operation. Returns ok=false if there is nothing to redo. On success, pushes the updated manifest state to the UI and returns updated canUndo/canRedo/isDirty flags. Call history.getState first to check canRedo.",
+            "Redoes the last undone manifest.apply_command operation. Returns ok=false if there is nothing to redo. On success, pushes the updated manifest state to the UI and returns updated canUndo/canRedo/isDirty flags. Call history.get_state first to check canRedo.",
             "history",
+            Dia::API::CommandEffect::kControl,
             [this](const Json::Value& d) -> Json::Value { return HandleHistoryRedo(d); });
-
-        // 10. risk.check
-        {
-            Dia::Editor::EditorActionParam params[1];
-            params[0].name        = "commandType";
-            params[0].type        = "string";
-            params[0].required    = true;
-            params[0].description = "The commandType string you are about to pass to manifest.applyCommand.";
-            regP("risk.check",
-                "Checks whether a given commandType is considered risky when the editor is live-connected to a running game instance. Returns hasRisk=false if not live-connected or if the command is safe. Returns hasRisk=true with a human-readable description of the risk if the command could destabilise the running process. Call this before manifest.applyCommand for any structural change (RemovePU, RemoveModule, SetStreamCapacity, SetStreamMaxReaders, SetPUFrequency, RemoveStage) when automation is driving a live session.",
-                "risk",
-                [this](const Json::Value& d) -> Json::Value { return HandleRiskCheck(d); },
-                params, 1);
-        }
     }
 
 }} // namespace Dia::Editor

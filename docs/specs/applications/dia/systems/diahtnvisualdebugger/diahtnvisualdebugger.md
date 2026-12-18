@@ -39,7 +39,7 @@ Following the `DiaXxxVisualDebugger` contract (`debugger-contract.md`), `DiaHTN`
 // DiaHTNVisualDebugger/HTNVisualDebugger.h
 #ifdef DIA_DEBUG
 
-#include <DiaDebugDraw/Domain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
 
 namespace Dia::HTN { class HTNPlannerComponent; }
 

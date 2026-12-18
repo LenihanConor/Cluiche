@@ -88,6 +88,9 @@
     <ClInclude Include="Events\EventSystem.h" />
     <ClInclude Include="Events\EventSystemInternal.h" />
     <ClInclude Include="PythonBindings\PythonBindings.h" />
+    <ClInclude Include="CommandRegistry\ValueParam.h" />
+    <ClInclude Include="CommandRegistry\CommandEffect.h" />
+    <ClInclude Include="CommandRegistry\CommandMeta.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CommandRegistry\CommandRegistry.cpp" />
@@ -95,6 +98,8 @@
     <ClCompile Include="Help\HelpSystem.cpp" />
     <ClCompile Include="Events\EventSystem.cpp" />
     <ClCompile Include="PythonBindings\PythonBindings.cpp" />
+    <ClCompile Include="CommandRegistry\CommandEffect.cpp" />
+    <ClCompile Include="CommandRegistry\CommandMeta.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DiaCore\DiaCore.vcxproj">

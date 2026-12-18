@@ -14,9 +14,29 @@
       <Filter>Renderers</Filter>
     </ClInclude>
     <ClInclude Include="Renderers\ShadowRenderer.h">
-    <ClInclude Include="MeshPassLighting.h" />
       <Filter>Renderers</Filter>
     </ClInclude>
+    <ClInclude Include="MeshPassLighting.h" />
+    <ClInclude Include="SceneTargetRouting.h" />
+    <ClInclude Include="SceneTargetPresent.h" />
+    <ClInclude Include="RenderPipeline.h" />
+    <ClInclude Include="PostPassRunner.h" />
+    <ClInclude Include="RenderPipelineReloader.h" />
+    <ClInclude Include="InstanceBuffer.h" />
+    <ClInclude Include="SpriteInstance.h" />
+    <ClInclude Include="SpriteInstanceRenderer.h" />
+    <ClInclude Include="SpriteAtlas.h">
+      <Filter>Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="SpriteMath.h" />
+    <ClInclude Include="SpriteStyleLimits.h" />
+    <ClInclude Include="HeightfieldMesh.h" />
+    <ClInclude Include="AmbientParticles.h" />
+    <ClInclude Include="ParticleParamLimits.h" />
+    <ClInclude Include="PostProcessStack.h" />
+    <ClInclude Include="MeshInstance.h" />
+    <ClInclude Include="InstancedMeshRenderer.h" />
+    <ClInclude Include="MeshInstanceMath.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Canvas3D.cpp">
@@ -34,6 +54,24 @@
     <ClCompile Include="Renderers\ShadowRenderer.cpp">
       <Filter>Renderers</Filter>
     </ClCompile>
+    <ClCompile Include="SceneTargetRouting.cpp" />
+    <ClCompile Include="SceneTargetPresent.cpp" />
+    <ClCompile Include="RenderPipeline.cpp" />
+    <ClCompile Include="PostPassRunner.cpp" />
+    <ClCompile Include="RenderPipelineReloader.cpp" />
+    <ClCompile Include="InstanceBuffer.cpp" />
+    <ClCompile Include="SpriteInstanceRenderer.cpp" />
+    <ClCompile Include="SpriteAtlas.cpp">
+      <Filter>Source</Filter>
+    </ClCompile>
+    <ClCompile Include="SpriteMath.cpp" />
+    <ClCompile Include="SpriteStyleLimits.cpp" />
+    <ClCompile Include="HeightfieldMesh.cpp" />
+    <ClCompile Include="AmbientParticles.cpp" />
+    <ClCompile Include="ParticleParamLimits.cpp" />
+    <ClCompile Include="PostProcessStack.cpp" />
+    <ClCompile Include="InstancedMeshRenderer.cpp" />
+    <ClCompile Include="MeshInstanceMath.cpp" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Source">

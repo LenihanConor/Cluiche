@@ -22,9 +22,33 @@
 #include <DiaApplicationFlow/Manifest/ApplicationManifestLoaderV2.h>
 #include <DiaApplicationFlow/Manifest/ApplicationManifestV3.h>
 
+#include <CoW/Editor/CoWEditor.h>
+
+#include <ApplicationFlow/EditorLaunchOptions.h>
+#include <ApplicationFlow/EditorReadiness.h>
+
 #include <chrono>
 #include <memory>
 #include <thread>
+
+namespace
+{
+    // Under --automation a start-up failure prints DIA_FAILED (and goes to the ready file if one was given).
+    void ReportStartupFailure(const char* reason)
+    {
+        const Cluiche::Editor::EditorLaunchOptions& launch = Cluiche::Editor::EditorLaunchOptions::Get();
+        if (!launch.Automation())
+            return;
+        Cluiche::Editor::ReadinessReporter reporter(true);
+        Cluiche::Editor::StdoutReadinessSink stdoutSink;
+        reporter.AddSink(&stdoutSink);
+        const std::string readyFile = launch.EffectiveReadyFile();
+        Cluiche::Editor::FileReadinessSink fileSink(readyFile);
+        if (!readyFile.empty())
+            reporter.AddSink(&fileSink);
+        reporter.Fail(reason);
+    }
+}
 
 int APIENTRY wWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPWSTR /*lpCmdLine*/, int /*nCmdShow*/)
 {
@@ -34,6 +58,10 @@ int APIENTRY wWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPWSTR /
     int exitCode = CefExecuteProcess(mainArgs, cefApp.get(), nullptr);
     if (exitCode >= 0)
         return exitCode;
+
+    // Keep the CoWEditor static library linked so its REGISTER_EDITOR_PLUGIN static initialisers run
+    // before PluginLoaderModule loads plugins (an unreferenced static lib can be dropped by the linker).
+    CoW::Editor::RegisterCoWEditorPlugins();
 
     // Heap-allocate manifest — the struct grows with module/channel count and
     // can overflow the default 1MB stack (see CluicheTest/Main.cpp for the same
@@ -46,6 +74,7 @@ int APIENTRY wWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPWSTR /
 
     if (loadResult != Dia::ApplicationFlow::LoadResult::kSuccess)
     {
+        ReportStartupFailure("failed to load manifest 'assets/configs/editor.diaapp'");
         printf("CluicheEditor: failed to load manifest 'assets/configs/editor.diaapp' (result: %d)\n",
                static_cast<int>(loadResult));
         return 1;
@@ -56,6 +85,7 @@ int APIENTRY wWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPWSTR /
 
     if (!app.Start())
     {
+        ReportStartupFailure("application failed to start");
         printf("CluicheEditor: application failed to start\n");
         return 1;
     }
@@ -82,5 +112,5 @@ int APIENTRY wWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPWSTR /
         if (remaining.count() > 0.0f)
             std::this_thread::sleep_for(remaining);
     }
-    return 0;
+    return app.GetExitCode();
 }

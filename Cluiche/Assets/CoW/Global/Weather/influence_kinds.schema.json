@@ -1,0 +1,158 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "draoi.weather_influence_kinds",
+  "entries": [
+    {
+      "key": "kinds[].id",
+      "kind": "parameter",
+      "label": "Kind id",
+      "description": "Unique influence kind identifier (StringCRC of this text), referenced by an influence's kind.",
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    {
+      "key": "kinds[].name",
+      "kind": "parameter",
+      "label": "Name",
+      "description": "Display name.",
+      "type": "string",
+      "required": true
+    },
+    {
+      "key": "kinds[].mode",
+      "kind": "parameter",
+      "label": "Mode",
+      "description": "How the kind acts: impulse seeds a one-off pressure anomaly; sustained applies its deltas every week while alive.",
+      "type": "enum",
+      "values": [
+        { "id": "impulse", "label": "impulse", "description": "A one-off seed, then the anomaly decays." },
+        { "id": "sustained", "label": "sustained", "description": "Applies its per-weight deltas every week for its lifetime." }
+      ]
+    },
+    {
+      "key": "kinds[].pressure",
+      "kind": "parameter",
+      "label": "Pressure seed",
+      "description": "Signed pressure seed per weight 1 (negative = low pressure). Raise the magnitude if the kind's effect is too weak.",
+      "type": "float",
+      "min": -0.5,
+      "max": 0.5,
+      "default": 0.0
+    },
+    {
+      "key": "kinds[].temperature",
+      "kind": "parameter",
+      "label": "Temperature delta",
+      "description": "Signed temperature delta per weight 1. Raise the magnitude if warming or cooling is too weak.",
+      "type": "float",
+      "min": -0.5,
+      "max": 0.5,
+      "default": 0.0
+    },
+    {
+      "key": "kinds[].moisture",
+      "kind": "parameter",
+      "label": "Moisture delta",
+      "description": "Signed moisture delta per weight 1. Raise the magnitude if wetting or drying is too weak.",
+      "type": "float",
+      "min": -0.5,
+      "max": 0.5,
+      "default": 0.0
+    },
+    {
+      "key": "kinds[].water",
+      "kind": "parameter",
+      "label": "Water weight",
+      "description": "Signed water-weight per weight 1, handed to hydrology (A5). Positive adds water, negative removes it.",
+      "type": "float",
+      "min": -2.0,
+      "max": 2.0,
+      "default": 0.0
+    },
+    {
+      "key": "kinds[].preview.cloud_add",
+      "kind": "parameter",
+      "label": "Preview cloud add",
+      "description": "Visual-only influence preview: cloud cover added at full preview strength and weight 1. Never feeds the simulation.",
+      "type": "float",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "kinds[].preview.precip_add",
+      "kind": "parameter",
+      "label": "Preview precipitation add",
+      "description": "Visual-only influence preview: precipitation intensity added at full preview strength and weight 1.",
+      "type": "float",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "kinds[].preview.cloud_scale",
+      "kind": "parameter",
+      "label": "Preview cloud scale",
+      "description": "Visual-only influence preview: cloud cover is scaled towards this factor at full strength and weight 1. 0 means not used.",
+      "type": "float",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 0.0
+    },
+    {
+      "key": "kinds[].preview.temp_add",
+      "kind": "parameter",
+      "label": "Preview temperature add",
+      "description": "Visual-only influence preview: temperature tint added at full preview strength and weight 1.",
+      "type": "float",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "kinds[].default_falloff",
+      "kind": "parameter",
+      "label": "Default falloff",
+      "description": "Falloff used when an influence of this kind does not choose one.",
+      "type": "enum",
+      "default": "smooth",
+      "values": [
+        { "id": "none", "label": "none", "description": "Full strength across the region." },
+        { "id": "linear", "label": "linear", "description": "Strength falls linearly to the edge." },
+        { "id": "smooth", "label": "smooth", "description": "Strength falls smoothly to the edge." }
+      ]
+    },
+    {
+      "key": "kinds[].parameters[].key",
+      "kind": "parameter",
+      "label": "Parameter key",
+      "description": "Optional parameter effect: the weather parameter (a weather_parameters sidecar key) the kind modifies while an influence of it is live. Checked at load against that sidecar.",
+      "type": "string"
+    },
+    {
+      "key": "kinds[].parameters[].op",
+      "kind": "parameter",
+      "label": "Parameter operation",
+      "description": "How the modifier applies to the parameter. add and multiply are legal only on float and int parameters; override on any kind.",
+      "type": "enum",
+      "default": "add",
+      "values": [
+        { "id": "add", "label": "add", "description": "Adds the value to the parameter." },
+        { "id": "multiply", "label": "multiply", "description": "Multiplies the parameter by the value." },
+        { "id": "override", "label": "override", "description": "Replaces the parameter with the value." }
+      ]
+    },
+    {
+      "key": "kinds[].parameters[].value",
+      "kind": "parameter",
+      "label": "Parameter value",
+      "description": "The modifier's operand. The loader also checks it against the parameter's own legality.",
+      "type": "float",
+      "min": -1000000.0,
+      "max": 1000000.0,
+      "default": 0.0
+    }
+  ]
+}

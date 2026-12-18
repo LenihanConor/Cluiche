@@ -1,0 +1,26 @@
+{
+    "format": "draoi.hydro_preset",
+    "version": 1,
+    "name": "ice_age",
+    "startWeek": 0,
+    "selectors": {
+        "mountains": { "op": ">=", "slot": "terrain", "field": "elevation", "value": 0.6 },
+        "uplands":   { "op": ">=", "slot": "terrain", "field": "elevation", "value": 0.4 }
+    },
+    "phases": [
+        { "weeks": 1040,
+          "temperature": { "base": 0.05 },
+          "snowPack": { "base": 0.0, "where": [ { "selector": "uplands", "value": 0.8 } ] },
+          "waterToGround": { "base": 0.012 },
+          "glacierInput": { "base": 0.0, "where": [ { "selector": "mountains", "value": 0.01 } ] } },
+        { "weeks": 52, "temperature": { "base": 0.2 }, "waterToGround": { "base": 0.015 } },
+        { "weeks": 52, "temperature": { "base": 0.3 }, "waterToGround": { "base": 0.017 } },
+        { "weeks": 52, "temperature": { "base": 0.4 }, "waterToGround": { "base": 0.019 } },
+        { "weeks": 52, "temperature": { "base": 0.5 }, "waterToGround": { "base": 0.02 } },
+        { "weeks": 52, "temperature": { "base": 0.6 }, "waterToGround": { "base": 0.02 } },
+        { "weeks": 26,
+          "temperature": { "base": 0.7 },
+          "waterToGround": { "base": 0.03 },
+          "melt": { "where": "mountains", "perWeek": 0.15, "weeks": 6 } }
+    ]
+}

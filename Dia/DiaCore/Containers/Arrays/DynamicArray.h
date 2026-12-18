@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string.h>
+#include <type_traits>
 
 #include "DiaCore/Core/Assert.h"
 #include "DiaCore/Containers/Arrays/ArrayIterator.h"
@@ -41,19 +42,21 @@ namespace Dia
 				typedef	ReverseArrayIterator<T>			ReverseIterator;
 				typedef	ReverseArrayConstIterator<T>	ConstReverseIterator;
 
-				// these are all use memcpy instead of a copy construct 
+				// trivially copyable T: memcpy; other T: element-wise deep copy (see DynamicArray.inl) 
 				DynamicArray ();
 				~DynamicArray ();
 				explicit DynamicArray ( unsigned int capacity );		
 				explicit DynamicArray ( ConstPointer pData, unsigned int numberElements );			
 				explicit DynamicArray ( ConstReference data, unsigned int numberElements ); 						
+				DynamicArray ( DynamicArray<T>&& rhs ) noexcept;
+				DynamicArray<T>& operator=( DynamicArray<T>&& rhs ) noexcept;
 				explicit DynamicArray ( const DynamicArray<T>& rhs );		
 				explicit DynamicArray ( const DynamicArray<T>& rhs, unsigned int startIndex, unsigned int numberElements );  
 				explicit DynamicArray ( unsigned int capacity, const ConstIterator& iter ); 
 				explicit DynamicArray ( unsigned int capacity, const ConstReverseIterator& iter ); 
 				template<class Evaluator> explicit DynamicArray (unsigned int capacity, const ConstIterator& iter, const Evaluator& filter );
 
-				// these are all use memcpy instead of a copy construct
+				// trivially copyable T: memcpy; other T: element-wise deep copy (see DynamicArray.inl)
 				DynamicArray<T>&								Assign ( ConstPointer pData, unsigned int numberElements);
 				DynamicArray<T>&								Assign ( ConstReference data, unsigned int numberElements);
 				DynamicArray<T>&								Assign ( const DynamicArray<T>& rhs );
@@ -151,6 +154,8 @@ namespace Dia
 				template<class Evaluate> int			HighestEvalutionIndex	(const Evaluate& functor) const;
 
 			protected:
+				static void								CopyElement(T& dst, const T& src);
+				void										CopyFromNonTrivial(const DynamicArray<T>& rhs, unsigned int startIndex, unsigned int count);
 				void									PrivateSort		(DynamicArray<T>& array, unsigned int bottom, unsigned int top)const;
 				template<class Equality> void			PrivateSort		(const Equality& functor, DynamicArray<T>& array, unsigned int bottom, unsigned int top)const;
 				unsigned int							PrivatePartition(DynamicArray<T>& array, unsigned int bottom, unsigned int top)const;

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from loguru import logger
 
+from ..msbuild_errors import parse_msbuild_errors, summarise_errors
 from ..pipeline_config import PipelineConfig
 
 _VSWHERE = Path("C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe")
@@ -257,7 +258,7 @@ def run(config: PipelineConfig, target: str, build_config: str, force: bool, rep
         from ..bgfx_shader_cook import cook_bgfx_shaders
         rc = cook_bgfx_shaders(
             cfg=config.bgfx_shaders,
-            app_name=target_cfg.app_name,
+            app_name=target_cfg.shader_app_name,
             build_config=build_config,
             platform=platform,
             force=force,
@@ -274,10 +275,22 @@ def run(config: PipelineConfig, target: str, build_config: str, force: bool, rep
         logger.error("msbuild not found — run `dia env verify` to check your VS 2022 installation")
         return 1
 
-    project_rel = target_cfg.project
+    # One MSBuild call per project, in declaration order; stop at the first failure.
+    # A target without a suites table has one implicit suite, so this is a single call as before.
+    for suite in target_cfg.effective_suites():
+        rc = _build_project(msbuild, suite.project, suite.name if target_cfg.suites else "",
+                            build_config, platform, repo_root, output, system, stage)
+        if rc != 0:
+            return rc
+    return 0
+
+
+def _build_project(msbuild, project_rel: str, suite_name: str, build_config: str, platform: str,
+                   repo_root: Path, output, system: str, stage: str) -> int:
     project_path = repo_root / project_rel
     if not project_path.exists():
         logger.error(f"Project not found: {project_path}")
+        print(f"[dia] build failed{': ' + suite_name if suite_name else ''}: project not found {project_rel}", flush=True)
         return 1
 
     solution_dir = str(repo_root / "Cluiche").replace("/", "\\") + "\\"
@@ -287,6 +300,8 @@ def run(config: PipelineConfig, target: str, build_config: str, force: bool, rep
         f"/p:Configuration={build_config}",
         f"/p:Platform={platform}",
         f"/p:SolutionDir={solution_dir}",
+        # Use the 64-bit host compiler/linker; the 32-bit host hits C1002 (out of heap) in LTCG builds.
+        "/p:PreferredToolArchitecture=x64",
         "/m:2",
         "/v:minimal",
         "/nologo",
@@ -306,12 +321,21 @@ def run(config: PipelineConfig, target: str, build_config: str, force: bool, rep
                 if stripped:
                     output.log(system=system, level="info", message=stripped, stage=stage)
         if result.returncode != 0:
+            errors = parse_msbuild_errors((result.stdout or "") + "\n" + (result.stderr or ""))
             err = f"msbuild exited {result.returncode}"
+            if errors:
+                err += f": {len(errors)} error(s), first: {errors[0]}"
             if output and result.stderr:
                 for line in result.stderr.strip().splitlines():
-                    stripped = line.strip()
-                    if stripped:
-                        output.log(system=system, level="error", message=stripped, stage=stage)
+                    if line.strip():
+                        output.log(system=system, level="error", message=line.strip(), stage=stage)
+            for line in summarise_errors(errors):
+                logger.error(f"compile-code: {line}")
+                print(line, flush=True)
+                if output:
+                    output.log(system=system, level="error", message=line, stage=stage)
+            if suite_name:
+                print(f"[dia] build failed: {suite_name} ({project_rel})", flush=True)
             if output:
                 output.step_failed(system=system, stage=stage, step="msbuild", error=err)
             return result.returncode

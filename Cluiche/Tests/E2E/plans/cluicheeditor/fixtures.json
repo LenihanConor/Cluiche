@@ -1,0 +1,9 @@
+{
+    "app": "cluicheeditor",
+    "port": 9003,
+    "config": "Debug",
+    "scenarios": [
+        "scenarios/cluicheeditor/editorfixtures/test_fixtures_load.py",
+        "scenarios/cluicheeditor/editorfixtures/test_fixture_edit_journey.py"
+    ]
+}

@@ -5,7 +5,7 @@ import type { LogLine, StepState } from '../state/types';
 
 describe('StageDetail', () => {
     it('shows "No log output" for empty logLines and no steps', () => {
-        render(<StageDetail steps={[]} logLines={[]} />);
+        render(<StageDetail steps={[]} logLines={[]} stageDurationMs={0} />);
         expect(screen.getByText('No log output')).toBeInTheDocument();
     });
 
@@ -16,7 +16,7 @@ describe('StageDetail', () => {
             { level: 'warn', message: 'unused var', timestamp: 1002 },
             { level: 'debug', message: 'debug trace', timestamp: 1003 },
         ];
-        render(<StageDetail steps={[]} logLines={lines} />);
+        render(<StageDetail steps={[]} logLines={lines} stageDurationMs={0} />);
         expect(screen.getByText('Building...')).toBeInTheDocument();
         expect(screen.getByText('C2065 error')).toBeInTheDocument();
         expect(screen.getByText('unused var')).toBeInTheDocument();
@@ -28,7 +28,7 @@ describe('StageDetail', () => {
             { level: 'info', message: 'msg1', timestamp: 1000 },
             { level: 'error', message: 'msg2', timestamp: 1001 },
         ];
-        render(<StageDetail steps={[]} logLines={lines} />);
+        render(<StageDetail steps={[]} logLines={lines} stageDurationMs={0} />);
         expect(screen.getByText('[info]')).toBeInTheDocument();
         expect(screen.getByText('[error]')).toBeInTheDocument();
     });
@@ -40,7 +40,7 @@ describe('StageDetail', () => {
         const lines: LogLine[] = [
             { level: 'info', message: 'copy me', timestamp: 1000 },
         ];
-        render(<StageDetail steps={[]} logLines={lines} />);
+        render(<StageDetail steps={[]} logLines={lines} stageDurationMs={0} />);
         fireEvent.click(screen.getByText('copy me'));
         expect(writeText).toHaveBeenCalledWith('copy me');
     });
@@ -51,7 +51,7 @@ describe('StageDetail', () => {
             { level: 'error', message: 'error msg', timestamp: 1001 },
             { level: 'warn', message: 'warn msg', timestamp: 1002 },
         ];
-        const { container } = render(<StageDetail steps={[]} logLines={lines} />);
+        const { container } = render(<StageDetail steps={[]} logLines={lines} stageDurationMs={0} />);
         const rows = container.querySelectorAll('div[style*="font-family"]');
         expect(rows).toHaveLength(3);
     });
@@ -61,7 +61,7 @@ describe('StageDetail', () => {
             { name: 'protobuf', status: 'passed', durationMs: 500, startTimestamp: 1000 },
             { name: 'msbuild', status: 'running', durationMs: 0, startTimestamp: 1001 },
         ];
-        render(<StageDetail steps={steps} logLines={[]} />);
+        render(<StageDetail steps={steps} logLines={[]} stageDurationMs={0} />);
         expect(screen.getByText('protobuf')).toBeInTheDocument();
         expect(screen.getByText('msbuild')).toBeInTheDocument();
     });
@@ -70,7 +70,7 @@ describe('StageDetail', () => {
         const steps: StepState[] = [
             { name: 'msbuild', status: 'running', durationMs: 0, startTimestamp: 1000 },
         ];
-        render(<StageDetail steps={steps} logLines={[]} />);
+        render(<StageDetail steps={steps} logLines={[]} stageDurationMs={0} />);
         expect(screen.queryByText('No log output')).not.toBeInTheDocument();
     });
 
@@ -81,7 +81,7 @@ describe('StageDetail', () => {
         const lines: LogLine[] = [
             { level: 'info', message: 'Building...', timestamp: 1001 },
         ];
-        const { container } = render(<StageDetail steps={steps} logLines={lines} />);
+        const { container } = render(<StageDetail steps={steps} logLines={lines} stageDurationMs={0} />);
         const allText = container.textContent ?? '';
         expect(allText.indexOf('protobuf')).toBeLessThan(allText.indexOf('Building...'));
     });

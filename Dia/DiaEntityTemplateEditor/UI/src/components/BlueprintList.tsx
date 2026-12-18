@@ -113,7 +113,8 @@ export function BlueprintList({ groups, selectedId, onSelect, onRefresh }: Bluep
                             {group.items.map(item => (
                                 <div
                                     key={item.id}
-                                    data-testid="blueprint-item"
+                                    data-testid={`et-item-${item.id}`}
+                                    aria-selected={item.id === selectedId}
                                     data-item-id={item.id}
                                     style={itemStyle(item.id === selectedId)}
                                     title={item.path}

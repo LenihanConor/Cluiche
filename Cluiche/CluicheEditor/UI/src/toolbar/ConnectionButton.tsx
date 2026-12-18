@@ -89,8 +89,10 @@ export function ConnectionButton() {
   const health = useConnectionHealth(state === "connected");
 
   return (
-    <div style={{ position: "relative" }} ref={containerRef}>
+    <div style={{ position: "relative" }} ref={containerRef} data-testid="gc-root">
       <button
+        data-testid="gc-toggle"
+        data-state={state}
         onClick={() => setDropdownOpen((o) => !o)}
         title={`Game connection: ${label}`}
         style={{
@@ -211,6 +213,7 @@ export function ConnectionButton() {
               {/* Connect action row */}
               <div style={{ padding: "6px 12px" }}>
                 <button
+                  data-testid="gc-connect"
                   onClick={handleConnect}
                   disabled={state === "connecting"}
                   style={{
@@ -278,6 +281,7 @@ export function ConnectionButton() {
               {/* Disconnect action row */}
               <div style={{ padding: "6px 12px" }}>
                 <button
+                  data-testid="gc-disconnect"
                   onClick={handleDisconnect}
                   style={{
                     background: "transparent",

@@ -1,5 +1,6 @@
 #include <DiaEntitySpatial/SpatialComponent.h>
 #include <DiaCore/Reflect/ReflectMacros.h>
+#include <DiaMaths/DiaMathsSerializers.h>  // Vector2D serialize must be visible, see ComponentMacros.h note
 
 // Serialize free function — must be defined before DIA_COMPONENT_REGISTER.
 //

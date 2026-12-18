@@ -2,6 +2,7 @@
 // Filename: UIOverlayRenderer.cpp
 ////////////////////////////////////////////////////////////////////////////////
 #include "DiaBgfx/Renderers/UIOverlayRenderer.h"
+#include "DiaBgfx/Resources/BgfxTextureHandle.h"
 #include "DiaBgfx/Resources/ShaderProgram.h"
 
 #include <DiaUI/UIDataBuffer.h>
@@ -43,19 +44,18 @@ namespace Dia
         UIOverlayRenderer::UIOverlayRenderer(unsigned short viewId, ShaderProgram* uiProgram)
             : mViewId(viewId)
             , mUiProgram(uiProgram)
-            , mTextureHandle(bgfx::kInvalidHandle)
             , mCanvasSize(1.0f, 1.0f)
         {
             EnsureUILayout();
         }
 
-        UIOverlayRenderer::~UIOverlayRenderer()
+        UIOverlayRenderer::~UIOverlayRenderer() = default; // ~BgfxTextureHandle destroys the bgfx texture
+
+        void UIOverlayRenderer::SetDynTexUpdateCounter(uint32_t* counter)
         {
-            if (mTextureHandle != bgfx::kInvalidHandle)
-            {
-                bgfx::destroy(bgfx::TextureHandle{ mTextureHandle });
-                mTextureHandle = bgfx::kInvalidHandle;
-            }
+            mUpdateCounter = counter;
+            if (mTexture)
+                mTexture->SetUpdateCounter(counter);
         }
 
         void UIOverlayRenderer::OnCanvasSizeChanged(const Dia::Maths::Vector2D& size)
@@ -63,27 +63,21 @@ namespace Dia
             mCanvasSize = size;
 
             // Recreate texture at new size
-            if (mTextureHandle != bgfx::kInvalidHandle)
-            {
-                bgfx::destroy(bgfx::TextureHandle{ mTextureHandle });
-                mTextureHandle = bgfx::kInvalidHandle;
-            }
+            mTexture.reset();
 
             const uint16_t w = static_cast<uint16_t>(size.X());
             const uint16_t h = static_cast<uint16_t>(size.Y());
             if (w == 0 || h == 0)
                 return;
 
-            bgfx::TextureHandle tex = bgfx::createTexture2D(
-                w, h, false, 1, bgfx::TextureFormat::RGBA8,
-                BGFX_TEXTURE_NONE | BGFX_SAMPLER_NONE, nullptr);
-
-            if (!bgfx::isValid(tex))
+            std::unique_ptr<BgfxTextureHandle> tex(new BgfxTextureHandle(Dia::Core::StringCRC("UIOverlayTexture")));
+            if (!tex->CreateDynamic(w, h, TextureFormat::RGBA8, 0))
             {
                 DIA_LOG_ERROR("DiaBgfx", "UIOverlayRenderer: failed to create overlay texture (%ux%u)", w, h);
                 return;
             }
-            mTextureHandle = tex.idx;
+            tex->SetUpdateCounter(mUpdateCounter);
+            mTexture = std::move(tex);
         }
 
         void UIOverlayRenderer::Composite(const Dia::UI::UIDataBuffer& buffer)
@@ -100,29 +94,20 @@ namespace Dia
                 return;
 
             // Lazy-create texture on first Composite if OnCanvasSizeChanged was not called yet
-            if (mTextureHandle == bgfx::kInvalidHandle)
+            if (!mTexture)
             {
-                bgfx::TextureHandle tex = bgfx::createTexture2D(
-                    w, h, false, 1, bgfx::TextureFormat::RGBA8,
-                    BGFX_TEXTURE_NONE | BGFX_SAMPLER_NONE, nullptr);
-                if (!bgfx::isValid(tex))
+                std::unique_ptr<BgfxTextureHandle> tex(new BgfxTextureHandle(Dia::Core::StringCRC("UIOverlayTexture")));
+                if (!tex->CreateDynamic(w, h, TextureFormat::RGBA8, 0))
                 {
                     DIA_LOG_ERROR("DiaBgfx", "UIOverlayRenderer: failed to lazy-create overlay texture");
                     return;
                 }
-                mTextureHandle = tex.idx;
+                tex->SetUpdateCounter(mUpdateCounter);
+                mTexture = std::move(tex);
             }
 
-            const uint32_t dataSize = static_cast<uint32_t>(buffer.GetBufferSize());
-            const bgfx::Memory* mem = bgfx::copy(buffer.GetBuffer(), dataSize);
-            bgfx::updateTexture2D(
-                bgfx::TextureHandle{ mTextureHandle },
-                0, 0,   // layer, mip
-                0, 0,   // x, y
-                w, h,
-                mem,
-                w * 4u  // pitch
-            );
+            const size_t dataSize = static_cast<size_t>(buffer.GetBufferSize());
+            mTexture->Update(0, 0, w, h, buffer.GetBuffer(), dataSize);
 
             // Draw fullscreen quad in view-space
             bgfx::setViewRect(mViewId, 0, 0, w, h);
@@ -157,7 +142,7 @@ namespace Dia
 
             bgfx::setVertexBuffer(0, &tvb);
             bgfx::setIndexBuffer(&tib);
-            bgfx::setTexture(0, sUITexSampler, bgfx::TextureHandle{ mTextureHandle });
+            bgfx::setTexture(0, sUITexSampler, bgfx::TextureHandle{ mTexture->GetBgfxHandleIdx() });
             bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A |
                            BGFX_STATE_BLEND_ALPHA);
 

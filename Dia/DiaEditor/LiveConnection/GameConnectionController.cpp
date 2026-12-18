@@ -1,6 +1,7 @@
 #include "DiaEditor/LiveConnection/GameConnectionController.h"
-#include "DiaEditor/EditorAPI/EditorActionRegistry.h"
-#include "DiaEditor/EditorAPI/EditorActionDescriptor.h"
+#include "DiaEditor/EditorActions/EditorActionRegistry.h"
+#include "DiaEditor/EditorActions/EditorActionDescriptor.h"
+#include "DiaEditor/Project/GameSwitchController.h"
 
 #include <DiaDebugProtocol/DiaDebugProtocol.h>
 
@@ -88,6 +89,19 @@ namespace Dia
 			mEditorContext = context;
 		}
 
+		void GameConnectionController::ApplyLiveDiagamePath(const char* path)
+		{
+			if (path == nullptr || path[0] == '\0')
+				return;
+			if (mGameSwitch != nullptr)
+			{
+				mGameSwitch->RequestLoad(path, SwitchOrigin::kLiveConnection);
+				return;
+			}
+			if (mEditorContext != nullptr)
+				mEditorContext->LoadDiagameProject(path);
+		}
+
 		void GameConnectionController::Initialize(WebUIBridge* bridge, GameConnectionManager* manager,
 		                                          EditorView* editorView, EditorActionRegistry* api)
 		{
@@ -110,27 +124,30 @@ namespace Dia
 			{
 				EditorActionDescriptor connect;
 				connect.name           = kReqConnect;
-				connect.description    = "Initiate a WebSocket connection to a running game instance. Required param: url (string, ws://host:port). Returns { ok: bool } or { ok: false, error: string } if already connected or url is missing.";
-				connect.category       = "game_connection";
-				connect.owner          = "GameConnectionController";
+				connect.meta.description    = "Initiate a WebSocket connection to a running game instance. Required param: url (string, ws://host:port). Returns { ok: bool } or { ok: false, error: string } if already connected or url is missing.";
+				connect.meta.category       = "game_connection";
+				connect.meta.owner          = "GameConnectionController";
+				connect.meta.effect          = Dia::API::CommandEffect::kControl;
 				connect.dispatchThread = DispatchThread::kMainThread;
 				connect.handler        = [this](const Json::Value& d) { return HandleConnectRequest(d); };
 				mApi->RegisterAction(connect);
 
 				EditorActionDescriptor disconnect;
 				disconnect.name           = kReqDisconnect;
-				disconnect.description    = "Disconnect from the currently connected game instance. No params required. Returns { ok: true }. Logs DIA_LOG_INFO on state transition.";
-				disconnect.category       = "game_connection";
-				disconnect.owner          = "GameConnectionController";
+				disconnect.meta.description    = "Disconnect from the currently connected game instance. No params required. Returns { ok: true }. Logs DIA_LOG_INFO on state transition.";
+				disconnect.meta.category       = "game_connection";
+				disconnect.meta.owner          = "GameConnectionController";
+				disconnect.meta.effect          = Dia::API::CommandEffect::kControl;
 				disconnect.dispatchThread = DispatchThread::kMainThread;
 				disconnect.handler        = [this](const Json::Value& d) { return HandleDisconnectRequest(d); };
 				mApi->RegisterAction(disconnect);
 
 				EditorActionDescriptor getState;
 				getState.name           = kReqGetState;
-				getState.description    = "Return the current game connection state as a JSON object with fields: connected (bool), state ('disconnected'|'connecting'|'connected'), url (string), lastError (string). Use to check liveness before driving automation.";
-				getState.category       = "game_connection";
-				getState.owner          = "GameConnectionController";
+				getState.meta.description    = "Return the current game connection state as a JSON object with fields: connected (bool), state ('disconnected'|'connecting'|'connected'), url (string), lastError (string). Use to check liveness before driving automation.";
+				getState.meta.category       = "game_connection";
+				getState.meta.owner          = "GameConnectionController";
+				getState.meta.effect          = Dia::API::CommandEffect::kObserve;
 				getState.dispatchThread = DispatchThread::kMainThread;
 				getState.handler        = [this](const Json::Value& d) { return HandleGetStateRequest(d); };
 				mApi->RegisterAction(getState);
@@ -140,6 +157,7 @@ namespace Dia
 		void GameConnectionController::Shutdown()
 		{
 			DIA_LOG_INFO("Editor", "GameConnectionController: Shutdown");
+			mGameSwitch = nullptr;
 			if (mApi != nullptr)
 			{
 				mApi->DeregisterActionsForOwner(Dia::Core::StringCRC("GameConnectionController"));
@@ -603,10 +621,9 @@ namespace Dia
 					// Request .diagame path — live context takes precedence over manual project.
 					if (mEditorContext != nullptr && mManager != nullptr)
 					{
-						IEditorContext* ctx = mEditorContext;
 						DIA_LOG_INFO("Editor", "GameConnectionController: sending get_app_state");
 						mManager->SendCommandWithResponse("get_app_state", Json::Value(Json::objectValue),
-							[ctx](bool success, const Json::Value& result)
+							[this](bool success, const Json::Value& result)
 							{
 								if (!success)
 								{
@@ -625,7 +642,7 @@ namespace Dia
 									DIA_LOG_WARNING("Editor", "GameConnectionController: diagame_path empty, project will not load");
 									return;
 								}
-								ctx->LoadDiagameProject(path);
+								ApplyLiveDiagamePath(path);
 							}
 						);
 					}

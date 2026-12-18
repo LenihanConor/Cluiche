@@ -30,6 +30,7 @@ void Mesh3DFrameData::RequestDrawMesh(const Mesh3DDrawCommand& cmd)
 void Mesh3DFrameData::SetCamera(const Camera3D& camera)
 {
     mCamera = camera;
+    mHasCamera = true;
 }
 
 ////////////////////////////////////////////////////////////
@@ -92,6 +93,7 @@ void Mesh3DFrameData::Clear()
     mDirectionalLights.RemoveAll();
     mPointLights.RemoveAll();
     mAmbientLight = AmbientLight{};
+    mHasCamera = false;
     mDroppedMeshes = 0;
     mDroppedLights = 0;
 }
@@ -100,6 +102,7 @@ void Mesh3DFrameData::Clear()
 void Mesh3DFrameData::Copy(const Mesh3DFrameData& rhs)
 {
     mCamera            = rhs.mCamera;
+    mHasCamera         = rhs.mHasCamera;
     mAmbientLight      = rhs.mAmbientLight;
     mMeshDraws.Assign(rhs.mMeshDraws);
     mDirectionalLights.Assign(rhs.mDirectionalLights);
@@ -136,6 +139,18 @@ const Dia::Core::Containers::DynamicArrayC<DirectionalLight, Mesh3DFrameData::kM
 const Dia::Core::Containers::DynamicArrayC<PointLight, Mesh3DFrameData::kMaxLights>& Mesh3DFrameData::GetPointLights() const
 {
     return mPointLights;
+}
+
+////////////////////////////////////////////////////////////
+bool Mesh3DFrameData::HasCamera() const
+{
+    return mHasCamera;
+}
+
+////////////////////////////////////////////////////////////
+bool Mesh3DFrameData::ShouldRender3D() const
+{
+    return mMeshDraws.Size() > 0 || mHasCamera;
 }
 
 ////////////////////////////////////////////////////////////

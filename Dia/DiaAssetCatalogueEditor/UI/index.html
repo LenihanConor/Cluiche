@@ -313,7 +313,7 @@
 </div>
 
 <!-- ── Main layout ───────────────────────────────── -->
-<div class="layout">
+<div class="layout" data-testid="ac-root">
 
   <!-- Left: Asset List -->
   <div class="panel" id="panel-asset-list">
@@ -321,7 +321,7 @@
     <div class="panel-body" style="display:flex;flex-direction:column;">
       <div class="panel-actions">
         <button class="btn-primary" onclick="openCreateDialog()">+ New</button>
-        <button class="btn-danger"  onclick="onDeleteSelected()" id="btn-delete" disabled>Delete</button>
+        <button class="btn-danger"  onclick="onDeleteSelected()" id="btn-delete" data-testid="ac-delete" disabled>Delete</button>
       </div>
       <div class="filter-bar">
         <input  id="filter-text"   type="text" placeholder="Filter…" oninput="renderAssetList()" />
@@ -579,7 +579,7 @@
     <div class="confirm-list" id="delete-info"></div>
     <div class="modal-footer">
       <button onclick="closeModal('modal-delete')">Cancel</button>
-      <button class="btn-danger" onclick="onConfirmDelete()">Delete</button>
+      <button class="btn-danger" onclick="onConfirmDelete()" data-testid="ac-delete-confirm">Delete</button>
     </div>
   </div>
 </div>
@@ -815,7 +815,7 @@
 
     tbody.innerHTML = filtered.map(function(r) {
       var sel = r.id === selectedId ? ' selected' : '';
-      return '<tr class="' + sel + '" onclick="selectRecord(\'' + escHtml(r.id) + '\')" ondblclick="onOpenInEditor(\'' + escHtml(r.id) + '\')">' +
+      return '<tr class="' + sel + '" data-testid="ac-row-' + escHtml(r.id) + '" onclick="selectRecord(\'' + escHtml(r.id) + '\')" ondblclick="onOpenInEditor(\'' + escHtml(r.id) + '\')">' +
         '<td>' + escHtml(r.id) + '</td>' +
         '<td>' + escHtml(r.type) + '</td>' +
         '<td><span class="status-badge status-' + escHtml(r.status) + '">' + escHtml(r.status) + '</span></td>' +

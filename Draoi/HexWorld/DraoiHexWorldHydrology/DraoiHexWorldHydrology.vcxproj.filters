@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Docs">
+      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Testing">
+      <UniqueIdentifier>{c3b1f0a2-5d44-4e6a-9a77-1c2f6e0b9d30}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="DraoiHexWorldHydrology">
+      <UniqueIdentifier>{f7031e0b-90f3-4940-9c8d-70d994f3647f}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="DraoiHexWorldHydrology.h" />
+    <ClInclude Include="HydrologyTypes.h" />
+    <ClInclude Include="HydrologyParameters.h" />
+    <ClInclude Include="HydrologySimulation.h" />
+    <ClInclude Include="HydrologyDerive.h" />
+    <ClInclude Include="BasinCurve.h" />
+    <ClInclude Include="HydrologyFieldContribution.h" />
+    <ClInclude Include="Testing\HydrologyTestGrids.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing\HydrologyTestParams.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="HydrologyPipeline.h" />
+    <ClInclude Include="HydrologyRouting.h" />
+    <ClInclude Include="WaterInput.h" />
+    <ClInclude Include="Testing\HydrologyTestExecutors.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing\HydrologyTestAccess.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="HydrologyLatch.h">
+      <Filter>DraoiHexWorldHydrology</Filter>
+    </ClInclude>
+    <ClInclude Include="HydrologyRunner.h">
+      <Filter>DraoiHexWorldHydrology</Filter>
+    </ClInclude>
+    <ClInclude Include="HydrologySnapshot.h">
+      <Filter>DraoiHexWorldHydrology</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing\HydrologyTestInputs.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="HydrologyPreset.h" />
+    <ClInclude Include="HydrologyPresetApply.h" />
+    <ClInclude Include="ScriptedWaterInput.h" />
+    <ClInclude Include="Testing/HydrologyTestFields.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing/ReachCycleScript.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing\HydrologyTestPresets.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="DraoiHexWorldHydrology.cpp" />
+    <ClCompile Include="HydrologyTypes.cpp" />
+    <ClCompile Include="HydrologyParameters.cpp" />
+    <ClCompile Include="HydrologySimulation.cpp" />
+    <ClCompile Include="HydrologyDerive.cpp" />
+    <ClCompile Include="BasinCurve.cpp" />
+    <ClCompile Include="HydrologyFieldContribution.cpp" />
+    <ClCompile Include="HydrologyPipeline.cpp" />
+    <ClCompile Include="HydrologyRouting.cpp" />
+    <ClCompile Include="WaterInput.cpp" />
+    <ClCompile Include="HydrologyRunner.cpp">
+      <Filter>DraoiHexWorldHydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="HydrologySnapshot.cpp">
+      <Filter>DraoiHexWorldHydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="HydrologyPreset.cpp" />
+    <ClCompile Include="HydrologyPresetApply.cpp" />
+    <ClCompile Include="ScriptedWaterInput.cpp" />
+    <ClCompile Include="Testing/ReachCycleScript.cpp">
+      <Filter>Testing</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="dia.draoi.hexworldhydrology.architecture.module.md">
+      <Filter>Docs</Filter>
+    </None>
+  </ItemGroup>
+</Project>

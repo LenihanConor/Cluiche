@@ -36,6 +36,10 @@
     <ClCompile Include="..\..\Dia\DiaSchemaBrowser\DiaSchemaBrowserPlugin.cpp" />
     <ClCompile Include="..\..\Dia\DiaEntityInspector\DiaEntityInspectorPlugin.cpp" />
     <ClCompile Include="..\..\Dia\DiaBlackboardInspector\DiaBlackboardInspectorPlugin.cpp" />
+    <ClCompile Include="..\..\Dia\DiaAIInspector\DiaAIInspectorPlugin.cpp" />
+    <ClCompile Include="..\..\Dia\DiaEconomyInspector\DiaEconomyInspectorPlugin.cpp" />
+    <ClCompile Include="..\..\Dia\DiaScalarFieldInspector\DiaScalarFieldInspectorPlugin.cpp" />
+    <ClCompile Include="..\..\Dia\DiaPerfInspector\DiaPerfInspectorPlugin.cpp" />
     <ClCompile Include="..\..\Dia\DiaPythonConsoleEditor\DiaPythonConsolePlugin.cpp" />
     <ClCompile Include="..\..\Dia\DiaEditor\Plugin\HelloEditorPlugin.cpp" />
     <ClCompile Include="..\..\Dia\DiaEditor\Plugin\HomeEditorPlugin.cpp" />
@@ -46,7 +50,14 @@
     <ClCompile Include="ApplicationFlow\Modules\EditorActionModule.cpp" />
     <ClCompile Include="Plugins\DiaChatPlugin\DiaChatPlugin.cpp" />
     <ClCompile Include="Plugins\DiaChatPlugin\ChatPanelBridge.cpp" />
-    <ClCompile Include="Plugins\DiaVisualDebuggerPlugin\DebugLayerPanelPlugin.cpp" />
+    <ClCompile Include="ApplicationFlow\Modules\EditorGateway.cpp" />
+    <ClCompile Include="ApplicationFlow\Modules\EditorGatewayModule.cpp" />
+    <ClCompile Include="ApplicationFlow\Modules\EditorAutomation.cpp" />
+    <ClCompile Include="ApplicationFlow\Modules\EditorAutomationModule.cpp" />
+    <ClCompile Include="ApplicationFlow\EditorLaunchOptions.cpp" />
+    <ClCompile Include="ApplicationFlow\EditorReadiness.cpp" />
+    <ClCompile Include="ApplicationFlow\Modules\EditorReadinessModule.cpp" />
+    <ClCompile Include="ApplicationFlow\EditorPaths.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ApplicationFlow\Modules\EditorModelModule.h" />
@@ -59,7 +70,14 @@
     <ClInclude Include="ApplicationFlow\Modules\EditorActionModule.h" />
     <ClInclude Include="Plugins\DiaChatPlugin\DiaChatPlugin.h" />
     <ClInclude Include="Plugins\DiaChatPlugin\ChatPanelBridge.h" />
-    <ClInclude Include="Plugins\DiaVisualDebuggerPlugin\DebugLayerPanelPlugin.h" />
+    <ClInclude Include="ApplicationFlow\Modules\EditorGateway.h" />
+    <ClInclude Include="ApplicationFlow\Modules\EditorGatewayModule.h" />
+    <ClInclude Include="ApplicationFlow\Modules\EditorAutomation.h" />
+    <ClInclude Include="ApplicationFlow\Modules\EditorAutomationModule.h" />
+    <ClInclude Include="ApplicationFlow\EditorLaunchOptions.h" />
+    <ClInclude Include="ApplicationFlow\EditorReadiness.h" />
+    <ClInclude Include="ApplicationFlow\Modules\EditorReadinessModule.h" />
+    <ClInclude Include="ApplicationFlow\EditorPaths.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="CluicheEditor.rc" />
@@ -91,8 +109,24 @@
     <ProjectReference Include="..\..\Dia\DiaEntityInspector\DiaEntityInspector.vcxproj">
       <Project>{A3B4C5D6-E7F8-9012-ABCD-EF1234567890}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\CoW\Editor\CoWEditor.vcxproj">
+      <Project>{7C1E5A92-3B64-4D08-9F2A-C0E6B8D41F35}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\..\Dia\DiaBlackboardInspector\DiaBlackboardInspector.vcxproj">
       <Project>{5A6B7C8D-E9F0-1234-5678-9ABCDEF01234}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Dia\DiaAIInspector\DiaAIInspector.vcxproj">
+      <Project>{1A2B3C4D-E5F6-7890-ABCD-EF0123456789}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Dia\DiaEconomyInspector\DiaEconomyInspector.vcxproj">
+      <Project>{08928866-26F8-48D7-8D13-AE7A17F51BDC}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Dia\DiaScalarFieldInspector\DiaScalarFieldInspector.vcxproj">
+      <Project>{9D90E0AC-3C29-403E-A65F-7723B3ABFBFB}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Dia\DiaPerfInspector\DiaPerfInspector.vcxproj">
+      <Project>{0DC97969-E730-55DF-B502-630704E56447}</Project>
     </ProjectReference>
     <ProjectReference Include="..\..\Dia\DiaPythonConsoleEditor\DiaPythonConsoleEditor.vcxproj">
       <Project>{B1C2D3E4-F5A6-7890-BCDE-F12345678901}</Project>
@@ -139,6 +173,18 @@
     </ProjectReference>
     <ProjectReference Include="..\..\Dia\DiaObservation\DiaObservation.vcxproj">
       <Project>{7a8b9c0d-e1f2-3456-7890-abcdef012345}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Dia\DiaDebugServer\DiaDebugServer.vcxproj">
+      <Project>{6aafcccb-71d0-4d8d-a6be-081f5e02093d}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Dia\DiaDebugProtocol\DiaDebugProtocol.vcxproj">
+      <Project>{e9e22143-02a3-4d92-894d-079e8abd8bca}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Dia\DiaProtobuf\DiaProtobuf.vcxproj">
+      <Project>{87758331-ba9e-4055-b3f0-a62671738d42}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Dia\DiaAutomation\DiaAutomation.vcxproj">
+      <Project>{2A3B4C5D-6E7F-8091-A2B3-C4D5E6F70123}</Project>
     </ProjectReference>
   </ItemGroup>
   <PropertyGroup Label="Globals">
@@ -194,7 +240,7 @@
     <Link>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <SubSystem>Windows</SubSystem>
-      <AdditionalDependencies>$(LibOutDir)DiaAssetCatalogueEditor.lib;$(LibOutDir)DiaEntityTemplateEditor.lib;$(LibOutDir)DiaSceneEditor.lib;$(LibOutDir)DiaEntity.lib;$(LibOutDir)DiaAssetRuntimeInspector.lib;$(LibOutDir)DiaEntityInspector.lib;$(LibOutDir)DiaBlackboardInspector.lib;$(LibOutDir)DiaBlackboard.lib;$(LibOutDir)DiaPythonConsoleEditor.lib;$(LibOutDir)DiaApplicationFlowEditor.lib;$(LibOutDir)DiaApplicationFlowInspector.lib;$(LibOutDir)DiaPipelineEditor.lib;$(LibOutDir)DiaEditor.lib;$(LibOutDir)DiaUICEF.lib;$(LibOutDir)DiaApplicationFlow.lib;$(LibOutDir)DiaCore.lib;$(LibOutDir)DiaUI.lib;$(LibOutDir)DiaWebSocket.lib;$(LibOutDir)DiaWindow.lib;$(LibOutDir)DiaObservation.lib;$(LibOutDir)DiaPython.lib;libcef.lib;libcef_dll_wrapper.lib;comdlg32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>$(LibOutDir)DiaAssetCatalogueEditor.lib;$(LibOutDir)DiaEntityTemplateEditor.lib;$(LibOutDir)DiaSceneEditor.lib;$(LibOutDir)DiaEntity.lib;$(LibOutDir)DiaAssetRuntimeInspector.lib;$(LibOutDir)DiaEntityInspector.lib;$(LibOutDir)DiaBlackboardInspector.lib;$(LibOutDir)DiaAIInspector.lib;$(LibOutDir)DiaEconomyInspector.lib;$(LibOutDir)DiaScalarFieldInspector.lib;$(LibOutDir)DiaPerfInspector.lib;$(LibOutDir)DiaBlackboard.lib;$(LibOutDir)DiaPythonConsoleEditor.lib;$(LibOutDir)DiaApplicationFlowEditor.lib;$(LibOutDir)DiaApplicationFlowInspector.lib;$(LibOutDir)DiaPipelineEditor.lib;$(LibOutDir)CoWEditor.lib;$(LibOutDir)DiaEditor.lib;$(LibOutDir)DiaUICEF.lib;$(LibOutDir)DiaApplicationFlow.lib;$(LibOutDir)DiaCore.lib;$(LibOutDir)DiaUI.lib;$(LibOutDir)DiaWebSocket.lib;$(LibOutDir)DiaWindow.lib;$(LibOutDir)DiaObservation.lib;$(LibOutDir)DiaPython.lib;libcef.lib;libcef_dll_wrapper.lib;comdlg32.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalLibraryDirectories>$(RepoRoot)External/CEF/lib/Debug/;$(RepoRoot)External/Python311/libs/;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
     <PostBuildEvent>
@@ -219,7 +265,7 @@
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <SubSystem>Windows</SubSystem>
-      <AdditionalDependencies>$(LibOutDir)DiaAssetCatalogueEditor.lib;$(LibOutDir)DiaEntityTemplateEditor.lib;$(LibOutDir)DiaSceneEditor.lib;$(LibOutDir)DiaEntity.lib;$(LibOutDir)DiaAssetRuntimeInspector.lib;$(LibOutDir)DiaEntityInspector.lib;$(LibOutDir)DiaBlackboardInspector.lib;$(LibOutDir)DiaBlackboard.lib;$(LibOutDir)DiaPythonConsoleEditor.lib;$(LibOutDir)DiaApplicationFlowEditor.lib;$(LibOutDir)DiaApplicationFlowInspector.lib;$(LibOutDir)DiaPipelineEditor.lib;$(LibOutDir)DiaEditor.lib;$(LibOutDir)DiaUICEF.lib;$(LibOutDir)DiaApplicationFlow.lib;$(LibOutDir)DiaCore.lib;$(LibOutDir)DiaUI.lib;$(LibOutDir)DiaWebSocket.lib;$(LibOutDir)DiaWindow.lib;$(LibOutDir)DiaObservation.lib;$(LibOutDir)DiaPython.lib;libcef.lib;libcef_dll_wrapper.lib;comdlg32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>$(LibOutDir)DiaAssetCatalogueEditor.lib;$(LibOutDir)DiaEntityTemplateEditor.lib;$(LibOutDir)DiaSceneEditor.lib;$(LibOutDir)DiaEntity.lib;$(LibOutDir)DiaAssetRuntimeInspector.lib;$(LibOutDir)DiaEntityInspector.lib;$(LibOutDir)DiaBlackboardInspector.lib;$(LibOutDir)DiaAIInspector.lib;$(LibOutDir)DiaEconomyInspector.lib;$(LibOutDir)DiaScalarFieldInspector.lib;$(LibOutDir)DiaPerfInspector.lib;$(LibOutDir)DiaBlackboard.lib;$(LibOutDir)DiaPythonConsoleEditor.lib;$(LibOutDir)DiaApplicationFlowEditor.lib;$(LibOutDir)DiaApplicationFlowInspector.lib;$(LibOutDir)DiaPipelineEditor.lib;$(LibOutDir)CoWEditor.lib;$(LibOutDir)DiaEditor.lib;$(LibOutDir)DiaUICEF.lib;$(LibOutDir)DiaApplicationFlow.lib;$(LibOutDir)DiaCore.lib;$(LibOutDir)DiaUI.lib;$(LibOutDir)DiaWebSocket.lib;$(LibOutDir)DiaWindow.lib;$(LibOutDir)DiaObservation.lib;$(LibOutDir)DiaPython.lib;libcef.lib;libcef_dll_wrapper.lib;comdlg32.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalLibraryDirectories>$(RepoRoot)External/CEF/lib/Release/;$(RepoRoot)External/Python311/libs/;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <IgnoreSpecificDefaultLibraries>LIBCMT;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
     </Link>

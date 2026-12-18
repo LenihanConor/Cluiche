@@ -13,7 +13,7 @@ The asset catalogue has 33 WebUIBridge handlers covering the full lifecycle of m
 
 ## Goals
 
-1. Expose all 33 existing handlers through DiaEditorAPI with correct thread dispatch.
+1. Expose all 33 existing handlers through Editor Actions with correct thread dispatch.
 2. Add one new action: `asset_catalogue.get_available` — checks whether the catalogue plugin is loaded.
 3. No existing WebUIBridge behaviour changes — dual-registration only.
 
@@ -25,7 +25,7 @@ The asset catalogue has 33 WebUIBridge handlers covering the full lifecycle of m
 | AC2 | All 33 are callable from Python via `dia_editor.asset_catalogue.*` |
 | AC3 | `asset_catalogue.get_available` returns `{ "loaded": true/false }` |
 | AC4 | Read-only handlers use `kCallerThread`; mutating handlers use `kMainThread` (see thread column in Action Manifest) |
-| AC5 | `DeregisterActionsForOwner(StringCRC("DiaAssetCatalogueEditorPlugin"))` removes all actions on plugin unload |
+| AC5 | `DeregisterActionsForOwner(StringCRC("DiaAssetCatalogueEditor"))` removes all actions on plugin unload |
 | AC6 | Python smoke test: `dia_editor.asset_catalogue.get_state()` returns expected shape when a manifest is open |
 
 ## Action Manifest
@@ -669,7 +669,7 @@ returns:   { "success": bool, "error"?: string }
 
 ## Binding Decisions
 
-No binding constraints beyond the DiaEditorAPI system spec (EAPI-001 through EAPI-009) apply.
+No binding constraints beyond the Editor Actions system spec (EAPI-001 through EAPI-009) apply.
 
 ## Open Design Questions
 

@@ -29,6 +29,13 @@ public:
     const Dia::Core::Containers::DynamicArrayC<DirectionalLight,  kMaxLights>&    GetDirectionalLights() const;
     const Dia::Core::Containers::DynamicArrayC<PointLight,        kMaxLights>&    GetPointLights()       const;
 
+    // True once SetCamera has been called since the last Clear. A frame with a camera but no mesh draws
+    // (heightfield / sprite-only) still needs the 3D path so the opaque view gets its camera.
+    bool HasCamera() const;
+    // The decision the render module makes: take the 3D path when there is something to draw or a camera was supplied.
+    // A cleared flush frame (no draws, no camera) stays on the 2D path.
+    bool ShouldRender3D() const;
+
     uint32_t DroppedMeshCount()  const;
     uint32_t DroppedLightCount() const;
 
@@ -40,6 +47,7 @@ private:
     Dia::Core::Containers::DynamicArrayC<PointLight,        kMaxLights>            mPointLights;
     uint32_t                                                                       mDroppedMeshes;
     uint32_t                                                                       mDroppedLights;
+    bool                                                                           mHasCamera                           = false;
     bool                                                                           mMeshOverCapacityLogged              = false;
     bool                                                                           mDirectionalLightOverCapacityLogged  = false;
     bool                                                                           mPointLightOverCapacityLogged        = false;

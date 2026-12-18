@@ -1,0 +1,57 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "dia.toon_shadow_params",
+  "entries": [
+    {
+      "key": "shadow.colourR",
+      "kind": "parameter",
+      "label": "shadow.colourR",
+      "description": "Red of the shadow colour the dark side is tinted toward.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.45
+    },
+    {
+      "key": "shadow.colourG",
+      "kind": "parameter",
+      "label": "shadow.colourG",
+      "description": "Green of the shadow colour the dark side is tinted toward.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.52
+    },
+    {
+      "key": "shadow.colourB",
+      "kind": "parameter",
+      "label": "shadow.colourB",
+      "description": "Blue of the shadow colour the dark side is tinted toward.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.75
+    },
+    {
+      "key": "shadow.tint",
+      "kind": "parameter",
+      "label": "shadow.tint",
+      "description": "How far the dark side is tinted toward the shadow colour: 0 is no tint, 1 is the full shadow colour in full shadow.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "shadow.lift",
+      "kind": "parameter",
+      "label": "shadow.lift",
+      "description": "How far the dark side is lifted toward full light (an ambient floor): 0 leaves it dark, 1 removes the darkening.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0
+    }
+  ]
+}

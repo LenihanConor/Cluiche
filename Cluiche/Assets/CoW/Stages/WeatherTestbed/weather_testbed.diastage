@@ -1,0 +1,55 @@
+{
+    "name": "WeatherTestbed",
+    "manifest": "Stages/WeatherTestbed/misc/ApplicationFlow/weather_testbed.diaapp",
+    "tags": [
+        "tool",
+        "weather"
+    ],
+    "description": "Weather on the shared hex world view: precipitation over terrain with wind arrows; layers and step via the debug card",
+    "proves": [
+        "docs/specs/applications/cow/systems/draoihexworldweather/draoihexworldweather.md"
+    ],
+    "presets": [
+        {
+            "name": "coast-range",
+            "description": "Coast Range world bundle (the default)",
+            "modules": { "WeatherTestbedModule": { "world_bundle": "coast_range" } }
+        },
+        {
+            "name": "dry-interior",
+            "description": "Dry Interior world bundle",
+            "modules": { "WeatherTestbedModule": { "world_bundle": "dry_interior" } }
+        },
+        {
+            "name": "scenario-coastal-storm",
+            "description": "Coastal storm scenario, run at launch",
+            "modules": { "WeatherTestbedModule": { "scenario": "weather_testbed_p_coastal_storm" } }
+        },
+        {
+            "name": "scenario-drought",
+            "description": "Drought scenario (Dry Interior), run at launch",
+            "modules": { "WeatherTestbedModule": { "scenario": "weather_testbed_p_drought" } }
+        },
+        {
+            "name": "scenario-rain-shadow",
+            "description": "Rain shadow scenario, run at launch",
+            "modules": { "WeatherTestbedModule": { "scenario": "weather_testbed_p_rain_shadow" } }
+        },
+        {
+            "name": "scenario-spring-melt",
+            "description": "Spring melt scenario, run at launch",
+            "modules": { "WeatherTestbedModule": { "scenario": "weather_testbed_p_spring_melt" } }
+        },
+        {
+            "name": "scenario-winter-snow",
+            "description": "Winter snow scenario, run at launch",
+            "modules": { "WeatherTestbedModule": { "scenario": "weather_testbed_p_winter_snow" } }
+        }
+    ],
+    "config": {
+        "world_bundle": "coast_range",
+        "path_aliases": {
+            "stage_root": "."
+        }
+    }
+}

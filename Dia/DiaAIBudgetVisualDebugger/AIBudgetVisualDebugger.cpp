@@ -8,7 +8,7 @@
 #ifdef DIA_DEBUG
 
 #include <DiaAIBudget/AIBudgetScheduler.h>
-#include <DiaDebugDraw/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 
 namespace
 {

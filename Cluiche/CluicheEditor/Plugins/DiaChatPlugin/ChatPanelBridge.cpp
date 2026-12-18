@@ -50,6 +50,12 @@ namespace CluicheEditor
 			mMetricTokensStreamed->Inc();
 		if (done && mMetricMessagesSent)
 			mMetricMessagesSent->Inc();
+		if (done)
+		{
+			std::lock_guard<std::mutex> stateLock(mStateMutex);
+			++mStateMessageCount;
+			mStateLastRole = "assistant";
+		}
 
 		std::lock_guard<std::mutex> lock(mQueueMutex);
 		mEventQueue.push({ EventType::kToken, std::move(payload) });
@@ -118,6 +124,14 @@ namespace CluicheEditor
 		payload["available"] = available;
 
 		mHealth.OnBackendAvailability(available);
+		{
+			std::lock_guard<std::mutex> stateLock(mStateMutex);
+			if (backend && backend[0] != '\0')
+				mStateBackend = backend;
+			if (model && model[0] != '\0')
+				mStateModel = model;
+			mStateAvailable = available;
+		}
 
 		std::lock_guard<std::mutex> lock(mQueueMutex);
 		mEventQueue.push({ EventType::kBackendStatus, std::move(payload) });
@@ -127,6 +141,14 @@ namespace CluicheEditor
 	{
 		bool available = payload.get("available", false).asBool();
 		mHealth.OnBackendAvailability(available);
+		// A "model_list" refresh describes another backend, not the active one; only "ok"/explicit availability counts.
+		if (payload.get("status", "").asString() == "ok" || payload.isMember("available"))
+		{
+			std::lock_guard<std::mutex> stateLock(mStateMutex);
+			mStateBackend   = payload.get("backend", mStateBackend).asString();
+			mStateModel     = payload.get("model", mStateModel).asString();
+			mStateAvailable = available;
+		}
 
 		std::lock_guard<std::mutex> lock(mQueueMutex);
 		mEventQueue.push({ EventType::kBackendStatus, payload });
@@ -141,6 +163,32 @@ namespace CluicheEditor
 
 		std::lock_guard<std::mutex> lock(mQueueMutex);
 		mEventQueue.push({ EventType::kContextWarning, std::move(payload) });
+	}
+
+	void ChatPanelBridge::OnUserMessageSent()
+	{
+		std::lock_guard<std::mutex> lock(mStateMutex);
+		++mStateMessageCount;
+		mStateLastRole = "user";
+	}
+
+	void ChatPanelBridge::OnHistoryCleared()
+	{
+		std::lock_guard<std::mutex> lock(mStateMutex);
+		mStateMessageCount = 0;
+		mStateLastRole.clear();
+	}
+
+	Json::Value ChatPanelBridge::GetStateSnapshot() const
+	{
+		std::lock_guard<std::mutex> lock(mStateMutex);
+		Json::Value state;
+		state["backend"]       = mStateBackend;
+		state["model"]         = mStateModel;
+		state["available"]     = mStateAvailable;
+		state["message_count"] = mStateMessageCount;
+		state["last_role"]     = mStateLastRole;
+		return state;
 	}
 
 	void ChatPanelBridge::DoUpdate(float deltaTime)

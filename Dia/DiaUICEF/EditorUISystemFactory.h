@@ -29,6 +29,13 @@ namespace Dia
 			// If true, CEF paints into a child window of the host IWindow.
 			// If false, CEF renders offscreen into a texture buffer.
 			bool windowedRendering = true;
+
+			// DevTools port. Negative = unset (9222 in Debug, off in Release).
+			// Non-negative is honoured in every build configuration (0 = off).
+			int remoteDebuggingPort = -1;
+
+			// CEF cache dir. Empty = default (.cef_cache next to the exe).
+			const char* cachePath = "";
 		};
 
 		UI::IUISystem* CreateEditorUISystem(const Window::IWindow* window,

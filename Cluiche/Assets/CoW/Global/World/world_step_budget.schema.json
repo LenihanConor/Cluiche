@@ -1,0 +1,37 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "cow.world_step_budget",
+  "entries": [
+    {
+      "key": "stepBudgetSmallMs",
+      "kind": "parameter",
+      "label": "Small step budget (ms)",
+      "description": "Wall-clock budget for one world step on a Small world. The health section flags a step over this.",
+      "type": "float",
+      "min": 1.0,
+      "max": 5000.0,
+      "default": 50.0
+    },
+    {
+      "key": "stepBudgetStandardMs",
+      "kind": "parameter",
+      "label": "Standard step budget (ms)",
+      "description": "Wall-clock budget for one world step on a Standard world.",
+      "type": "float",
+      "min": 1.0,
+      "max": 5000.0,
+      "default": 150.0
+    },
+    {
+      "key": "stepBudgetLargeMs",
+      "kind": "parameter",
+      "label": "Large step budget (ms)",
+      "description": "Wall-clock budget for one world step on a Large world. Placeholder until a reference-machine Large run is measured.",
+      "type": "float",
+      "min": 1.0,
+      "max": 5000.0,
+      "default": 400.0
+    }
+  ]
+}

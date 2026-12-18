@@ -4,13 +4,9 @@
 
 #include <DiaApplicationFlow/RegistrationMacrosV2.h>
 #include <DiaApplicationFlow/Application.h>
-#include <DiaApplicationFlow/IApplicationInspectable.h>
-#include <DiaApplicationFlow/Streams/ServiceStreamStore.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Trace/DiaTrace.h>
-#include <DiaDebugServer/DebugServer.h>
 
-#include "Modules/DebugServerHostModule.h"
 #include "Modules/InspectorSources/EconomySchemaSource.h"
 #include "Modules/InspectorSources/EconomyInstancesSource.h"
 #include "Modules/InspectorSources/EconomyModifiersSource.h"
@@ -29,56 +25,43 @@ EconomyInspectorModule::~EconomyInspectorModule()
     DeactivateSources();
 }
 
-void EconomyInspectorModule::OnConnectStreams(Dia::ApplicationFlow::Application& /*app*/)
+void EconomyInspectorModule::OnConnectStreams(Dia::ApplicationFlow::Application& app)
 {
-    // No streams needed — sources use direct DebugServer pointer
+    mPublishWriter.Connect(app);
 }
 
 Dia::ApplicationFlow::StartResult EconomyInspectorModule::DoStart()
 {
     DIA_LOG_INFO("Application", "EconomyInspectorModule::DoStart");
-
-    auto* app = dynamic_cast<Dia::ApplicationFlow::IApplicationInspectable*>(GetApplication());
-    if (app)
-    {
-        auto* store = app->FindStream(
-            Dia::Core::StringCRC(DebugServerHostModule::kServiceStreamId));
-        auto* typed = dynamic_cast<
-            Dia::ApplicationFlow::ServiceStreamStore<Dia::DebugServer::DebugServer*>*>(store);
-        if (typed)
-            mDebugServer = typed->Get();
-        else
-            DIA_LOG_WARNING("Application", "EconomyInspectorModule: DebugServerService stream not found");
-    }
-
-    if (!mDebugServer)
-        DIA_LOG_WARNING("Application", "EconomyInspectorModule: no DebugServer — sources will not push");
-
+    ActivateSources(mPublishSink);
     return Dia::ApplicationFlow::StartResult::kReady;
 }
 
 void EconomyInspectorModule::DoUpdate(const Dia::SimTime::SimTimeContext& ctx)
 {
-    const float dt = ctx.gameDt.AsFloatInSeconds();
     DIA_TRACE_ZONE("EconomyInspectorModule::DoUpdate", Dia::Observation::Trace::Category::kNone);
+    TickSources(ctx.gameDt.AsFloatInSeconds());
+}
 
-    if (!mSourcesActive || !mDebugServer)
+void EconomyInspectorModule::TickSources(float dt)
+{
+    if (!mSourcesActive)
         return;
 
-    const int connCount = mDebugServer->GetConnectionCount();
-    const int subCount  = static_cast<int>(mDebugServer->GetStats().subscriptionCount);
-
-    if (mSchemaSource)    mSchemaSource->Tick(dt, connCount, subCount);
-    if (mInstancesSource) mInstancesSource->Tick(dt, connCount, subCount);
-    if (mModifiersSource) mModifiersSource->Tick(dt, connCount, subCount);
-    if (mEventsSource)    mEventsSource->Tick(dt, connCount, subCount);
+    // Subscriber counts are unknown on SimPU (the sink reports kUnknownSubscribers) and the change-detected
+    // base returns early on 0 connections, so tick with a constant 1/1: each source publishes on first tick
+    // and then only when its structural hash changes.
+    if (mSchemaSource)    mSchemaSource->Tick(dt, 1, 1);
+    if (mInstancesSource) mInstancesSource->Tick(dt, 1, 1);
+    if (mModifiersSource) mModifiersSource->Tick(dt, 1, 1);
+    if (mEventsSource)    mEventsSource->Tick(dt, 1, 1);
 }
 
 Dia::ApplicationFlow::StopResult EconomyInspectorModule::DoStop()
 {
     DIA_LOG_INFO("Application", "EconomyInspectorModule::DoStop");
     DeactivateSources();
-    mDebugServer = nullptr;
+    mSink = nullptr;
     return Dia::ApplicationFlow::StopResult::kDone;
 }
 
@@ -93,8 +76,15 @@ void EconomyInspectorModule::Bind(Dia::Economy::EconomySystem& system,
     mModifiersSource = std::make_unique<EconomyModifiersSource>(system);
     mEventsSource    = std::make_unique<EconomyEventsSource>(system);
 
-    ActivateSources();
-    DIA_LOG_INFO("Application", "EconomyInspectorModule::Bind — 4 sources activated");
+    if (mSink)
+    {
+        ActivateSources(*mSink);
+        DIA_LOG_INFO("Application", "EconomyInspectorModule::Bind — 4 sources activated");
+    }
+    else
+    {
+        DIA_LOG_INFO("Application", "EconomyInspectorModule::Bind — 4 sources created, activation deferred until a sink is attached (DoStart)");
+    }
 }
 
 void EconomyInspectorModule::Unbind()
@@ -107,15 +97,16 @@ void EconomyInspectorModule::Unbind()
     DIA_LOG_INFO("Application", "EconomyInspectorModule::Unbind — sources released");
 }
 
-void EconomyInspectorModule::ActivateSources()
+void EconomyInspectorModule::ActivateSources(Dia::DebugServer::IInspectorPublishSink& sink)
 {
-    if (!mDebugServer || mSourcesActive)
+    mSink = &sink;
+    if (mSourcesActive)
         return;
-    if (mSchemaSource)    mSchemaSource->Activate(mDebugServer);
-    if (mInstancesSource) mInstancesSource->Activate(mDebugServer);
-    if (mModifiersSource) mModifiersSource->Activate(mDebugServer);
-    if (mEventsSource)    mEventsSource->Activate(mDebugServer);
-    mSourcesActive = true;
+    if (mSchemaSource)    mSchemaSource->Activate(&sink);
+    if (mInstancesSource) mInstancesSource->Activate(&sink);
+    if (mModifiersSource) mModifiersSource->Activate(&sink);
+    if (mEventsSource)    mEventsSource->Activate(&sink);
+    mSourcesActive = mSchemaSource || mInstancesSource || mModifiersSource || mEventsSource;
 }
 
 void EconomyInspectorModule::DeactivateSources()

@@ -1,0 +1,48 @@
+{
+    "version": 3,
+    "processing_units": [
+        {
+            "instance_id": "MainPU",
+            "frequency_hz": 30,
+            "dedicated_thread": false,
+            "modules": []
+        },
+        {
+            "instance_id": "SimPU",
+            "frequency_hz": 30,
+            "dedicated_thread": true,
+            "modules": [
+                {
+                    "instance_id": "RenderTarget3DTestStageModule",
+                    "type_id": "RenderTarget3DTestStageModule",
+                    "stages": [
+                        "RenderTarget3DTestStage"
+                    ],
+                    "dependencies": [],
+                    "channels": [
+                        {
+                            "id": "SimToRender3D",
+                            "role": "writes"
+                        },
+                        {
+                            "id": "RenderTarget3DResult",
+                            "role": "reads"
+                        },
+                        {
+                            "id": "KernelMeshHandler",
+                            "role": "consumes"
+                        },
+                        {
+                            "id": "AutomationService",
+                            "role": "consumes"
+                        },
+                        {
+                            "id": "RenderToSim",
+                            "role": "reads"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,1 @@
+{"format":"dia.value_schema","version":1,"for":"conf.test","entries":[{"key":"fit.water","kind":"parameter","label":"L","description":"D","type":"curve","default":{"shape":"bell","centre":0.6,"width":0.2}},{"key":"fit.heat","kind":"parameter","label":"L","description":"D","type":"curve","default":{"shape":"quadratic","exponent":3,"invert":true}}]}

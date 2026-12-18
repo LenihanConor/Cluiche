@@ -49,6 +49,12 @@ export const App: FC = () => {
         };
     }, [request]);
 
+    // Report the selection to the plug-in so schema_browser.get_state can read it back.
+    useEffect(() => {
+        if (selected === null) return;
+        request('schema.select', { id: selected }).catch(() => undefined);
+    }, [selected, request]);
+
     const visible = useMemo(
         () => (model ? visibleMessages(model.messages, filter, search) : []),
         [model, filter, search],
@@ -98,7 +104,7 @@ export const App: FC = () => {
                 filter={filter} onFilter={setFilter}
                 view={view} onView={setView}
             />
-            <div className="workspace">
+            <div className="workspace" data-testid="sb-root">
                 <div className="workspace-main">
                     <MessageList messages={visible} selected={selected} onSelect={setSelected} />
 

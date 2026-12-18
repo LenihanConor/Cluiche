@@ -148,4 +148,4 @@ namespace Dia
 
 using namespace Dia::AssetRuntime::Inspector;
 
-REGISTER_EDITOR_PLUGIN(DiaAssetRuntimeInspectorPlugin, "DiaAssetRuntimeInspectorPlugin")
+REGISTER_EDITOR_PLUGIN(DiaAssetRuntimeInspectorPlugin, "DiaAssetRuntimeInspector")

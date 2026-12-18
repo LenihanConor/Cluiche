@@ -1,0 +1,9 @@
+{
+    "name": "ToonShadingTestStage",
+    "manifest": "Stages/ToonShadingTestStage/misc/ApplicationFlow/toon_shading_test_stage.diaapp",
+    "config": {
+        "path_aliases": {
+            "stage_root": "."
+        }
+    }
+}

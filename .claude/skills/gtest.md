@@ -33,7 +33,7 @@ Build the GoogleTests project, run tests, and parse results for quick iteration.
 2. **Run**: Execute GoogleTests.exe with any filters
 3. **Parse**: Extract and highlight test failures clearly
 4. **Report**: Show summary with pass/fail counts and failed test names
-5. **Save**: Store full results to `Cluiche/Tests/GoogleTests/last_test_results.txt` for `--rerun-failed`
+5. **Save**: Store full results to `Cluiche/out/GoogleTests/last_run.xml` for `--rerun-failed`
 
 ## Examples
 
@@ -78,7 +78,7 @@ When this skill is invoked:
    ```
 3. **Determine test filter**:
    - If `--filter=X`: Use that filter directly with `--gtest_filter=X`
-   - If `--rerun-failed`: Read `Cluiche/Tests/GoogleTests/last_test_results.txt`, parse failed test names, build filter
+   - If `--rerun-failed`: Read `Cluiche/out/GoogleTests/last_run.xml`, parse failed test names, build filter
    - If `--list`: Use `--gtest_list_tests` instead of running
    - Otherwise: Run all tests (no filter)
 4. **Run tests** (unless `--build-only`):
@@ -97,7 +97,7 @@ When this skill is invoked:
    - Show summary: X tests, Y passed, Z failed
    - If failures exist, list each failed test with its error message
    - Show a concise, actionable view (not raw output unless `--verbose`)
-7. **Save results**: Write full output to `Cluiche/Tests/GoogleTests/last_test_results.txt`
+7. **Save results**: Write full output to `Cluiche/out/GoogleTests/last_run.xml`
 
 ### Output Format
 
@@ -129,7 +129,7 @@ PASSED: All 145 tests passed
 ### Smart Defaults
 
 - Default to Debug configuration (matches most dev work)
-- Save results automatically to `Cluiche/Tests/GoogleTests/last_test_results.txt` for easy `--rerun-failed`
+- Save results automatically to `Cluiche/out/GoogleTests/last_run.xml` for easy `--rerun-failed`
 - Parse output even if tests fail (non-zero exit is expected with GTest failures)
 - When filtering tests, show how many tests were selected vs total available
 - For build errors, check if DiaCore or other dependencies need rebuilding

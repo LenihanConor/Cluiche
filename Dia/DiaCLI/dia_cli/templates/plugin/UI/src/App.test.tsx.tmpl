@@ -1,0 +1,23 @@
+import '@testing-library/jest-dom';
+import { render, screen, act } from '@testing-library/react';
+import { describe, it, expect } from 'vitest';
+import App from './App';
+
+describe('App', () => {
+    it('renders the root, refresh button and empty state', () => {
+        render(<App />);
+        expect(screen.getByTestId('{{Lower}}-root')).toBeInTheDocument();
+        expect(screen.getByTestId('{{Lower}}-refresh')).toBeInTheDocument();
+        expect(screen.getByTestId('{{Lower}}-state')).toHaveTextContent('No state yet');
+    });
+
+    it('shows the state from a bridge response', () => {
+        render(<App />);
+        act(() => {
+            window.dispatchEvent(new MessageEvent('message', {
+                data: { __diaResponse: true, reqId: 'init_state', result: { loaded: true } },
+            }));
+        });
+        expect(screen.getByTestId('{{Lower}}-state')).toHaveTextContent('"loaded": true');
+    });
+});

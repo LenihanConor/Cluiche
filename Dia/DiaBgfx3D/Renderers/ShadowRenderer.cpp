@@ -4,6 +4,7 @@
 #include "DiaBgfx3D/Renderers/ShadowRenderer.h"
 #include "DiaBgfx3D/Resources/MeshGpuCache.h"
 #include <DiaBgfx/Resources/ShaderProgram.h>
+#include <DiaBgfx/Resources/RenderTarget.h>
 #include <DiaObservation/Trace/DiaTrace.h>
 #include <DiaObservation/Profile/DiaProfile.h>
 
@@ -22,10 +23,23 @@ namespace Dia { namespace Bgfx3D {
 
 static constexpr uint16_t kShadowMapSize = 2048;
 
+// Dia matrices target OpenGL clip depth (-1..1). Every other bgfx backend clips to 0..1, so without a remap the
+// near half of the light volume is clipped out of the shadow map. Rewrites row 2 as (row2 + row3) / 2 on a
+// column-major matrix; a left-multiplied remap, so it applies equally to a projection and to proj * view.
+static void RemapClipDepthForBackend(float* columnMajor)
+{
+    if (bgfx::getCaps()->homogeneousDepth)
+    {
+        return;
+    }
+    for (int col = 0; col < 4; ++col)
+    {
+        columnMajor[col * 4 + 2] = 0.5f * columnMajor[col * 4 + 2] + 0.5f * columnMajor[col * 4 + 3];
+    }
+}
+
 ShadowRenderer::ShadowRenderer(unsigned short shadowViewId, MeshGpuCache* cache)
     : mViewId(shadowViewId)
-    , mShadowFramebuffer(bgfx::kInvalidHandle)
-    , mShadowTexture(bgfx::kInvalidHandle)
     , mCache(cache)
     , mShadowProgram(nullptr)
     , mLightViewProj{}
@@ -33,45 +47,26 @@ ShadowRenderer::ShadowRenderer(unsigned short shadowViewId, MeshGpuCache* cache)
     // Identity matrix as safe default (column-major)
     mLightViewProj[0]  = 1.0f; mLightViewProj[5]  = 1.0f;
     mLightViewProj[10] = 1.0f; mLightViewProj[15] = 1.0f;
-    // Create 2048x2048 depth texture
-    bgfx::TextureHandle depthTex = bgfx::createTexture2D(
-        kShadowMapSize,
-        kShadowMapSize,
-        false,
-        1,
-        bgfx::TextureFormat::D24S8,
-        BGFX_TEXTURE_RT
-    );
-    mShadowTexture = depthTex.idx;
-
-    // Create framebuffer from depth texture
-    bgfx::FrameBufferHandle fbHandle = bgfx::createFrameBuffer(1, &depthTex, false);
-    mShadowFramebuffer = fbHandle.idx;
+    // 2048x2048 depth-only target. depthDefaultSampler keeps the pre-RenderTarget sampling
+    // state (bgfx default: wrap + linear) so shadow output is unchanged.
+    Dia::Bgfx::RenderTargetDesc desc;
+    desc.width = kShadowMapSize;
+    desc.height = kShadowMapSize;
+    desc.hdrColour = false;
+    desc.sampleDepth = true;
+    desc.depthOnly = true;
+    desc.depthDefaultSampler = true;
+    mShadowTarget.Create(desc);
 
     // Configure shadow view
     bgfx::setViewClear(mViewId, BGFX_CLEAR_DEPTH, 0, 1.0f, 0);
     bgfx::setViewRect(mViewId, 0, 0, kShadowMapSize, kShadowMapSize);
+    bgfx::FrameBufferHandle fbHandle;
+    fbHandle.idx = mShadowTarget.FramebufferIdx();
     bgfx::setViewFrameBuffer(mViewId, fbHandle);
 }
 
-ShadowRenderer::~ShadowRenderer()
-{
-    // Destroy framebuffer first (refs the texture)
-    if (mShadowFramebuffer != bgfx::kInvalidHandle)
-    {
-        bgfx::FrameBufferHandle fbHandle;
-        fbHandle.idx = mShadowFramebuffer;
-        bgfx::destroy(fbHandle);
-    }
-
-    // Then destroy depth texture
-    if (mShadowTexture != bgfx::kInvalidHandle)
-    {
-        bgfx::TextureHandle texHandle;
-        texHandle.idx = mShadowTexture;
-        bgfx::destroy(texHandle);
-    }
-}
+ShadowRenderer::~ShadowRenderer() = default; // mShadowTarget destroys its framebuffer and depth texture
 
 void ShadowRenderer::RenderShadowMap(const Dia::Graphics3D::Mesh3DFrameData& frameData,
                                       Dia::Mesh3D::Mesh3DAssetHandler* meshHandler)
@@ -107,12 +102,14 @@ void ShadowRenderer::RenderShadowMap(const Dia::Graphics3D::Mesh3DFrameData& fra
     float viewMtx[16], projMtx[16];
     lightCam.view.GetColumnMajor(viewMtx);
     lightCam.projection.GetColumnMajor(projMtx);
+    RemapClipDepthForBackend(projMtx);
     bgfx::setViewTransform(mViewId, viewMtx, projMtx);
 
     // Cache view*proj for the mesh pass to compute shadow coords in the vertex shader uniform.
     // bgfx requires column-major; store combined as proj * view (applied right-to-left).
     Dia::Maths::Matrix44 lightVP = lightCam.projection * lightCam.view;
     lightVP.GetColumnMajor(mLightViewProj);
+    RemapClipDepthForBackend(mLightViewProj);
 
     // Render all visible meshes from light POV
     const auto& meshDraws = frameData.GetMeshDraws();
@@ -162,12 +159,12 @@ void ShadowRenderer::SetProgram(Dia::Bgfx::ShaderProgram* prog)
 
 unsigned short ShadowRenderer::GetShadowFramebuffer() const
 {
-    return mShadowFramebuffer;
+    return mShadowTarget.FramebufferIdx();
 }
 
 unsigned short ShadowRenderer::GetShadowTexture() const
 {
-    return mShadowTexture;
+    return mShadowTarget.DepthTextureIdx();
 }
 
 unsigned short ShadowRenderer::GetShadowViewId() const

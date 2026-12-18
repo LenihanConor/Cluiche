@@ -12,10 +12,10 @@ language: cpp
 parent_module_id: dia.root
 
 summary: >
-  Score-based action selection layer. ResponseCurve (6 shapes), ActionDef (prerequisite guard + scorers),
+  Score-based action selection layer. ActionDef (prerequisite guard + scorers),
   UtilitySet (winner-takes-all Evaluate, async EvaluateAsync, JSON-loadable), GroupConsiderationContext
   (group-wide max_concurrent enforcement), UtilitySetComponent (IComponent wrapper for DiaEntity),
-  PersonalityProfile (per-action score multipliers + eval-period ticks).
+  PersonalityProfile (per-action score multipliers + eval-period ticks). Uses Dia::Maths::ResponseCurve for curve evaluation.
 
 intent: >
   Provides a data-driven utility AI layer that scores all eligible ActionDefs each evaluation frame
@@ -24,7 +24,6 @@ intent: >
   as a one-shot via SimTimeBudget (DiaSimTime).
 
 responsibilities:
-  - ResponseCurve — maps normalised float [0,1] input to score [0,1] via 6 named easing shapes
   - ActionDef — ConditionExpr prerequisite + DynamicArrayC<ScorerDef> + cooldown + max_concurrent
   - UtilitySet — JSON-loadable immutable collection; winner-takes-all Evaluate() + EvaluateAsync()
   - GroupConsiderationContext — tracks active action counts; enforces max_concurrent group-wide
@@ -48,7 +47,6 @@ dependent_modules:
 
 public_api:
   headers:
-    - Dia/DiaUtilityAI/ResponseCurve.h
     - Dia/DiaUtilityAI/ActionDef.h
     - Dia/DiaUtilityAI/GroupConsiderationContext.h
     - Dia/DiaUtilityAI/UtilitySet.h
@@ -63,6 +61,7 @@ dependencies:
   required:
     - dia.core
     - dia.condition
+    - dia.maths
     - dia.rules
     - dia.simtime
     - dia.entity

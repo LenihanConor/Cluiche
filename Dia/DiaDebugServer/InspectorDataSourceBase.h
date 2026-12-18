@@ -14,12 +14,8 @@
 //
 //   EventDrivenSourceBase — derived class calls Push(payload) when an event
 //     occurs; base handles optional rate limiting.
-//
-//   OnDemandSourceBase — registers a query handler on Activate; derived class
-//     implements HandleQuery(args) for pull-based responses.
 ////////////////////////////////////////////////////////////////////////////////
 #include "DiaDebugServer/IInspectorDataSource.h"
-#include "DiaDebugServer/DebugServer.h"
 
 namespace Dia { namespace DebugServer {
 
@@ -29,16 +25,16 @@ namespace Dia { namespace DebugServer {
 class ChangeDetectedSourceBase : public IInspectorDataSource
 {
 public:
-    void Activate(DebugServer* server) override
+    void Activate(IInspectorPublishSink* sink) override
     {
-        mServer = server;
+        mSink = sink;
         mLastHash = 0;
         mLastSubCount = -1;
     }
 
     void Tick(float /*deltaTime*/, int connectionCount, int subscriptionCount) override
     {
-        if (!mServer || connectionCount == 0) return;
+        if (!mSink || connectionCount == 0) return;
 
         if (subscriptionCount != mLastSubCount)
         {
@@ -55,7 +51,7 @@ public:
         Broadcast(payload);
     }
 
-    void Deactivate() override { mServer = nullptr; }
+    void Deactivate() override { mSink = nullptr; }
 
 protected:
     // Return a hash of current state and populate payload. Called every tick
@@ -64,8 +60,8 @@ protected:
 
     void Broadcast(const Json::Value& payload)
     {
-        if (mServer)
-            mServer->NotifySubscribers(GetTopic(), payload);
+        if (mSink)
+            mSink->Publish(GetTopic(), payload, PublishMode::kLatest);
     }
 
     static unsigned int HashCombine(unsigned int hash, unsigned int value)
@@ -74,7 +70,7 @@ protected:
     }
 
 private:
-    DebugServer*  mServer       = nullptr;
+    IInspectorPublishSink* mSink = nullptr;
     unsigned int  mLastHash     = 0;
     int           mLastSubCount = -1;
     bool          mForceResend  = false;
@@ -86,16 +82,16 @@ private:
 class PeriodicSourceBase : public IInspectorDataSource
 {
 public:
-    void Activate(DebugServer* server) override
+    void Activate(IInspectorPublishSink* sink) override
     {
-        mServer = server;
+        mSink = sink;
         mAccSec = 0.0f;
         Reset();
     }
 
     void Tick(float deltaTime, int connectionCount, int /*subscriptionCount*/) override
     {
-        if (!mServer) return;
+        if (!mSink) return;
 
         if (connectionCount > 0)
             AccumulateSample(deltaTime);
@@ -107,13 +103,13 @@ public:
             if (connectionCount > 0)
             {
                 Json::Value payload = BuildPayload();
-                mServer->NotifySubscribers(GetTopic(), payload);
+                mSink->Publish(GetTopic(), payload, PublishMode::kLatest);
             }
             Reset();
         }
     }
 
-    void Deactivate() override { mServer = nullptr; }
+    void Deactivate() override { mSink = nullptr; }
 
 protected:
     virtual void       AccumulateSample(float deltaTime) = 0;
@@ -121,7 +117,7 @@ protected:
     virtual void       Reset() = 0;
 
 private:
-    DebugServer* mServer = nullptr;
+    IInspectorPublishSink* mSink = nullptr;
     float        mAccSec = 0.0f;
 };
 
@@ -131,16 +127,16 @@ private:
 class EventDrivenSourceBase : public IInspectorDataSource
 {
 public:
-    void Activate(DebugServer* server) override
+    void Activate(IInspectorPublishSink* sink) override
     {
-        mServer = server;
+        mSink = sink;
         mWindowEventsCount = 0;
         mWindowAccSec = 0.0f;
     }
 
     void Tick(float deltaTime, int /*connectionCount*/, int /*subscriptionCount*/) override
     {
-        if (!mServer) return;
+        if (!mSink) return;
         const int maxPerWindow = GetPolicy().maxEventsPerWindow;
         if (maxPerWindow > 0)
         {
@@ -153,53 +149,24 @@ public:
         }
     }
 
-    void Deactivate() override { mServer = nullptr; }
+    void Deactivate() override { mSink = nullptr; }
 
 protected:
-    DebugServer* GetServer() const { return mServer; }
+    IInspectorPublishSink* GetSink() const { return mSink; }
 
     void Push(const Json::Value& payload)
     {
-        if (!mServer) return;
+        if (!mSink) return;
         const int maxPerWindow = GetPolicy().maxEventsPerWindow;
         if (maxPerWindow > 0 && mWindowEventsCount >= maxPerWindow) return;
         ++mWindowEventsCount;
-        mServer->NotifySubscribers(GetTopic(), payload);
+        mSink->Publish(GetTopic(), payload, PublishMode::kOrdered);
     }
 
 private:
-    DebugServer* mServer            = nullptr;
+    IInspectorPublishSink* mSink = nullptr;
     int          mWindowEventsCount = 0;
     float        mWindowAccSec      = 0.0f;
-};
-
-//-----------------------------------------------------------------------------
-// OnDemandSourceBase
-//-----------------------------------------------------------------------------
-class OnDemandSourceBase : public IInspectorDataSource
-{
-public:
-    SourcePolicy GetPolicy() const override
-    {
-        return { SourceStrategy::kOnDemand, 0.0f, 0, 0.0f };
-    }
-
-    void Activate(DebugServer* server) override
-    {
-        mServer = server;
-        mServer->GetQueryRegistry().Register(GetTopic(),
-            [this](const Json::Value& args) { return HandleQuery(args); });
-    }
-
-    void Tick(float /*dt*/, int /*cc*/, int /*sc*/) override {}
-
-    void Deactivate() override { mServer = nullptr; }
-
-protected:
-    virtual Json::Value HandleQuery(const Json::Value& args) = 0;
-
-private:
-    DebugServer* mServer = nullptr;
 };
 
 }} // namespace Dia::DebugServer

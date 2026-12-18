@@ -19,14 +19,16 @@ dependent_modules:
   - dia.core.memory
   - dia.core.crc
   - dia.core.core
+  - dia.core
 
 dependencies:
   required:
-    - dia.assetruntime
     - dia.graphics
     - dia.bgfx
     - dia.threading
     - dia.core.memory
     - dia.core.crc
     - dia.core.core
+    - dia.asset
+    - dia.observation
 ---

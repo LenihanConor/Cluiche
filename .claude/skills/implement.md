@@ -72,7 +72,7 @@ For each batch, in order:
 #### 3a. Dispatch
 
 Dispatch tasks in the batch following `.claude/skills/dispatch.md`:
-- Inline all context: spec excerpt, relevant code paths, binding decisions, test approach
+- Inline the decisions (spec excerpt, binding decisions, acceptance criteria, test approach) and link the code (file + symbol in a Read First list), per `.claude/skills/dispatch.md` § Link Code, Inline Decisions
 - Set the model per the plan's Model column
 - Batch-eligible tasks: implement only — no build/test, that happens once for the whole batch in 3d. Solo (opus/RED-GREEN) tasks: implement AND run their own verification immediately, per `.claude/skills/verify.md`.
 - Tell the subagent to report DONE (with a compact change list, not a full diff — see `.claude/skills/dispatch.md` § Compact Reporting) or BLOCKED, per task
@@ -118,8 +118,8 @@ After all tasks complete. This is the ONLY point in the workflow that runs the f
 1. Update plan status to `Done`
 2. Update spec status to `Done`
 3. Run full verification: `dia pipeline --target googletest` (unfiltered)
-4. Run Observation Opportunity Scan (per CLAUDE.md) on all files touched
-5. Report summary: tasks completed vs blocked, files created/modified, test results, observation opportunities
+4. Run Observation Opportunity Scan (per CLAUDE.md) on all files touched, then implement every High-priority finding (scoped build/test, separate commit). Low findings are only reported.
+5. Report summary: tasks completed vs blocked, files created/modified, test results, High findings implemented, Low findings deferred
 
 ## Resume Behavior
 

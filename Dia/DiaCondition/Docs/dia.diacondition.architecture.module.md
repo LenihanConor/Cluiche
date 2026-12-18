@@ -3,7 +3,7 @@ schema: dia.module.v1
 module_id: dia.condition
 name: DiaCondition
 owner_team: TBD
-layer: domain/gameplay/core
+layer: foundation/services
 status: active
 maturity: dev
 
@@ -26,6 +26,7 @@ responsibilities:
   - ConditionRegistry — concrete IConditionContext with registered accessor callbacks
   - ConditionExpr — JSON-loadable AND/OR/NOT boolean expression tree, evaluated via IConditionContext
   - ConditionGuardAdapter — RegisterAsGuard() free function that wires ConditionExpr into DiaStateMachine CallbackRegistry
+  - Debug-only EvaluateLeaves — DIA_DEBUG per-leaf trace with values and results (no short-circuit, tree order)
   - Test utilities under DiaCondition/Testing/: MockConditionContext, AssertExprResult
 
 non_responsibilities:

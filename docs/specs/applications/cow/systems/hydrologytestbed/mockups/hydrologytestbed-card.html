@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>DraoiHexWorldHydrology card - mockup v5 (card contents only, shared sections in the host)</title>
+<!--
+  v5 (2026-12-04, audit 2026-12-04, docs/research/tool_tiers_hexworld_worldsim/audit.md "In-game tier"): DraoiHexWorldHydrology CARD CONTENTS ONLY. The card declares
+  uses: world, clock, health, viewer and contains only WATER INPUT (presets, forced wet/dry year), PARAMETERS and READOUTS. The shared sections are drawn
+  once at the top of the debug panel by the host; see docs/specs/applications/cow/systems/cowtestbedhost/mockups/multi-panel-layout-v2.html.
+  v5 MOVED (where it went): WORLD, launched-with, MODE (read-only, launch), scenario + watch text -> `world`; TIME (speed, pause, step week/season/year,
+   Sync/Deferred) -> `clock`; VIEW layer picker, legend, cell inspector (DraoiHexWorldHydrology rows contributed to the viewer selection inspector) -> `viewer`; HYDRO HEALTH and
+   step_ms vs budget -> `health`; terrain-hash warning -> `world`. River/flow arrows, basin boundaries and flood flags are REGISTERED with the viewer by DraoiHexWorldHydrology
+   (note below). The map on the right is a stand-in for the host viewer and game view.
+  v5 REMOVED: HISTORY hint row, LAUNCH SCENARIO, climate-cycle pin (slow re-spin, deferred to editor runs). Forced wet/dry year stays in WATER INPUT.
+  ---- earlier header (v4) follows ----
+  v4 (2026-12-04): DraoiHexWorldHydrology HYDROLOGY DEBUG CARD, live-only cards (user 2026-12-04): shows and tweaks the RUNNING game only. The card belongs to DraoiHexWorldHydrology
+  Hydrology and works in any stage running DraoiHexWorldHydrology, including the game. v4 REMOVED (and where it went):
+   - Bundle picker + Load, re-spin state: world is chosen at launch (boot menu preset / Open in testbed from the editor); card shows it read-only.
+   - Scripted/Coupled switch: chosen at launch; card shows "Mode: Coupled (launch)" read-only. Coupled-refused / DraoiHexWorldWeather-absent states dropped with it.
+   - HISTORY section (timeline scrub), Export history: CluicheInspector (HexWorldInspector); card shows the hint "History & graphs: CluicheInspector".
+   - GUIDED SCENARIO picker + walkthrough (Run, Prev/Next, setup-failed): launch preset scenario=<id>; card shows one read-only line + watch text.
+   - Session-hint bar (FullWorldTestbed hint): a world picker in disguise, replaced by launch. Pack choice: editor bundles / Inspector. Verdict text: none.
+  v4 KEPT: presets (enabled in Coupled, "Coupled: preset sets fills only; weather comes from DraoiHexWorldWeather"), year-step, forced wet/dry year, climate cycle,
+  READOUTS incl. step_ms vs budget, live PARAMETERS. SCENARIO bar only switches which bundle/mode/launch scenario is *shown as loaded*.
+  ---- earlier header (v3) follows ----
+  MOCKUP ONLY. v3 for PD-015 (docs/specs/platform/Cluiche.md, 2026-12-04). Rewrites the unapproved v1/v2 draft. Visual gate for stage-and-world plan task 1.
+  No HydrologyTestbedCard / HydrologyTestbedCardModel code is written until the user signs this off.
+  Same look and widgets as the World Generation world generation panel (worldgeneration-editor-mockup-v2.html, approved) and the sibling weathertestbed-card.html: left 520px collapsible
+  debug panel, game view on the right, SCENARIO bar above the view. The DraoiHexWorldHydrology tools (layer picker, history timeline, river/basin/flood overlays, cell
+  inspector, live param sliders) are SECTIONS OF THIS PANEL, not separate windows. Every control posts one shared command (DiaAPI / sim-hosted) and the
+  command name is printed under the control, so CluicheInspector can trigger the same thing remotely. Values come from a published stats struct.
+  Description line <= 80 chars. Every state is reachable from the SCENARIO bar above the view or the URL hash,
+  e.g. #world=dry&mode=coupled&a4=absent&flood=yes&year=running&health=failing.
+
+  v3 REMOVED (PD-015: no in-game editor, testbeds load content and run it, they do not author or judge):
+   - PRECHECKS section, "invalid world / re-pick the seed", INVALID WORLD banner: shape prechecks run once at bake time in HexWorldTestWorlds, not on load.
+   - verdict-eligible / "exploration: no verdict" badges and the Small/Standard/Large size picker: size is the bundle's, shown read-only.
+   - Preset + seed row and generated-in-ms revision: worlds are baked bundles, shown as bundle id + short terrain hash.
+   - VERDICT section with "Run headless verdict" (cow.hydrologytestbed.run) and live check lines (were never drawn, now cut from the spec too); only a
+     read-only hint line names the SLOW_ test.
+   - Mockup-notes table of check-line and layer-picker questions.
+  v3 ADDED / CHANGED: bundle picker + Load (cow.hydrologytestbed.world), terrain-hash line and mismatch warning state, re-spin progress, Coupled-blocked state
+   (DraoiHexWorldWeather absent), year-step with progress and Cancel, four DraoiHexWorldHydrology presets, forced wet/dry year, climate-cycle scrubber (Coupled only), PARAMETERS
+   (DraoiHexWorldHydrology live sliders, ephemeral, never saved), READOUTS (store totals, balance-error value, step_ms, DraoiHexWorldEcologySuccession counters; plain numbers, no pass/fail),
+   GUIDED SCENARIO (setup + watch text + overlay switching only), Export history (debug convenience under out/), flood-in-progress state.
+
+  Answers to the Open Design Questions (user decisions 2026-12-04):
+   - Bundle size (system ODQ A, stage ODQ A): DECIDED. Test worlds are baked at all three sizes as separate bundles (coast_range_small/standard/large,
+     dry_interior_small/standard/large). Size is picked by picking the bundle; no separate size control. Verdicts (SLOW_ GoogleTests) run at Small;
+     Standard and Large are for performance readouts and game-scale viewing. Small 66x42 (2,772 cells), Standard 80x52 (4,160), Large 104x64 (6,656).
+     READOUTS step_ms shows the loaded bundle's size and its budget.
+   - 65-week live trace ring (WeatherTestbed only, not drawn here): DECIDED, dropped. cow.weathertestbed.livesmoke: OPEN.
+   - Presets in Coupled mode: DECIDED, enabled. "Coupled: DraoiHexWorldWeather and DraoiHexWorldHydrology live in World Step order. A preset applies its fills only; DraoiHexWorldWeather supplies the weather."
+     Forced year stays enabled in both.
+   - Graphs over time: none here; Export history writes out/ for the Inspector (HexWorldInspector).
+   - Mode switch: shown as a rebuild + reload of the bundle (stage-and-world ODQ 1 assumed to resolve as "World Step supports it"; if not, the same
+     button becomes "restart stage in other mode").
+  Sample data only. [NEW] marks widgets not in the World Generation or WeatherTestbed panels.
+-->
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background:#0c0e10; font-family:'Consolas','Courier New',monospace; font-size:12px; color:#d4d4d4; height:100vh; overflow:hidden; user-select:none; }
+#viewport { position:fixed; left:520px; right:0; top:80px; bottom:0; display:flex; align-items:center; justify-content:center; }
+#panel { position:fixed; top:0; left:0; width:520px; height:100vh; background:#181818; border-right:1px solid #2a2a2a; display:flex; flex-direction:column; }
+.hdr { background:#1f1f1f; border-bottom:1px solid #2d2d2d; padding:7px 10px; display:flex; gap:8px; align-items:center; }
+.hdr .t { font-size:10px; color:#7a7a7a; letter-spacing:2px; font-weight:700; flex:1; }
+.pill { font-size:10px; padding:1px 6px; border-radius:8px; background:#243b2a; color:#7fd18b; }
+.pill.busy { background:#3b3524; color:#e0b84c; } .pill.fail { background:#3b2424; color:#e07070; } .pill.lock { background:#2a3550; color:#8fb0e8; }
+#scroll { flex:1; overflow-y:auto; }
+#scroll::-webkit-scrollbar { width:6px; } #scroll::-webkit-scrollbar-thumb { background:#333; }
+.sec { border-bottom:1px solid #2a2a2a; }
+.sec > .sh { display:flex; align-items:center; gap:6px; padding:5px 10px; background:#1c1c1c; color:#9a9a9a; font-size:10px; letter-spacing:1.5px; font-weight:700; cursor:pointer; }
+.sec > .sh .c { color:#555; width:10px; } .sec > .sh .r { margin-left:auto; color:#666; letter-spacing:0; font-weight:400; }
+.sec.closed > .sb { display:none; } .sec.closed > .sh .c::before { content:'\25B8'; } .sec:not(.closed) > .sh .c::before { content:'\25BE'; }
+.sb { padding:6px 10px 8px; }
+.row { display:flex; align-items:center; gap:6px; margin:3px 0; }
+.row label { width:128px; color:#aaa; flex-shrink:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.row .v { width:46px; text-align:right; color:#9ec7e8; flex-shrink:0; }
+.row .st { width:14px; text-align:center; font-size:9px; color:#555; flex-shrink:0; }
+.track { position:relative; flex:1; height:14px; display:flex; align-items:center; }
+.track input[type=range] { width:100%; height:3px; accent-color:#5a9fd4; cursor:pointer; }
+.dtick { position:absolute; top:1px; width:1px; height:12px; background:#666; pointer-events:none; }
+.modified label { color:#e8c97a; }
+.sub { color:#666; font-size:10px; letter-spacing:1px; margin:7px 0 2px; }
+input[type=text], input[type=number], select { background:#101010; border:1px solid #333; color:#d4d4d4; font:inherit; padding:2px 5px; height:20px; }
+input[type=text] { flex:1; min-width:0; }
+button { background:#2a2a2a; border:1px solid #3a3a3a; color:#d4d4d4; font:inherit; padding:2px 9px; height:21px; cursor:pointer; }
+button:hover { background:#333; } button.pri { background:#2a4a66; border-color:#3d6a92; } button.dng { background:#5a2a2a; border-color:#8a4040; }
+button:disabled { opacity:.35; cursor:default; } button.on { background:#2a4a66; border-color:#3d6a92; }
+.seg { display:flex; } .seg button { border-right-width:0; } .seg button:last-child { border-right-width:1px; }
+.bar { background:#3b3524; border-bottom:1px solid #5a4d2a; color:#e0c87a; padding:6px 10px; display:none; align-items:center; gap:8px; }
+.bar.show { display:flex; } .bar span { flex:1; } .bar.info { background:#26324a; border-color:#3d5280; color:#9db8ea; }
+.tim { display:grid; grid-template-columns:96px 1fr 52px; gap:2px 6px; align-items:center; }
+.tim .n { color:#aaa; } .tim .b { height:7px; background:#222; } .tim .b i { display:block; height:100%; background:#5a9fd4; }
+.tim .b.skip i { background:#2f3a44; } .tim .ms { text-align:right; color:#9ec7e8; } .tim .ms.skip { color:#555; }
+.legend { display:flex; flex-wrap:wrap; gap:2px 10px; margin:4px 0; color:#aaa; } .legend i { display:inline-block; width:9px; height:9px; margin-right:4px; }
+.tg { display:flex; flex-wrap:wrap; gap:2px 12px; } .tg label { color:#aaa; cursor:pointer; } .tg input { vertical-align:middle; margin-right:3px; }
+.kv { display:grid; grid-template-columns:96px 1fr; gap:1px 8px; } .kv .k { color:#777; } .kv .h { color:#e8c97a; margin-top:4px; letter-spacing:1px; font-size:10px; grid-column:1/3; }
+.kv .lay { color:#9ec7e8; }
+.stub { color:#666; font-style:italic; padding:4px 0; }
+.new { color:#e07a5f; font-size:9px; margin-left:4px; letter-spacing:0; font-weight:400; }
+canvas { image-rendering:pixelated; border:1px solid #222; }
+#scen { position:fixed; left:520px; right:0; top:0; height:80px; background:#13161a; border-bottom:1px solid #262b31; display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; padding:3px 10px; white-space:nowrap; }
+#scen .g { display:flex; align-items:center; gap:3px; } #scen .g b { color:#6b7a8a; font-size:9px; letter-spacing:1px; margin-right:3px; }
+#scen button { height:19px; padding:0 6px; font-size:11px; }
+/* new widgets */
+.card { background:#141414; border:1px solid #2a2a2a; padding:6px 8px; margin:4px 0; }
+.card .ttl { display:flex; align-items:center; gap:8px; } .card .ttl b { letter-spacing:1px; font-size:10px; color:#9a9a9a; }
+.badge { font-size:10px; padding:0 6px; border-radius:3px; background:#243b2a; color:#7fd18b; }
+.badge.warn { background:#3b3524; color:#e0b84c; } .badge.bad { background:#3b2424; color:#e07070; } .badge.mute { background:#262626; color:#888; } .badge.info { background:#26324a; color:#8fb0e8; }
+.prog { position:relative; height:10px; background:#222; margin:4px 0 2px; } .prog i { display:block; height:100%; background:#5a9fd4; }
+.prog.t i { background:#c9a43a; } .progl { display:flex; justify-content:space-between; color:#888; font-size:10px; }
+.dim { color:#777; } .ok { color:#7fd18b; } .bad { color:#e07070; } .warnc { color:#e0b84c; }
+.g-row { border-top:1px solid #222; padding:3px 0; } .g-row:first-child { border-top:0; }
+.g-head { display:flex; align-items:center; gap:6px; cursor:pointer; } .g-head .car { color:#555; width:10px; }
+.g-head .id { flex:1; color:#d4d4d4; } .g-body { display:none; margin:3px 0 3px 16px; color:#aaa; } .g-row.open .g-body { display:block; } .g-row.open .car::before { content:'\25BE'; } .g-row:not(.open) .car::before { content:'\25B8'; }
+.diag { color:#c9a0a0; margin:1px 0; } .diag.terrain { color:#d9c07a; }
+.chips { display:flex; flex-wrap:wrap; gap:3px; margin:2px 0; } .chip { background:#222; border:1px solid #333; padding:0 5px; color:#9ec7e8; cursor:pointer; font-size:11px; } .chip:hover { background:#2d3a48; }
+.mgrid { display:grid; grid-template-columns:auto 1fr; gap:0 10px; } .mgrid span:nth-child(odd) { color:#777; }
+.kindrow { display:flex; align-items:center; gap:6px; margin:1px 0 1px 14px; color:#aaa; } .kindrow input { margin:0; } .kindrow .sw { width:14px; text-align:center; font-size:13px; line-height:1; } .kindrow .n { margin-left:auto; color:#666; }
+.wlist { border:1px solid #2a2a2a; background:#101010; max-height:86px; overflow-y:auto; margin:3px 0; } .wl { padding:2px 6px; display:flex; gap:8px; cursor:pointer; } .wl:hover { background:#1c242d; } .wl.sel { background:#233447; } .wl .m { margin-left:auto; color:#666; }
+.err { background:#2c1c1c; border:1px solid #5a3030; color:#e0a0a0; padding:5px 8px; margin:4px 0; } .err b { color:#f0b0b0; }
+.warnbox { background:#2c281a; border:1px solid #5a4d2a; color:#d9c07a; padding:4px 8px; margin:4px 0; }
+.hint { color:#e0b84c; font-size:10px; margin:2px 0; }
+.dis { opacity:.45; pointer-events:none; }
+.gap { margin:6px 0; color:#aaa; width:100%; } .gap td { padding:1px 8px 1px 0; vertical-align:top; } .gap .okc { color:#7fd18b; white-space:nowrap; } .gap .no { color:#e07a5f; white-space:nowrap; } .gap .q { color:#e0b84c; white-space:nowrap; }
+code { color:#9ec7e8; }
+.seg2 { display:flex; flex-wrap:wrap; gap:0; } .seg2 button { border-right-width:0; } .seg2 button:last-child { border-right-width:1px; }
+.tl { position:relative; height:22px; background:#101010; border:1px solid #2a2a2a; cursor:pointer; margin:4px 0; }
+.tl .wk { position:absolute; top:0; bottom:0; border-right:1px solid #181818; background:#263f56; } .tl .wk.cur { background:#3d6a92; } .tl .wk.old { background:#1b2430; }
+.tl .hd { position:absolute; top:-2px; bottom:-2px; width:2px; background:#fff; } .tl.off { cursor:default; background:repeating-linear-gradient(45deg,#141414,#141414 6px,#101010 6px,#101010 12px); }
+.banner { position:fixed; left:calc(520px + 50%); transform:translateX(-50%); top:92px; padding:4px 14px; font-weight:700; letter-spacing:1px; border:1px solid; display:none; margin-left:-260px; z-index:3; }
+.banner.bad { background:#3b2424; color:#e07070; border-color:#7a3a3a; } .banner.warn { background:#3b3524; color:#e0b84c; border-color:#6a5a2a; }
+.vlab { position:fixed; right:10px; bottom:8px; color:#6b7a8a; font-size:11px; text-align:right; line-height:1.5; }
+.rst { height:19px; padding:0 5px; font-size:11px; } .scn { background:#141a20; border:1px solid #2a3846; padding:5px 8px; margin:4px 0; } .scn .tx { color:#c8d6e3; line-height:1.4; margin:3px 0; }
+.stepdots { display:flex; gap:4px; margin:3px 0; } .stepdots i { width:18px; height:5px; background:#222; } .stepdots i.on { background:#5a9fd4; }
+.mono { color:#9ec7e8; } .toast { color:#7fd18b; font-size:10px; margin:3px 0; }
+.gauge { height:8px; background:#222; margin:3px 0; position:relative; } .gauge i { display:block; height:100%; background:#5a9fd4; }
+</style>
+</head>
+<body>
+
+<div id="scen">
+  <div class="g"><b>LOADED BUNDLE</b><button data-k="bundle" data-v="coast_small">coast_range &middot; Small</button><button data-k="bundle" data-v="coast_standard">coast_range &middot; Standard</button><button data-k="bundle" data-v="coast_large">coast_range &middot; Large</button><button data-k="bundle" data-v="dry_small">dry_interior &middot; Small</button><button data-k="bundle" data-v="dry_standard">dry_interior &middot; Standard</button><button data-k="bundle" data-v="dry_large">dry_interior &middot; Large</button></div>
+  <div class="g"><b>LAUNCH MODE</b><button data-k="mode" data-v="scripted">Scripted</button><button data-k="mode" data-v="coupled">Coupled</button></div>
+  <div class="g"><b>FORCED YEAR</b><button data-k="year" data-v="idle">idle</button><button data-k="year" data-v="running">running</button></div>
+  <div class="g"><b>FLOOD</b><button data-k="flood" data-v="no">none</button><button data-k="flood" data-v="yes">in progress</button></div>
+  <div class="g"><b>DraoiHexWorldHydrology STATE</b><button data-k="health" data-v="degraded">Degraded (expected)</button><button data-k="health" data-v="failing">Failing</button></div>
+  <div class="g"><b>PARAMS</b><button data-k="params" data-v="default">defaults</button><button data-k="params" data-v="modified">modified</button></div>
+</div>
+
+<div id="viewport"><canvas id="map" width="900" height="560"></canvas></div>
+<div class="banner" id="banner"></div>
+<div class="vlab" id="vlab"></div>
+
+<div id="panel">
+  <div class="hdr"><span class="t">DraoiHexWorldHydrology HYDROLOGY CARD</span><span class="pill" id="pill">Ready</span></div>
+
+  <div id="scroll">
+    <div class="card" style="margin:6px 10px"><div class="dim">Shared sections (world, clock, health, viewer) are drawn by the host &mdash; see <code>cowtestbedhost/mockups/multi-panel-layout-v2.html</code>. <span class="badge info">uses: world, clock, health, viewer</span></div></div>
+
+    <div class="sec" id="s-drive"><div class="sh"><span class="c"></span>WATER INPUT<span class="r" id="drvSum"></span></div><div class="sb">
+      <div class="sub" style="margin-top:0">PRESETS</div>
+      <div class="seg2" id="presetSeg"></div>
+      <div class="hint" id="presetHint"></div>
+      <div class="dim" style="font-size:10px">cow.hydro.preset {name}</div>
+      <div class="sub">FORCED YEAR (runs 52 weeks)</div>
+      <div class="row"><label></label><button id="fyWet">Forced wet year</button><button id="fyDry">Forced dry year</button></div>
+      <div class="hint" id="fyHint"></div>
+      <div class="dim" style="font-size:10px">cow.hydrologytestbed.forced_year {kind: wet|dry}</div>
+      <div class="prog t" id="yP" style="display:none"><i style="width:60%"></i></div>
+      <div class="progl" id="yL" style="display:none"><span>forced year: 31 / 52 weeks</span><button id="ycancel" class="dng rst">Cancel</button></div>
+    </div></div>
+    <div class="sec" id="s-read"><div class="sh"><span class="c"></span>READOUTS<span class="r" id="readSum"></span></div><div class="sb">
+      <div class="sub" style="margin-top:0">WATER BY STORE (relative)</div>
+      <div class="tim" id="stores"></div>
+      <div class="kv" style="margin-top:5px"><span class="k">Balance error</span><span id="bal"></span><span class="k">step_ms</span><span id="stepms"></span><span class="k">Largest tree</span><span id="tree"></span></div>
+      <div class="sub">DraoiHexWorldEcologySuccession-FACING COUNTERS (max cell, cells past threshold)</div>
+      <div class="kv" id="ctrs"></div>
+      <div class="dim" style="font-size:10px;margin-top:3px">Plain numbers from the published stats struct, no pass/fail. cow.hydro.state, cow.hydro.balance</div>
+    </div></div>
+
+
+    <div class="sec" id="s-par"><div class="sh"><span class="c"></span>PARAMETERS<span class="r" id="parSum"></span></div><div class="sb">
+      <div class="dim" style="margin-bottom:3px">Live tweaking. Changes are ephemeral: never saved; a restart restores sidecar defaults. <span class="new">[NEW]</span></div>
+      <div id="parBody"></div>
+      <div class="row"><label></label><button id="parRst">Reset all to sidecar defaults</button></div>
+      <div class="toast" id="parToast"></div>
+      <div class="dim" style="font-size:10px">cow.hydro.params {action: set, key, value} (reply: queued, key, value, effectiveDay); {action: reload} for the defaults. Ranges and defaults come from the sidecar.</div>
+    </div></div>
+
+
+
+    <div class="sec" id="s-reg"><div class="sh"><span class="c"></span>REGISTERED WITH THE HOST<span class="r">no controls here</span></div><div class="sb">
+      <div class="kv"><span class="k">viewer overlays</span><span>River / flow arrows, basin boundaries, flood flags (toggled in the viewer section)</span>
+      <span class="k">viewer layers</span><span>Soil Moisture, Ground Water, Surface Water, River Flow, Flood Flag, Ice, Glacier Mass, Passability</span>
+      <span class="k">selection rows</span><span>DraoiHexWorldHydrology: all eight layer values for the selected cell</span>
+      <span class="k">health row</span><span>DraoiHexWorldHydrology: state, step_ms vs budget for the loaded size</span></div>
+    </div></div>
+
+  </div>
+</div>
+
+<script>
+const LAYERS=[{id:'soil',n:'Soil Moisture',k:'S'},{id:'ground',n:'Ground Water',k:'G'},{id:'surface',n:'Surface Water',k:'U'},{id:'flow',n:'River Flow',k:'F'},{id:'flooded',n:'Flood Flag',k:'L'},{id:'ice',n:'Ice',k:'I'},{id:'glacier',n:'Glacier Mass',k:'M'},{id:'passability',n:'Passability',k:'P'}];
+const WORLDS={
+  coast_small:   {id:'coast_range_small',   hash:'a3f9c2e1', size:'Small',    w:66, h:42, rev:3, ms:1.8, budget:4},
+  coast_standard:{id:'coast_range_standard',hash:'7c21e0b4', size:'Standard', w:80, h:52, rev:3, ms:3.1, budget:6},
+  coast_large:   {id:'coast_range_large',   hash:'e84d19a6', size:'Large',    w:104,h:64, rev:3, ms:5.2, budget:10},
+  dry_small:     {id:'dry_interior_small',  hash:'5b07d4c8', size:'Small',    w:66, h:42, rev:2, ms:1.6, budget:4},
+  dry_standard:  {id:'dry_interior_standard',hash:'19ac6f03',size:'Standard', w:80, h:52, rev:2, ms:2.8, budget:6},
+  dry_large:     {id:'dry_interior_large',  hash:'c0f5b72d', size:'Large',    w:104,h:64, rev:2, ms:4.7, budget:10}
+};
+const WB=k=>WORLDS[k+'_'+S.size];
+const PRESETS=['melt_pulse','wet_then_dry','ice_age','flash_flood_fords'];
+const PARAMS=[
+  {k:'soil.infiltration',   min:0,max:1,   def:0.45,step:.01},
+  {k:'routing.runoff',      min:0,max:1,   def:0.60,step:.01},
+  {k:'surface.evaporation', min:0,max:1,   def:0.30,step:.01},
+  {k:'glacier.melt_rate',   min:0,max:1,   def:0.25,step:.01},
+  {k:'flood.mean_weeks',    min:4,max:1040,def:8,   step:1}
+];
+const MOD={'soil.infiltration':.7,'routing.runoff':.6,'surface.evaporation':.3,'glacier.melt_rate':.5,'flood.mean_weeks':52};
+const S={world:'coast',size:'small',mode:'scripted',a4:'present',load:'idle',hash:'ok',year:'idle',flood:'no',hist:'no',health:'degraded',params:'default',scn:'',hint:'none',layer:'flow',week:23,stepmode:'sync',speed:0,pos:0,retained:13,sel:{x:19,y:12},scnStep:0,preset:'melt_pulse',fy:'',set:null,val:{},cyc:'pinned'};
+const $=id=>document.getElementById(id);
+const q=new URLSearchParams(location.hash.slice(1)); q.forEach((v,k)=>{ if(k==='bundle'){const a=v.split('_'); if(a.length==2){S.world=a[0];S.size=a[1];} return; } if(k in S && k!=='val'&&k!=='sel') S[k]=(typeof S[k]==='number')?+v:v; });
+PARAMS.forEach(p=>S.val[p.k]=(S.params==='modified')?MOD[p.k]:p.def);
+
+let W=66,H=42;
+function noise(x,y){const s=Math.sin(x*12.9898+y*78.233)*43758.5453;return s-Math.floor(s);}
+function ocean(x,y){x=x*44/W;y=y*28/H;return S.world==='dry'? x<3 : x<7+1.5*Math.sin(y*.6);}
+function elev(x,y){x=x*44/W;y=y*28/H;let e=.15+.55*Math.exp(-Math.pow((x-22)/5.5,2))*(.75+.3*Math.sin(y*.5))+.1*noise(x,y); if(S.world==='dry') e=.3+.35*Math.exp(-Math.pow((x-30)/5,2))+.08*noise(x,y); const c=S.world==='dry'?0:Math.max(0,(8-x)/8); return Math.max(0,e-c*.45);}
+function isRiver(x,y){const X=x*44/W,Y=y*28/H; return !ocean(x,y) && elev(x,y)>.15 && X<30 && Math.abs(Y-14)<8+3*Math.sin(X*.3);}
+function isFlood(x,y){const X=x*44/W,Y=y*28/H; return S.flood==='yes' && !ocean(x,y) && X<22 && Y>16 && X>10 && X<18;}
+function fld(id,x,y){const X=x*44/W,e=elev(x,y),se=(Math.sin((S.week-6)/52*2*Math.PI)+1)/2,r=isRiver(x,y);
+  switch(id){
+  case 'soil':return ocean(x,y)?0:Math.min(1,.3+.4*Math.exp(-Math.abs(X-17)/9)+.15*noise(x,y+S.week));
+  case 'ground':return ocean(x,y)?0:Math.min(1,.2+.3*Math.exp(-Math.abs(X-20)/7)+.1*noise(x,y));
+  case 'surface':return ocean(x,y)?1:(r?.6:.05)+.05*noise(x,y)+(isFlood(x,y)?.3:0);
+  case 'flow':return r?Math.min(1,.4+.3*Math.exp(-Math.abs(X-15)/6)+.1*noise(x,y)+(S.flood==='yes'?.15:0)):0;
+  case 'flooded':return isFlood(x,y)?.7:0;
+  case 'ice':return ocean(x,y)?0:Math.max(0,Math.min(1,(e-.5)*4*(1-se*.9)));
+  case 'glacier':return ocean(x,y)?0:Math.max(0,Math.min(1,(e-.65)*5*(1-se*.7)));
+  case 'passability':return ocean(x,y)?.1:Math.max(0,Math.min(1,.8-(r?.2:0)-.3*(isFlood(x,y)?1:0)));}
+  return 0;}
+const RAMP={soil:[[70,50,30],[120,100,70],[200,180,140]],ground:[[40,80,120],[80,140,180],[120,200,240]],surface:[[30,50,90],[60,120,180],[90,180,240]],flow:[[40,60,80],[80,160,220],[120,220,255]],flooded:[[40,40,40],[200,80,80],[255,120,120]],ice:[[100,120,140],[180,200,220],[240,250,255]],glacier:[[140,150,160],[210,220,230],[250,252,255]],passability:[[60,40,40],[160,140,120],[230,230,230]]};
+function ramp(id,v){v=Math.max(0,Math.min(1,v));const r=RAMP[id],t=v*(r.length-1),i=Math.min(r.length-2,Math.floor(t)),f=t-i;return r[i].map((c,k)=>Math.round(c+(r[i+1][k]-c)*f));}
+const cv=$('map'),cx=cv.getContext('2d');
+const baseCv=document.createElement('canvas'); let GEO=null, T0=performance.now();
+function shade(x,y){ return (elev(x-1,y)-elev(x+1,y))*1.6 + (elev(x,y-1)-elev(x,y+1))*0.8; }
+function hexPath(c,px,py,r){c.beginPath(); for(let k=0;k<6;k++){const a=Math.PI/3*k+Math.PI/6;c.lineTo(px+r*Math.cos(a),py+r*Math.sin(a));} c.closePath();}
+function drawMap(){
+  const vp=$('viewport'); cv.width=Math.max(100,vp.clientWidth-20); cv.height=Math.max(100,vp.clientHeight-20); baseCv.width=cv.width; baseCv.height=cv.height;
+  const b=baseCv.getContext('2d'), r=Math.min(cv.width/(W*1.75+1),cv.height/(H*1.52+1)), dx=r*1.74, dy=r*1.5, ox=(cv.width-W*dx)/2+r, oy=(cv.height-H*dy)/2+r;
+  b.clearRect(0,0,cv.width,cv.height);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const px=ox+x*dx+(y%2?dx/2:0), py=oy+y*dy, oc=ocean(x,y); let c;
+    if(oc && S.layer!=='surface'){ const d=Math.min(1,(7-x*44/W)/7+.1); c=[18+14*(1-d),44+22*(1-d),70+30*(1-d)]; }
+    else { c=ramp(S.layer,fld(S.layer,x,y)); const sh=oc?0:shade(x,y); c=c.map(v=>Math.max(0,Math.min(255,v*(1+sh)))); }
+    hexPath(b,px,py,r+.4); b.fillStyle='rgb('+c.map(Math.round)+')'; b.fill();
+    if(!oc && ocean(x-1,y)){ b.strokeStyle='rgba(180,210,230,.55)'; b.lineWidth=1.4; b.stroke(); }
+  }
+  GEO={ox,oy,dx,dy,r}; cv._g=GEO;
+}
+function seasonOf(w){return ['Spring','Summer','Autumn','Winter'][Math.floor((((w%52)+52)%52)/13)];}
+function hudText(x,y,t,c){ cx.font='10px Consolas,monospace'; cx.fillStyle=c; cx.fillText(t,x,y); }
+function hudChip(x,y,items,tag,tagBg,tagFg){ cx.font='bold 12px Consolas,monospace'; const txt=items.map(i=>i[0]+(i[1]!==''?' '+i[1]:'')).join('  ·  '); const tw=cx.measureText(txt).width+16, th=24;
+  cx.fillStyle='rgba(12,14,16,.82)'; cx.fillRect(x,y,tw+66,th); cx.fillStyle='#e6edf3'; cx.fillText(txt,x+8,y+16); cx.fillStyle=tagBg; cx.fillRect(x+tw,y+3,60,th-6); cx.fillStyle=tagFg; cx.font='bold 10px Consolas,monospace'; cx.fillText(tag,x+tw+6,y+16); }
+function frame(t){
+  if(!GEO){requestAnimationFrame(frame);return;}
+  const g=GEO, w=cv.width, h=cv.height; T0=t;
+  cx.clearRect(0,0,w,h); cx.drawImage(baseCv,0,0);
+  const riverOn=true, basinOn=false, floodOn=(S.flood==='yes'), moving=S.speed>0;
+  if(riverOn){ cx.strokeStyle='rgba(120,180,240,.55)'; cx.lineWidth=1.5;
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){ if(isRiver(x,y)){const px=g.ox+x*g.dx+(y%2?g.dx/2:0),py=g.oy+y*g.dy; hexPath(cx,px,py,g.r*.6); cx.stroke();
+      const ph=moving?((t/700+x*.13)%1):.5; cx.fillStyle='rgba(200,230,255,.6)'; cx.fillRect(px-g.r*.5+ph*g.r,py-1,3,2);} } }
+  if(basinOn){ cx.strokeStyle='rgba(200,160,100,.4)'; cx.lineWidth=1.2;
+    for(let bx=12;bx<36;bx+=12)for(let by=8;by<24;by+=8){cx.beginPath();for(let k=0;k<=40;k++){const a=k/40*Math.PI*2,px=g.ox+(bx+6*Math.cos(a))*W/44*g.dx,py=g.oy+(by+4*Math.sin(a))*H/28*g.dy;if(k)cx.lineTo(px,py);else cx.moveTo(px,py);} cx.closePath();cx.stroke();} }
+  if(floodOn){ cx.fillStyle='rgba(220,80,80,.35)';
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){ if(fld('flooded',x,y)>.3){const px=g.ox+x*g.dx+(y%2?g.dx/2:0),py=g.oy+y*g.dy; hexPath(cx,px,py,g.r); cx.fill();} } }
+  if(S.sel){ const s=S.sel, px=g.ox+s.x*g.dx+(s.y%2?g.dx/2:0), py=g.oy+s.y*g.dy; hexPath(cx,px,py,g.r); cx.lineWidth=2.2; cx.strokeStyle='#fff'; cx.stroke(); }
+  const season=seasonOf(S.week), live=S.pos===0;
+  hudChip(10,10,[['WEEK',S.week-S.pos],['YEAR',Math.floor((S.week-S.pos)/52)+1],[season.toUpperCase(),'']], live?'LIVE':'HISTORY -'+S.pos+' wk', live?'#2a5a34':'#5a4a1c', live?'#7fd18b':'#e0b84c');
+  hudText(10,40,(S.speed?S.speed+'x':'paused')+' · '+(S.stepmode==='sync'?'sync step':'deferred +k')+' · '+WB(S.world).id+' · '+S.mode.toUpperCase(),'#8a98a6');
+  const cxr=w-44, cyr=48, ang=((S.week%52)/52)*Math.PI*2-Math.PI/2; cx.strokeStyle='rgba(255,255,255,.25)'; cx.lineWidth=2; cx.beginPath(); cx.arc(cxr,cyr,26,0,7); cx.stroke();
+  ['#7fd18b','#e0b84c','#e07a5f','#8fb0e8'].forEach((c,i)=>{cx.strokeStyle=c; cx.beginPath(); cx.arc(cxr,cyr,26,-Math.PI/2+i*Math.PI/2+.06,-Math.PI/2+(i+1)*Math.PI/2-.06); cx.stroke();});
+  cx.fillStyle='#fff'; cx.beginPath(); cx.arc(cxr+26*Math.cos(ang),cyr+26*Math.sin(ang),4.5,0,7); cx.fill(); hudText(cxr-12,cyr+4,'wk '+(S.week%52),'#cfd6dd');
+  const L=LAYERS.find(l=>l.id===S.layer), lw=170, lx=12, ly=h-34; const gr=cx.createLinearGradient(lx,0,lx+lw,0); for(let i=0;i<=4;i++) gr.addColorStop(i/4,'rgb('+ramp(S.layer,i/4)+')');
+  cx.fillStyle='rgba(12,14,16,.78)'; cx.fillRect(lx-6,ly-18,lw+12,48); cx.fillStyle=gr; cx.fillRect(lx,ly,lw,9); hudText(lx,ly-5,L.n.toUpperCase()+'  ['+L.k+']','#9ec7e8'); hudText(lx,ly+22,'0','#7a8794'); hudText(lx+lw-8,ly+22,'1','#7a8794');
+  if(S.sel){ const s=S.sel, px=g.ox+s.x*g.dx+(s.y%2?g.dx/2:0)+g.r*1.2, py=g.oy+s.y*g.dy-g.r*1.2, v=fld(S.layer,s.x,s.y).toFixed(2); const txt='('+s.x+','+s.y+')  '+L.n+' '+v; cx.font='11px Consolas,monospace'; const tw=cx.measureText(txt).width+12;
+    cx.fillStyle='rgba(12,14,16,.88)'; cx.fillRect(px,py-12,tw,18); cx.strokeStyle='#3d6a92'; cx.lineWidth=1; cx.strokeRect(px,py-12,tw,18); cx.fillStyle='#d4d4d4'; cx.fillText(txt,px+6,py+1); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+cv.addEventListener('click',e=>{const g=cv._g; if(!g) return; const rc=cv.getBoundingClientRect(),mx=(e.clientX-rc.left)*cv.width/rc.width,my=(e.clientY-rc.top)*cv.height/rc.height;let b=null,bd=1e9;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const px=g.ox+x*g.dx+(y%2?g.dx/2:0),py=g.oy+y*g.dy,d=(px-mx)**2+(py-my)**2;if(d<bd){bd=d;b={x,y};}} S.sel=b; render();});
+
+function resetParams(){PARAMS.forEach(p=>S.val[p.k]=p.def);S.set=null;S.params='default';}
+function storeTotals(){const ids=['soil','ground','surface','ice','glacier'],tot={};ids.forEach(i=>tot[i]=0);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(ocean(x,y))continue;ids.forEach(i=>tot[i]+=fld(i,x,y));}
+  const mx=Math.max.apply(null,ids.map(i=>tot[i]));return ids.map(i=>({id:i,v:tot[i]/mx,raw:Math.round(tot[i])}));}
+function render(){
+  const w=WB(S.world); W=w.w; H=w.h; const hf=S.health==='failing', spin=false, yr=S.year==='running';
+  const a4gone=false, coupled=S.mode==='coupled';
+  const blocked=hf||spin, hasHist=false;
+  drawMap();
+  $('pill').className='pill'+(hf?' fail':(spin?' busy':(yr?' lock':''))); $('pill').textContent=hf?'Failing':(spin?'Loading':(yr?'Year-step':'Ready'));
+  $('yP').style.display=yr?'block':'none'; $('yL').style.display=yr?'flex':'none';
+  $('ycancel').onclick=()=>{S.year='idle';render();};
+  // water input
+  const pd=blocked;
+  $('presetSeg').innerHTML=PRESETS.map(p=>'<button data-p="'+p+'"'+(pd?' disabled':'')+(p===S.preset?' class="on"':'')+'>'+p+'</button>').join('');
+  document.querySelectorAll('#presetSeg button').forEach(b=>b.onclick=()=>{S.preset=b.dataset.p;render();});
+  $('presetHint').textContent=blocked?'Disabled: stage not ready.':(coupled?'Coupled: preset sets fills only; weather comes from DraoiHexWorldWeather.':'');
+  $('fyWet').disabled=$('fyDry').disabled=blocked||yr; $('fyWet').onclick=()=>{S.fy='wet';S.year='running';render();}; $('fyDry').onclick=()=>{S.fy='dry';S.year='running';render();};
+  $('fyHint').textContent=S.fy&&yr?'Running a forced '+S.fy+' year'+(coupled?' (bounded by DraoiHexWorldWeather caps)':' (rain x'+(S.fy==='wet'?'1.75':'0.2')+', snow untouched)')+'.':(coupled?'Coupled: posts DraoiHexWorldWeather WETTER/DRIER; bounded by DraoiHexWorldWeather caps.':'Scripted: scales rain only; snow and glacier input untouched.');
+  $('drvSum').textContent='preset: '+S.preset;
+  // readouts
+  const stt=storeTotals(); $('stores').innerHTML=stt.map(s=>'<span class="n">'+s.id+'</span><span class="b"><i style="width:'+Math.round(s.v*100)+'%"></i></span><span class="ms">'+s.raw+'</span>').join('');
+  $('bal').innerHTML='<span class="mono">'+(S.flood==='yes'?'0.04':'0.03')+' %</span> <span class="dim">of throughput, this week</span>';
+  const fl=S.flood==='yes';
+  const C=[['inundatedWeeks','Lake',104,fl?9:3,fl?31:0],['exposedWeeks','Wetland',52,6,0],['lowFlowWeeks','DRY_RIVERBED',26,S.world==='dry'?19:4,0],['glaciateWeeks','glaciation',260,S.world==='dry'?118:40,0],['retreatWeeks','retreat',260,12,0]];
+  $('ctrs').innerHTML=C.map(c=>'<span class="k">'+c[0]+'</span><span><span class="mono">'+c[3]+'</span> / '+c[2]+' wk · <span class="dim">'+c[4]+' cells would trigger '+c[1]+'</span></span>').join('');
+  $('readSum').textContent='step '+S.week;
+  // params
+  const pb=$('parBody'); pb.innerHTML=''; let nmod=0;
+  PARAMS.forEach(p=>{const v=S.val[p.k], mod=Math.abs(v-p.def)>1e-9; if(mod)nmod++;
+    const row=document.createElement('div'); row.className='row'+(mod?' modified':'');
+    const pct=((p.def-p.min)/(p.max-p.min)*100);
+    row.innerHTML='<label title="'+p.k+'">'+p.k+'</label><div class="track"><input type="range" min="'+p.min+'" max="'+p.max+'" step="'+p.step+'" value="'+v+'"><span class="dtick" style="left:'+pct+'%"></span></div><span class="v">'+(p.step>=1?(+v):(+v).toFixed(2))+'</span><button class="rst" '+(mod?'':'disabled')+'>&#8634;</button>';
+    const inp=row.querySelector('input'); const setV=nv=>{S.val[p.k]=nv; S.set={k:p.k,v:nv}; render();};
+    inp.onchange=()=>setV(+inp.value);
+    row.querySelector('button').onclick=()=>setV(p.def);
+    pb.appendChild(row);});
+  $('parSum').innerHTML=nmod?'<span class="warnc">'+nmod+' modified (not saved)</span>':'<span class="dim">sidecar defaults</span>';
+  $('parRst').disabled=!nmod||blocked; $('parRst').onclick=()=>{resetParams();render();};
+  $('parToast').textContent=S.set?'queued '+S.set.k+' = '+(+S.set.v)+' · effectiveDay '+((S.week+1)*7)+' (next committed week)':'';
+  // banner + labels
+  const b=$('banner'); if(hf){b.style.display='block';b.className='banner bad';b.textContent='HYDRO FAILING: STAGE NOT READY';} else if(S.flood==='yes'){b.style.display='block';b.className='banner warn';b.textContent='FLOOD IN PROGRESS';} else b.style.display='none';
+  $('vlab').innerHTML='week '+S.week+' · '+seasonOf(S.week)+'<br>'+w.id+' · '+w.hash+' · '+S.mode.toUpperCase();
+  document.querySelectorAll('#scen button').forEach(x=>{x.className=((x.dataset.k==='bundle'?S.world+'_'+S.size:String(S[x.dataset.k]))===x.dataset.v)?'on':'';});
+}
+document.querySelectorAll('#scen button').forEach(x=>x.onclick=()=>{
+  const k=x.dataset.k, v=x.dataset.v; if(k==='bundle'){[S.world,S.size]=v.split('_');} else S[k]=v;
+  if(k==='bundle'){S.scn='';resetParams();}
+  if(k==='mode'){S.stepmode='sync';S.fy='';}
+  if(k==='params'){PARAMS.forEach(p=>S.val[p.k]=(v==='modified')?MOD[p.k]:p.def);S.set=null;}
+  render();});
+document.querySelectorAll('.sec > .sh').forEach(h=>h.onclick=()=>h.parentElement.classList.toggle('closed'));
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const l=LAYERS.find(l=>l.k===e.key.toUpperCase());if(l){S.layer=l.id;render();}});
+window.onresize=render;
+render();
+</script>
+</body>
+</html>

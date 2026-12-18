@@ -13,13 +13,54 @@
             "dedicated_thread": true,
             "modules": [
                 {
+                    "instance_id": "AIBudgetModule",
+                    "type_id": "AIBudgetModule",
+                    "stages": [
+                        "AIDecisionTestStage"
+                    ],
+                    "dependencies": [],
+                    "config": {
+                        "budgetUs": 1000
+                    },
+                    "channels": []
+                },
+                {
+                    "instance_id": "AIInspectorModule",
+                    "type_id": "AIInspectorModule",
+                    "stages": [
+                        "AIDecisionTestStage"
+                    ],
+                    "dependencies": [
+                        "EntityModule",
+                        "AIBudgetModule"
+                    ],
+                    "channels": [
+                        {
+                            "id": "InspectorPublish",
+                            "role": "writes"
+                        }
+                    ]
+                },
+                {
                     "instance_id": "AIDecisionTestStageModule",
                     "type_id": "AIDecisionTestStageModule",
-                    "stages": ["AIDecisionTestStage"],
-                    "dependencies": [],
+                    "stages": [
+                        "AIDecisionTestStage"
+                    ],
+                    "dependencies": [
+                        "EntityModule",
+                        "AIBudgetModule",
+                        "AIInspectorModule"
+                    ],
                     "channels": [
-                        { "id": "AutomationService", "role": "consumes" },
-                        { "id": "RenderToSim", "role": "reads" }
+                        {
+                            "id": "AutomationService",
+                            "role": "consumes"
+                        },
+                        {
+                            "id": "RenderToSim",
+                            "role": "reads"
+                        }
                     ]
                 }
             ]

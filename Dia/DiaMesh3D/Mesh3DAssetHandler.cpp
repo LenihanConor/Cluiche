@@ -39,6 +39,9 @@ Mesh3DAssetHandler::Mesh3DAssetHandler()
 
 Mesh3DAssetHandler::~Mesh3DAssetHandler()
 {
+    // Retired deleters call back into this handler (evict callback): run them while it is intact.
+    mRetired.DrainAll();
+
     // Drain any lingering pending results to avoid leaks.
     std::vector<PendingResult*> remaining;
     {
@@ -72,7 +75,31 @@ void Mesh3DAssetHandler::SetJobSystem(Dia::Core::JobSystem* jobSystem)
 
 void Mesh3DAssetHandler::SetEvictCallback(EvictCallback callback)
 {
+    std::lock_guard<std::mutex> lock(mEvictMutex);
     mEvictCallback = std::move(callback);
+}
+
+void Mesh3DAssetHandler::SetFrameSequenceSource(Dia::Core::FrameRetireQueue::SequenceSource source)
+{
+    mRetired.SetSequenceSource(std::move(source));
+}
+
+void Mesh3DAssetHandler::DrainRetired(unsigned channel, uint64_t heldSequenceLowerBound)
+{
+    mRetired.Drain(channel, heldSequenceLowerBound);
+}
+
+size_t Mesh3DAssetHandler::GetRetiredCount() const
+{
+    return mRetired.PendingCount();
+}
+
+void Mesh3DAssetHandler::Shutdown()
+{
+    mRetired.SetSequenceSource(nullptr);
+    mRetired.DrainAll();
+    std::lock_guard<std::mutex> lock(mEvictMutex);
+    mEvictCallback = nullptr;
 }
 
 //-----------------------------------------------------------------------------
@@ -188,10 +215,21 @@ void Mesh3DAssetHandler::Unload(const Dia::Core::StringCRC& assetId)
         toDelete = it->second;
         mMeshMap.erase(it);
     }
-    delete toDelete;
 
-    if (mEvictCallback)
-        mEvictCallback(assetId.Value());
+    // The renderer may be mid-draw holding this asset's pointer, and the GPU cache is render-thread
+    // only: free and evict on the render thread, once it holds a frame published after this unload.
+    const uint32_t id = assetId.Value();
+    mRetired.Retire([this, toDelete, id]
+    {
+        delete toDelete;
+        EvictCallback evict;
+        {
+            std::lock_guard<std::mutex> lock(mEvictMutex);
+            evict = mEvictCallback;
+        }
+        if (evict)
+            evict(id);
+    });
 }
 
 //-----------------------------------------------------------------------------
@@ -282,7 +320,8 @@ void Mesh3DAssetHandler::RegisterMesh(Mesh3DAsset* asset)
     auto it = mMeshMap.find(key);
     if (it != mMeshMap.end())
     {
-        delete it->second;
+        // The renderer may hold the old pointer; retire it instead of freeing under it.
+        mRetired.Retire([old = it->second] { delete old; });
         it->second = asset;
     }
     else

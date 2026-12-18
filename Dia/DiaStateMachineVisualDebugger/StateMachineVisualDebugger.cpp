@@ -7,7 +7,7 @@
 
 #ifdef DIA_DEBUG
 
-#include <DiaDebugDraw/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 
 namespace Dia::StateMachine
 {

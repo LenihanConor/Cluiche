@@ -39,7 +39,6 @@ non_responsibilities:
 dependent_modules:
   - dia.editor
   - dia.core
-  - dia.logger
 
 public_api:
   headers:
@@ -53,9 +52,13 @@ dependencies:
   required:
     - dia.editor
     - dia.core
-    - dia.logger
+    - dia.observation
   forbidden:
     - dia.assetruntime
     - dia.assetcatalogue
     - dia.application
 ---
+
+## UI contract (EditorAutomation F7)
+
+Stable `data-testid`s used by `scenarios/cluicheeditor/assetruntimeinspector/test_live_assetruntime.py`: `ar-root`, `ar-tab-table`, `ar-tab-tree`, `ar-tab-inspector`, `ar-tab-log` (tab buttons, `aria-selected`), `disconnect-overlay` (rendered only while not connected), `tab-<id>` (tab content), `asset-state-table`, `asset-count`, `row-<assetId>` (asset table rows; none appear against a real game because no game registers the asset-runtime debug commands). Native state: `asset_runtime_inspector.get_state` returns `{connected, topics{}}`; this plug-in talks to the game by commands, not state topics, so `topics` stays empty. Vitest in `UI/src/App.test.tsx` enforces the ids render.

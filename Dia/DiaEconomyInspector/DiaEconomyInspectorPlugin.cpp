@@ -5,7 +5,7 @@
 
 using namespace Dia::EconomyInspector;
 
-REGISTER_EDITOR_PLUGIN(DiaEconomyInspectorPlugin, "EconomyInspector")
+REGISTER_EDITOR_PLUGIN(DiaEconomyInspectorPlugin, "DiaEconomyInspector")
 
 namespace Dia::EconomyInspector {
 
@@ -36,7 +36,8 @@ void DiaEconomyInspectorPlugin::OnLivePluginLoad()
 
     RegisterGameTopic(
         Dia::Core::StringCRC{"economy.events"},
-        [this](const Json::Value& payload) { mEventsController.OnPayload(payload); });
+        [this](const Json::Value& payload) { mEventsController.OnPayload(payload); },
+        Dia::Editor::TopicRetention::kOrdered);
 
     RegisterGameTopic(
         Dia::Core::StringCRC{"economy.schema"},

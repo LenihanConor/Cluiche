@@ -18,6 +18,8 @@
 #include <DiaApplicationFlow/RegistrationMacrosV2.h>
 
 #include <DiaBgfx/Canvas.h>
+#include <DiaBgfx/Renderers/CellFieldObservation.h>
+#include <DiaGraphics/CellField/CellFieldRegistry.h>
 #include <DiaBgfx3D/Canvas3D.h>
 #include <DiaMesh3D/Mesh3DAssetHandler.h>
 #include <DiaWindow/SystemHandle.h>
@@ -126,14 +128,18 @@ Dia::ApplicationFlow::StartResult KernelModule::DoStart()
     mInputSourceManager.AddInputSource(static_cast<Dia::SDL::Window*>(mWindow));
     mInputSourceManager.AddInputSource(&mGamepadManager);
 
-    // Construct bgfx Canvas unconditionally — SFML render path is removed.
+    // Construct the bgfx Canvas unconditionally; it is the only render path.
     Dia::Bgfx::CanvasSettings bgfxSettings;
     bgfxSettings.initialSize = Dia::Maths::Vector2D(
         static_cast<float>(mWindowWidth), static_cast<float>(mWindowHeight));
     bgfxSettings.cookedShaderRoot = "assets/shaders";
     bgfxSettings.rendererType = Dia::Bgfx::RendererType::Direct3D11;
 
+    // Registry must exist before Initialize (the Canvas creates its CellField renderer only if one is set).
+    mCellFieldRegistry = new Dia::Graphics::CellFieldRegistry();
+
     mBgfxCanvas = new Dia::Bgfx3D::Canvas3D();
+    mBgfxCanvas->SetCellFieldRegistry(mCellFieldRegistry);
 
     Dia::Window::SystemHandle hwnd = mWindow->GetSystemHandle();
     mBgfxCanvas->AttachToNativeWindow(hwnd, bgfxSettings.initialSize);
@@ -152,6 +158,7 @@ Dia::ApplicationFlow::StartResult KernelModule::DoStart()
 
     // Publish canvas AFTER deactivating the context — RenderModule polls from its thread.
     mCanvasService.Register(*mCanvas);
+    mCellFieldRegistryService.Register(*mCellFieldRegistry);
 
     {
         auto& reg = Dia::Observation::Metric::MetricRegistry::Instance();
@@ -166,8 +173,25 @@ Dia::ApplicationFlow::StartResult KernelModule::DoStart()
         mMetricGpuMeshCount  = reg.RegisterGauge(Dia::Core::StringCRC("dia.render3d.gpu_mesh_count"));
         mBgfxCanvas->SetMetrics(mMetricMeshDrawCalls, mMetricGpuMeshCount);
 
+        // Render targets / dynamic textures (DiaBgfx3D Feature A). The Canvas publishes both each frame;
+        // the dyn-tex counter is fed by the UI overlay and CellField texture owners via the base Canvas.
+        mMetricRenderTargetBytes = reg.RegisterGauge(Dia::Core::StringCRC("bgfx.rt_bytes"));
+        mMetricDynTexUpdates     = reg.RegisterGauge(Dia::Core::StringCRC("bgfx.dyn_tex_updates_per_frame"));
+        mBgfxCanvas->SetRenderTargetBytesMetric(mMetricRenderTargetBytes);
+        mBgfxCanvas->SetDynTexUpdateMetric(mMetricDynTexUpdates);
+
+        // Render pipeline observability (DiaBgfx3D Feature F AC 8): metric for post passes executed each frame.
+        mMetricPipelinePasses = reg.RegisterGauge(Dia::Core::StringCRC("bgfx.pipeline_passes"));
+        mBgfxCanvas->SetPipelinePassesMetric(mMetricPipelinePasses);
+
         Dia::Observation::Health::HealthRegistry::Instance().Register(
             &mBgfxCanvas->GetHealthReporter());
+
+        // CellField: sixteen cellfield.* metrics published by the Canvas each rendered frame, plus its
+        // own health reporter (unregistered in DoStop before the canvas is destroyed).
+        mBgfxCanvas->SetCellFieldMetrics(Dia::Bgfx::RegisterCellFieldMetrics(reg));
+        Dia::Observation::Health::HealthRegistry::Instance().Register(
+            &mBgfxCanvas->GetCellFieldHealthReporter());
     }
 
     DIA_LOG_INFO("Application", "KernelModule DoStart exit");
@@ -221,13 +245,21 @@ Dia::ApplicationFlow::StopResult KernelModule::DoStop()
     }
 #endif
 
+    mCellFieldRegistryService.Deregister();
+
     if (mBgfxCanvas != nullptr)
     {
+        Dia::Observation::Health::HealthRegistry::Instance().Unregister(
+            &mBgfxCanvas->GetCellFieldHealthReporter());
         Dia::Observation::Health::HealthRegistry::Instance().Unregister(
             &mBgfxCanvas->GetHealthReporter());
         delete mBgfxCanvas;
         mBgfxCanvas = nullptr;
     }
+
+    // After the canvas: its CellField renderer borrows the registry and frees GPU objects at shutdown.
+    delete mCellFieldRegistry;
+    mCellFieldRegistry = nullptr;
 
     mWindowFactory.Destroy(mWindow);
     mWindow  = nullptr;
@@ -238,6 +270,7 @@ Dia::ApplicationFlow::StopResult KernelModule::DoStop()
     mMetricActiveGamepads = nullptr;
     mMetricMeshDrawCalls  = nullptr;
     mMetricGpuMeshCount   = nullptr;
+    mMetricPipelinePasses = nullptr;
 
     DIA_LOG_INFO("Application", "KernelModule DoStop exit");
     return Dia::ApplicationFlow::StopResult::kDone;
@@ -249,6 +282,7 @@ void KernelModule::OnConnectStreams(Dia::ApplicationFlow::Application& app)
     mCanvasService.Connect(app);
     mTextureHandlerService.Connect(app);
     mMeshHandlerService.Connect(app);
+    mCellFieldRegistryService.Connect(app);
 }
 
 } } // namespace Cluiche::AppFlow

@@ -1,0 +1,291 @@
+{
+  "path_scope": [
+    "Cluiche/*",
+    "Dia/*",
+    "Draoi/*",
+    "Tools/*",
+    "docs/*",
+    ".claude/*",
+    "*.module.md",
+    "CLAUDE.md"
+  ],
+  "name_scope": [
+    "Cluiche/*",
+    "Dia/*",
+    "Draoi/*",
+    "Tools/*",
+    "docs/*",
+    ".claude/*",
+    "*.module.md"
+  ],
+  "exclude": [
+    "docs/archive/*",
+    ".claude/settings*.json",
+    "docs/triage/naming-2026-12-05.*",
+    "docs/triage/naming-2026-12-05-code.json",
+    "Dia/DiaCLI/tests/test_docs_rename.py",
+    "Dia/DiaCLI/tests/test_cli_docs_spec_scaffold.py",
+    "External/*",
+    "*/.vs/*",
+    "*.db",
+    "*/node_modules/*",
+    "*/bin/*",
+    "*/obj/*",
+    "*/.venv/*",
+    "*/Deploy/*",
+    "*.dll",
+    "*.png",
+    "*.jpg",
+    "*.map",
+    "*.min.js",
+    "*/__pycache__/*",
+    "Cluiche/Assets/*/Textures/*",
+    "out/*",
+    "temp/*"
+  ],
+  "name_exclude": [
+    "docs/research/*",
+    "docs/BACKLOG-HISTORY.md",
+    "docs/DEEP-BACKLOG.md",
+    "docs/triage/*",
+    ".claude/plans/*",
+    "docs/reference/registry/spec-sync-status.md"
+  ],
+  "moves": [
+    {
+      "from": "docs/specs/applications/cow/systems/s25-weatherpatterns",
+      "to": "docs/specs/applications/cow/systems/weathertestbed"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/s25-weatherpatterns/s25-weatherpatterns.md",
+      "to": "docs/specs/applications/cow/systems/weathertestbed/weathertestbed.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/s25-weatherpatterns/s25-weatherpatterns.plan.md",
+      "to": "docs/specs/applications/cow/systems/weathertestbed/weathertestbed.plan.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/s25-weatherpatterns/mockups/s25-card.html",
+      "to": "docs/specs/applications/cow/systems/weathertestbed/mockups/weathertestbed-card.html"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/s26-riversfloods",
+      "to": "docs/specs/applications/cow/systems/hydrologytestbed"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/s26-riversfloods/s26-riversfloods.md",
+      "to": "docs/specs/applications/cow/systems/hydrologytestbed/hydrologytestbed.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/s26-riversfloods/mockups/s26-card.html",
+      "to": "docs/specs/applications/cow/systems/hydrologytestbed/mockups/hydrologytestbed-card.html"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/s3-ecology",
+      "to": "docs/specs/applications/cow/systems/ecologytestbed"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/s3-ecology/s3-ecology.md",
+      "to": "docs/specs/applications/cow/systems/ecologytestbed/ecologytestbed.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/s35-worldsim",
+      "to": "docs/specs/applications/cow/systems/fullworldtestbed"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/s35-worldsim/s35-worldsim.md",
+      "to": "docs/specs/applications/cow/systems/fullworldtestbed/fullworldtestbed.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/s35-worldsim/mockups/s35-world-sim.html",
+      "to": "docs/specs/applications/cow/systems/fullworldtestbed/mockups/fullworldtestbed.html"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/v1-tilerendering",
+      "to": "docs/specs/applications/cow/systems/strategicmaptestbed"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/v1-tilerendering/v1-tilerendering.md",
+      "to": "docs/specs/applications/cow/systems/strategicmaptestbed/strategicmaptestbed.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/s1-worldgeneration",
+      "to": "docs/specs/applications/cow/systems/worldgeneration"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/s1-worldgeneration/s1-editor-mockup.html",
+      "to": "docs/specs/applications/cow/systems/worldgeneration/worldgeneration-editor-mockup.html"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/s1-worldgeneration/s1-editor-mockup-v2.html",
+      "to": "docs/specs/applications/cow/systems/worldgeneration/worldgeneration-editor-mockup-v2.html"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/s1-worldgeneration/s1-editor-mockup-v3.html",
+      "to": "docs/specs/applications/cow/systems/worldgeneration/worldgeneration-editor-mockup-v3.html"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/s1-worldgeneration/f1-debug-host-integration.md",
+      "to": "docs/specs/applications/cow/systems/worldgeneration/cowtestbedhost-integration.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/a4-weather",
+      "to": "docs/specs/applications/cow/systems/draoihexworldweather"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/a4-weather/a4-weather.md",
+      "to": "docs/specs/applications/cow/systems/draoihexworldweather/draoihexworldweather.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/a4-weather/a4-weather.plan.md",
+      "to": "docs/specs/applications/cow/systems/draoihexworldweather/draoihexworldweather.plan.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/a1-ecology",
+      "to": "docs/specs/applications/cow/systems/draoihexworldecology"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/a1-ecology/a1-ecology.md",
+      "to": "docs/specs/applications/cow/systems/draoihexworldecology/draoihexworldecology.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/a1-ecology/a1-gdd-conflicts.md",
+      "to": "docs/specs/applications/cow/systems/draoihexworldecology/draoihexworldecology-gdd-conflicts.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/a5-hydrology",
+      "to": "docs/specs/applications/cow/systems/draoihexworldhydrology"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/a5-hydrology/a5-hydrology.md",
+      "to": "docs/specs/applications/cow/systems/draoihexworldhydrology/draoihexworldhydrology.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/a5-hydrology/a5-hydrology.plan.md",
+      "to": "docs/specs/applications/cow/systems/draoihexworldhydrology/draoihexworldhydrology.plan.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/a1-populationtokens",
+      "to": "docs/specs/applications/cow/systems/draoihexworldecologyherds"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/a1-populationtokens/a1-populationtokens.md",
+      "to": "docs/specs/applications/cow/systems/draoihexworldecologyherds/draoihexworldecologyherds.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/f1-harness",
+      "to": "docs/specs/applications/cow/systems/cowtestbedhost"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/f1-harness/f1-harness.md",
+      "to": "docs/specs/applications/cow/systems/cowtestbedhost/cowtestbedhost.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/f1-harness/f1-harness.plan.md",
+      "to": "docs/specs/applications/cow/systems/cowtestbedhost/cowtestbedhost.plan.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/f3-worldassets",
+      "to": "docs/specs/applications/cow/systems/draoihexworldassetbundle"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/f3-worldassets/f3-worldassets.md",
+      "to": "docs/specs/applications/cow/systems/draoihexworldassetbundle/draoihexworldassetbundle.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/t1-worldsiminspector",
+      "to": "docs/specs/applications/cow/systems/hexworldinspector"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/t1-worldsiminspector/t1-worldsiminspector.md",
+      "to": "docs/specs/applications/cow/systems/hexworldinspector/hexworldinspector.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/t1-worldsiminspector/s25-checks-panel.md",
+      "to": "docs/specs/applications/cow/systems/hexworldinspector/weathertestbed-checks-panel.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/t2-worlddataeditor",
+      "to": "docs/specs/applications/cow/systems/hexworldeditor"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/t2-worlddataeditor/t2-worlddataeditor.md",
+      "to": "docs/specs/applications/cow/systems/hexworldeditor/hexworldeditor.md"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/a3-biomesuccession",
+      "to": "docs/specs/applications/cow/systems/draoihexworldecologysuccession"
+    },
+    {
+      "from": "docs/specs/applications/cow/systems/a3-biomesuccession/a3-biomesuccession.md",
+      "to": "docs/specs/applications/cow/systems/draoihexworldecologysuccession/draoihexworldecologysuccession.md"
+    },
+    {
+      "from": "Cluiche/Assets/CoW/Stages/S1WorldGenerationTestbedStage",
+      "to": "Cluiche/Assets/CoW/Stages/WorldGenTestbed"
+    },
+    {
+      "from": "Cluiche/Assets/CoW/Stages/S1WorldGenerationTestbedStage/s1world_generation_testbed_stage.diastage",
+      "to": "Cluiche/Assets/CoW/Stages/WorldGenTestbed/world_gen_testbed.diastage"
+    },
+    {
+      "from": "Cluiche/Assets/CoW/Stages/S1WorldGenerationTestbedStage/misc/ApplicationFlow/s1world_generation_testbed_stage.diaapp",
+      "to": "Cluiche/Assets/CoW/Stages/WorldGenTestbed/misc/ApplicationFlow/world_gen_testbed.diaapp"
+    },
+    {
+      "from": "Cluiche/CoW/World/WorldGen/S1WorldGenerationTestbedStageModule.h",
+      "to": "Cluiche/CoW/Testbeds/WorldGenTestbed/WorldGenTestbedModule.h"
+    },
+    {
+      "from": "Cluiche/CoW/World/WorldGen/S1WorldGenerationTestbedStageModule.cpp",
+      "to": "Cluiche/CoW/Testbeds/WorldGenTestbed/WorldGenTestbedModule.cpp"
+    },
+    {
+      "from": "Cluiche/Tests/E2E/scenarios/cow/s1worldgen",
+      "to": "Cluiche/Tests/E2E/scenarios/cow/worldgentestbed"
+    },
+    {
+      "from": "Cluiche/Tests/E2E/scenarios/cow/s1worldgen/test_s1_latency.py",
+      "to": "Cluiche/Tests/E2E/scenarios/cow/worldgentestbed/test_worldgen_latency.py"
+    },
+    {
+      "from": "Cluiche/Tests/E2E/scenarios/cow/s1worldgen/test_s1_launch.py",
+      "to": "Cluiche/Tests/E2E/scenarios/cow/worldgentestbed/test_worldgen_launch.py"
+    },
+    {
+      "from": "Cluiche/Tests/E2E/scenarios/cow/s1worldgen/test_s1_panel.py",
+      "to": "Cluiche/Tests/E2E/scenarios/cow/worldgentestbed/test_worldgen_panel.py"
+    },
+    {
+      "from": "Cluiche/Tests/E2E/scenarios/cow/s1worldgen/test_s1_panel_rest.py",
+      "to": "Cluiche/Tests/E2E/scenarios/cow/worldgentestbed/test_worldgen_panel_rest.py"
+    },
+    {
+      "from": "Cluiche/Tests/E2E/scenarios/cow/s1worldgen/test_s1_render.py",
+      "to": "Cluiche/Tests/E2E/scenarios/cow/worldgentestbed/test_worldgen_render.py"
+    },
+    {
+      "from": "Cluiche/Tests/E2E/scenarios/cow/s1worldgen/test_s1_screenshots.py",
+      "to": "Cluiche/Tests/E2E/scenarios/cow/worldgentestbed/test_worldgen_screenshots.py"
+    }
+  ],
+  "names": [
+    {
+      "from": "S1WorldGenerationTestbedStageModule",
+      "to": "WorldGenTestbedModule"
+    },
+    {
+      "from": "S1WorldGenerationTestbedStage",
+      "to": "WorldGenTestbed"
+    },
+    {
+      "from": "s1world_generation_testbed_stage",
+      "to": "world_gen_testbed"
+    }
+  ],
+  "cleanup": [],
+  "flag": [
+    "S1WorldGeneration",
+    "s1worldgen"
+  ]
+}

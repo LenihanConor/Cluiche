@@ -21,3 +21,20 @@ def test_ai_decision(dia_client):
     finally:
         dia_client.abort_stage()
         dia_client.navigate_to("Boot")
+
+
+_AI_TOPICS = ["ai_budget.state", "utility_ai.state", "rules.state", "htn.state"]
+
+
+def test_ai_decision_publishes_inspector_topics(dia_client):
+    """AIInspectorModule publishes every AI inspector topic while the stage runs (feeds the DiaAIInspector panel)."""
+    from editor_native import wait_native
+
+    dia_client.navigate_to(_STAGE)
+    try:
+        names = lambda r: {t if isinstance(t, str) else t.get("name") for t in r.get("topics", [])}
+        reply = wait_native(dia_client, "debug.topics", lambda r: set(_AI_TOPICS) <= names(r), timeout=15)
+        assert set(_AI_TOPICS) <= names(reply)
+    finally:
+        dia_client.abort_stage()
+        dia_client.navigate_to("Boot")

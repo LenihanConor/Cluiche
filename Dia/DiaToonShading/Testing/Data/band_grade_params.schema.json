@@ -1,0 +1,117 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "dia.toon_band_grade_params",
+  "entries": [
+    {
+      "key": "bandGrade.threshold0",
+      "kind": "parameter",
+      "label": "bandGrade.threshold0",
+      "description": "Value at which band 0 starts (thresholds should ascend).",
+      "type": "float",
+      "min": 0.0,
+      "max": 2.0,
+      "default": 0.2
+    },
+    {
+      "key": "bandGrade.threshold1",
+      "kind": "parameter",
+      "label": "bandGrade.threshold1",
+      "description": "Value at which band 1 starts (thresholds should ascend).",
+      "type": "float",
+      "min": 0.0,
+      "max": 2.0,
+      "default": 0.4
+    },
+    {
+      "key": "bandGrade.threshold2",
+      "kind": "parameter",
+      "label": "bandGrade.threshold2",
+      "description": "Value at which band 2 starts (thresholds should ascend).",
+      "type": "float",
+      "min": 0.0,
+      "max": 2.0,
+      "default": 0.6
+    },
+    {
+      "key": "bandGrade.threshold3",
+      "kind": "parameter",
+      "label": "bandGrade.threshold3",
+      "description": "Value at which band 3 starts (thresholds should ascend).",
+      "type": "float",
+      "min": 0.0,
+      "max": 2.0,
+      "default": 0.8
+    },
+    {
+      "key": "bandGrade.sat0",
+      "kind": "parameter",
+      "label": "bandGrade.sat0",
+      "description": "Saturation change (additive, HSL) in band 0. 0 leaves the colour unchanged.",
+      "type": "float",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "bandGrade.sat1",
+      "kind": "parameter",
+      "label": "bandGrade.sat1",
+      "description": "Saturation change (additive, HSL) in band 1. 0 leaves the colour unchanged.",
+      "type": "float",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "bandGrade.sat2",
+      "kind": "parameter",
+      "label": "bandGrade.sat2",
+      "description": "Saturation change (additive, HSL) in band 2. 0 leaves the colour unchanged.",
+      "type": "float",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "bandGrade.sat3",
+      "kind": "parameter",
+      "label": "bandGrade.sat3",
+      "description": "Saturation change (additive, HSL) in band 3. 0 leaves the colour unchanged.",
+      "type": "float",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "bandGrade.width",
+      "kind": "parameter",
+      "label": "bandGrade.width",
+      "description": "Width of the transition centred on each threshold, in value units: 0 is a hard step.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.05
+    },
+    {
+      "key": "bandGrade.bareThreshold",
+      "kind": "parameter",
+      "label": "bandGrade.bareThreshold",
+      "description": "Value at which the blend toward the bare colour reaches half strength.",
+      "type": "float",
+      "min": 0.0,
+      "max": 2.0,
+      "default": 0.8
+    },
+    {
+      "key": "bandGrade.bareStrength",
+      "kind": "parameter",
+      "label": "bandGrade.bareStrength",
+      "description": "Strength of the blend toward the bare colour above its threshold. 0 disables it (the default).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0
+    }
+  ]
+}

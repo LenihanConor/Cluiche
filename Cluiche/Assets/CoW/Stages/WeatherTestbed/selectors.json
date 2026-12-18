@@ -1,0 +1,12 @@
+{
+    "derived": {
+        "dist_water": { "distance": { "from": "water" } }
+    },
+    "selectors": {
+        "water":      { "op": "!=", "slot": "terrain", "field": "water_source", "value": 0 },
+        "near_water": { "op": "<=", "slot": "derived", "field": "dist_water", "value": 3 },
+        "far_water":  { "op": ">=", "slot": "derived", "field": "dist_water", "value": 6 },
+        "high":       { "op": ">=", "slot": "terrain", "field": "elevation", "value": 0.6 },
+        "upland":     { "op": ">=", "slot": "terrain", "field": "elevation", "value": 0.4 }
+    }
+}

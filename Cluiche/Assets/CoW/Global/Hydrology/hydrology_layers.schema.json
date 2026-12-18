@@ -1,0 +1,266 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "cow.hydro.layers",
+  "entries": [
+    {
+      "key": "soil_moisture",
+      "kind": "field",
+      "label": "Soil moisture",
+      "description": "Water held in the soil, 0 dry to 1 saturated (display range).",
+      "type": "float",
+      "min": 0,
+      "max": 1.0,
+      "ui": {
+        "ramp": "sequential.green",
+        "hotkey": "o"
+      }
+    },
+    {
+      "key": "ground_water",
+      "kind": "field",
+      "label": "Ground water",
+      "description": "Water stored in the ground below the soil; display range 0 to 2.",
+      "type": "float",
+      "min": 0,
+      "max": 2.0,
+      "ui": {
+        "ramp": "sequential.purple",
+        "hotkey": "g"
+      }
+    },
+    {
+      "key": "surface_water",
+      "kind": "field",
+      "label": "Surface water",
+      "description": "Standing water on the cell surface; display range 0 to 1.",
+      "type": "float",
+      "min": 0,
+      "max": 1.0,
+      "ui": {
+        "ramp": "sequential.blue",
+        "hotkey": "u"
+      }
+    },
+    {
+      "key": "river_flow",
+      "kind": "field",
+      "label": "River flow",
+      "description": "Water flowing through the cell this week; display range 0 to 20, largest rivers saturate.",
+      "type": "float",
+      "min": 0,
+      "max": 20.0,
+      "ui": {
+        "ramp": "sequential.blue",
+        "hotkey": "f"
+      }
+    },
+    {
+      "key": "ice",
+      "kind": "field",
+      "label": "Ice",
+      "description": "Ice cover on water, 0 none to 1 solid.",
+      "type": "float",
+      "min": 0,
+      "max": 1.0,
+      "ui": {
+        "ramp": "sequential.grey",
+        "hotkey": "i"
+      }
+    },
+    {
+      "key": "glacier",
+      "kind": "field",
+      "label": "Glacier",
+      "description": "Glacier ice depth; display range 0 to 10.",
+      "type": "float",
+      "min": 0,
+      "max": 10.0,
+      "ui": {
+        "ramp": "sequential.grey"
+      }
+    },
+    {
+      "key": "flooded",
+      "kind": "field",
+      "label": "Flooded",
+      "description": "1 where a river is in flood this week, else 0.",
+      "type": "float",
+      "min": 0,
+      "max": 1.0,
+      "ui": {
+        "ramp": "sequential.heat",
+        "hotkey": "n"
+      }
+    },
+    {
+      "key": "passability",
+      "kind": "field",
+      "label": "Passability",
+      "description": "How a cell can be crossed this week: dry, wet, fordable, deep or frozen.",
+      "type": "enum",
+      "values": [
+        {
+          "id": "dry",
+          "label": "Dry",
+          "description": "No standing or flowing water.",
+          "colour": "#9a9a9a"
+        },
+        {
+          "id": "wet",
+          "label": "Wet",
+          "description": "Shallow or seasonal water, passable on foot.",
+          "colour": "#d2b48c"
+        },
+        {
+          "id": "fordable",
+          "label": "Fordable",
+          "description": "A river or shallow water that can be forded.",
+          "colour": "#f2d02c"
+        },
+        {
+          "id": "deep",
+          "label": "Deep",
+          "description": "Deep water: lake, sea or river in flood, not passable on foot.",
+          "colour": "#14285c"
+        },
+        {
+          "id": "frozen",
+          "label": "Frozen",
+          "description": "Ice thick enough to cross.",
+          "colour": "#ffffff"
+        }
+      ]
+    },
+    {
+      "key": "hydro.flood_start",
+      "kind": "event",
+      "type": "string",
+      "label": "Flood start",
+      "description": "A connected flooded region of at least flood_min_cells appeared. At most 4 per week.",
+      "payload": [
+        {
+          "name": "id",
+          "type": "int",
+          "description": "Flood episode id, per world from 1"
+        },
+        {
+          "name": "size",
+          "type": "int",
+          "description": "Cell count of the flooded region"
+        },
+        {
+          "name": "anchor",
+          "type": "int",
+          "description": "Cell index of the highest-flow cell"
+        },
+        {
+          "name": "peakRatio",
+          "type": "float",
+          "description": "Peak flow divided by the flood threshold"
+        }
+      ]
+    },
+    {
+      "key": "hydro.flood_end",
+      "kind": "event",
+      "type": "string",
+      "label": "Flood end",
+      "description": "A flood episode ended. At most 4 per week.",
+      "payload": [
+        {
+          "name": "id",
+          "type": "int",
+          "description": "Flood episode id (same as hydro.flood_start)"
+        },
+        {
+          "name": "weeks",
+          "type": "int",
+          "description": "Episode length in weeks"
+        },
+        {
+          "name": "peakSize",
+          "type": "int",
+          "description": "Largest cell count reached"
+        }
+      ]
+    },
+    {
+      "key": "hydro.river_dry",
+      "kind": "event",
+      "type": "string",
+      "label": "River dry",
+      "description": "A river reach of at least dry_min_cells ran dry. At most 4 per week.",
+      "payload": [
+        {
+          "name": "id",
+          "type": "int",
+          "description": "Dry episode id, per world from 1"
+        },
+        {
+          "name": "size",
+          "type": "int",
+          "description": "Cell count of the dry reach"
+        },
+        {
+          "name": "anchor",
+          "type": "int",
+          "description": "Cell index of the reach anchor"
+        },
+        {
+          "name": "region",
+          "type": "int",
+          "description": "S-1 region id of the anchor"
+        }
+      ]
+    },
+    {
+      "key": "hydro.lake_record",
+      "kind": "event",
+      "type": "string",
+      "label": "Lake record",
+      "description": "A lake reached a new record high or low level after the warm-up weeks. At most 4 per week.",
+      "payload": [
+        {
+          "name": "basin",
+          "type": "int",
+          "description": "Basin id"
+        },
+        {
+          "name": "level",
+          "type": "float",
+          "description": "New record level"
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "description": "high or low"
+        },
+        {
+          "name": "previous",
+          "type": "float",
+          "description": "Previous record level"
+        }
+      ]
+    },
+    {
+      "key": "hydro.freeze_up",
+      "kind": "event",
+      "type": "string",
+      "label": "Freeze-up",
+      "description": "Enough of the river network froze to cross at once.",
+      "payload": [
+        {
+          "name": "riverFraction",
+          "type": "float",
+          "description": "Fraction of river cells frozen, 0 to 1"
+        },
+        {
+          "name": "week",
+          "type": "int",
+          "description": "Applied week number"
+        }
+      ]
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import App from './App';
 import { useAssetRuntimeStore } from './store';
 
 vi.mock('@dia/editor-ui', () => ({
+    newFrameReqId: () => 'req_test',
     theme: {
         bg: '#1e1e1e', bgPanel: '#252526', bgInput: '#2d2d2d', border: '#3c3c3c',
         borderMuted: '#555', text: '#d4d4d4', textMuted: '#888', accent: '#0e639c',
@@ -17,7 +18,7 @@ vi.mock('@dia/editor-ui', () => ({
     ConnectionStatus: ({ state }: any) => (
         <span data-testid="conn-status" data-state={state} />
     ),
-    TabBar: ({ tabs, activeTab, onTabChange }: any) => (
+    TabBar: ({ tabs, activeTab, onTabChange, testIdPrefix }: any) => (
         <div role="tablist">
             {tabs.map((t: any) => (
                 <button
@@ -25,6 +26,7 @@ vi.mock('@dia/editor-ui', () => ({
                     role="tab"
                     aria-selected={activeTab === t.id}
                     data-tab-id={t.id}
+                    data-testid={testIdPrefix ? `${testIdPrefix}${t.id}` : undefined}
                     onClick={() => onTabChange(t.id)}
                 >
                     {t.label}
@@ -275,5 +277,57 @@ describe('App — tab switching', () => {
         render(<App />);
         act(() => { useAssetRuntimeStore.setState({ activeTab: 'inspector' }); });
         expect(screen.getByTestId('tab-inspector')).toBeInTheDocument();
+    });
+});
+
+describe('App — priming connection_state request', () => {
+    it('posts get_connection_state with a non-empty reqId', () => {
+        const post = vi.fn();
+        const parentSpy = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage: post } as any);
+        render(<App />);
+        const call = post.mock.calls.map((c) => c[0] as any)
+            .find((m) => m?.payload?.type === 'asset_runtime_inspector.get_connection_state');
+        expect(call).toBeTruthy();
+        expect(call.payload.reqId).toBeTruthy();
+        parentSpy.mockRestore();
+    });
+
+    it('the shell reply for that reqId sets connected=true', () => {
+        const post = vi.fn();
+        const parentSpy = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage: post } as any);
+        render(<App />);
+        const sent = post.mock.calls.map((c) => c[0] as any)
+            .find((m) => m?.payload?.type === 'asset_runtime_inspector.get_connection_state');
+        act(() => {
+            window.dispatchEvent(new MessageEvent('message', {
+                data: { __diaResponse: true, reqId: sent.payload.reqId, result: { connected: true } },
+            }));
+        });
+        expect(useAssetRuntimeStore.getState().connected).toBe(true);
+        parentSpy.mockRestore();
+    });
+
+    it('a reply for another reqId is ignored', () => {
+        render(<App />);
+        act(() => {
+            window.dispatchEvent(new MessageEvent('message', {
+                data: { __diaResponse: true, reqId: 'other', result: { connected: true } },
+            }));
+        });
+        expect(useAssetRuntimeStore.getState().connected).toBe(false);
+    });
+});
+
+// ─── UI contract (EditorAutomation F7) ──────────────────────────────────────────
+
+describe('App — UI contract testids', () => {
+    it('renders the panel root and one testid per tab, and a tab click shows its content', () => {
+        render(<App />);
+        expect(screen.getByTestId('ar-root')).toBeInTheDocument();
+        for (const id of ['table', 'tree', 'inspector', 'log']) {
+            expect(screen.getByTestId(`ar-tab-${id}`)).toBeInTheDocument();
+        }
+        fireEvent.click(screen.getByTestId('ar-tab-log'));
+        expect(screen.getByTestId('tab-log')).toBeInTheDocument();
     });
 });

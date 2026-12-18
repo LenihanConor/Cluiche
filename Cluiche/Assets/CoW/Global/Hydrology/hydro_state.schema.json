@@ -1,0 +1,169 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "draoi.hydro_state",
+  "entries": [
+    {
+      "key": "surface_water",
+      "kind": "field",
+      "label": "surface_water",
+      "description": "Water lying on the surface (cell-depth). Save-record corruption guard, not a capacity clamp.",
+      "type": "float",
+      "min": 0,
+      "max": 1000000
+    },
+    {
+      "key": "soil_moisture",
+      "kind": "field",
+      "label": "soil_moisture",
+      "description": "Water held in the soil (cell-depth). Save-record corruption guard, not a capacity clamp.",
+      "type": "float",
+      "min": 0,
+      "max": 1000000
+    },
+    {
+      "key": "ground_water",
+      "kind": "field",
+      "label": "ground_water",
+      "description": "Ground water store (cell-depth). Save-record corruption guard, not a capacity clamp.",
+      "type": "float",
+      "min": 0,
+      "max": 1000000
+    },
+    {
+      "key": "river_store",
+      "kind": "field",
+      "label": "river_store",
+      "description": "Water held in the river channel (cell-depth). Save-record corruption guard, not a capacity clamp.",
+      "type": "float",
+      "min": 0,
+      "max": 1000000
+    },
+    {
+      "key": "river_flow",
+      "kind": "field",
+      "label": "river_flow",
+      "description": "This week's river flow through the cell. Save-record corruption guard, not a capacity clamp.",
+      "type": "float",
+      "min": 0,
+      "max": 10000000
+    },
+    {
+      "key": "mean_flow",
+      "kind": "field",
+      "label": "mean_flow",
+      "description": "Running mean river flow, the flood and low-flow baseline. Save-record corruption guard, not a capacity clamp.",
+      "type": "float",
+      "min": 0,
+      "max": 10000000
+    },
+    {
+      "key": "ice",
+      "kind": "field",
+      "label": "ice",
+      "description": "Surface ice mass (cell-depth). Save-record corruption guard, not a capacity clamp.",
+      "type": "float",
+      "min": 0,
+      "max": 1000000
+    },
+    {
+      "key": "glacier",
+      "kind": "field",
+      "label": "glacier",
+      "description": "Glacier mass (cell-depth). Save-record corruption guard, not a capacity clamp.",
+      "type": "float",
+      "min": 0,
+      "max": 1000000
+    },
+    {
+      "key": "inundated_weeks",
+      "kind": "field",
+      "label": "inundated_weeks",
+      "description": "Consecutive weeks the cell has been flooded or under open water. Save-record corruption guard, not a capacity clamp.",
+      "type": "int",
+      "min": 0,
+      "max": 65535
+    },
+    {
+      "key": "exposed_weeks",
+      "kind": "field",
+      "label": "exposed_weeks",
+      "description": "Consecutive weeks a lake cell has been exposed. Save-record corruption guard, not a capacity clamp.",
+      "type": "int",
+      "min": 0,
+      "max": 65535
+    },
+    {
+      "key": "snow_years",
+      "kind": "field",
+      "label": "snow_years",
+      "description": "Years of snow carry-over, drives glacier onset. Save-record corruption guard, not a capacity clamp.",
+      "type": "int",
+      "min": 0,
+      "max": 65535
+    },
+    {
+      "key": "low_flow_weeks",
+      "kind": "field",
+      "label": "low_flow_weeks",
+      "description": "Consecutive weeks of low river flow. Save-record corruption guard, not a capacity clamp.",
+      "type": "int",
+      "min": 0,
+      "max": 65535
+    },
+    {
+      "key": "glacier_weeks",
+      "kind": "field",
+      "label": "glacier_weeks",
+      "description": "Consecutive weeks a glacier has stood on the cell. Save-record corruption guard, not a capacity clamp.",
+      "type": "int",
+      "min": 0,
+      "max": 65535
+    },
+    {
+      "key": "glacier_free_weeks",
+      "kind": "field",
+      "label": "glacier_free_weeks",
+      "description": "Consecutive weeks the cell has been glacier free. Save-record corruption guard, not a capacity clamp.",
+      "type": "int",
+      "min": 0,
+      "max": 65535
+    },
+    {
+      "key": "glacier_eligible",
+      "kind": "field",
+      "label": "glacier_eligible",
+      "description": "1 when the cell may grow a glacier. Save-record corruption guard, not a capacity clamp.",
+      "type": "int",
+      "min": 0,
+      "max": 1
+    },
+    {
+      "key": "flooded",
+      "kind": "field",
+      "label": "flooded",
+      "description": "1 when the cell is flooded. Save-record corruption guard, not a capacity clamp.",
+      "type": "int",
+      "min": 0,
+      "max": 1
+    },
+    {
+      "key": "volume",
+      "kind": "field",
+      "label": "volume",
+      "description": "Basin water volume (cell-depth). Save-record corruption guard, not a capacity clamp.",
+      "type": "float",
+      "min": 0,
+      "max": 1000000000
+    },
+    {
+      "key": "ice_fraction",
+      "kind": "field",
+      "label": "ice_fraction",
+      "description": "Share of the basin surface that is frozen. Save-record corruption guard, not a capacity clamp.",
+      "type": "float",
+      "min": 0,
+      "max": 1
+    }
+  ]
+}

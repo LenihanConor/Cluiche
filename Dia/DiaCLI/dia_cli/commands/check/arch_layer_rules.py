@@ -8,6 +8,18 @@ from typing import Optional
 # Layer parsing helpers
 # ---------------------------------------------------------------------------
 
+# Level 4, the tools tier (same tags dia check sln-sync maps to solution folders).
+_TOOLS_LAYERS = {
+    "tools/editor": (4, 0, "editor", ""),
+    "tools/inspector": (4, 0, "inspector", ""),
+    "4.0": (4, 0, "visualdebugger", ""),
+}
+
+# Domains a 4.1-<Domain> visual debugger may name.
+_VISUAL_DEBUGGER_DOMAINS = frozenset(
+    {"Gameplay", "Physics", "Animation", "Visual", "Maths", "Assets", "Services"}
+)
+
 def parse_layer(layer: str) -> Optional[tuple]:
     """Parse a layer string into a structured key for ordering.
 
@@ -27,8 +39,25 @@ def parse_layer(layer: str) -> Optional[tuple]:
       domain/physics/tools     → (3, 1, "physics",     "tools")
       domain/animation/core    → (3, 0, "animation",   "core")
       domain/animation/tools   → (3, 1, "animation",   "tools")
+      tools/editor             → (4, 0, "editor",      "")   # tools tier: editors,
+      tools/inspector          → (4, 0, "inspector",   "")   # inspectors and
+      4.0                      → (4, 0, "visualdebugger", "")  # visual debuggers
+      4.1-<Domain>             → (4, 1, "visualdebugger", "<domain>")
+      draoi                    → (5, 0, "draoi",       "")   # above every Dia layer
     """
     layer = layer.strip()
+
+    if layer == "draoi":
+        return (5, 0, "draoi", "")
+
+    if layer in _TOOLS_LAYERS:
+        return _TOOLS_LAYERS[layer]
+
+    if layer.startswith("4.1-"):
+        domain = layer[len("4.1-"):]
+        if domain in _VISUAL_DEBUGGER_DOMAINS:
+            return (4, 1, "visualdebugger", domain.lower())
+        return None
 
     if layer.startswith("foundation/"):
         group = layer[len("foundation/"):]
@@ -133,5 +162,13 @@ def check_layer_violation(
                     f"domain/{from_group}/{from_tier} may not depend on "
                     f"domain/{to_group}/{to_tier} — cross-domain dependency forbidden"
                 )
+
+        # Tools (level 4): the visual-debugger base (4.0) may not use the
+        # per-domain debuggers (4.1); editors and inspectors share 4.0.
+        if from_major == 4 and to_sub > from_sub:
+            return (
+                f"{from_layer} (tools 4.{from_sub}) may not depend on "
+                f"{to_layer} (tools 4.{to_sub})"
+            )
 
     return None

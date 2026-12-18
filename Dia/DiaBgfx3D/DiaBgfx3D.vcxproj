@@ -27,6 +27,24 @@
     <ClInclude Include="Renderers\MeshRenderer.h" />
     <ClInclude Include="Renderers\ShadowRenderer.h" />
     <ClInclude Include="MeshPassLighting.h" />
+    <ClInclude Include="SceneTargetRouting.h" />
+    <ClInclude Include="SceneTargetPresent.h" />
+    <ClInclude Include="RenderPipeline.h" />
+    <ClInclude Include="PostPassRunner.h" />
+    <ClInclude Include="RenderPipelineReloader.h" />
+    <ClInclude Include="InstanceBuffer.h" />
+    <ClInclude Include="SpriteInstance.h" />
+    <ClInclude Include="SpriteInstanceRenderer.h" />
+    <ClInclude Include="SpriteAtlas.h" />
+    <ClInclude Include="SpriteMath.h" />
+    <ClInclude Include="SpriteStyleLimits.h" />
+    <ClInclude Include="HeightfieldMesh.h" />
+    <ClInclude Include="AmbientParticles.h" />
+    <ClInclude Include="ParticleParamLimits.h" />
+    <ClInclude Include="PostProcessStack.h" />
+    <ClInclude Include="MeshInstance.h" />
+    <ClInclude Include="InstancedMeshRenderer.h" />
+    <ClInclude Include="MeshInstanceMath.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Canvas3D.cpp" />
@@ -35,6 +53,22 @@
     <ClCompile Include="Renderers\DebugGeometry3DRenderer.cpp" />
     <ClCompile Include="Renderers\MeshRenderer.cpp" />
     <ClCompile Include="Renderers\ShadowRenderer.cpp" />
+    <ClCompile Include="SceneTargetRouting.cpp" />
+    <ClCompile Include="SceneTargetPresent.cpp" />
+    <ClCompile Include="RenderPipeline.cpp" />
+    <ClCompile Include="PostPassRunner.cpp" />
+    <ClCompile Include="RenderPipelineReloader.cpp" />
+    <ClCompile Include="InstanceBuffer.cpp" />
+    <ClCompile Include="SpriteInstanceRenderer.cpp" />
+    <ClCompile Include="SpriteAtlas.cpp" />
+    <ClCompile Include="SpriteMath.cpp" />
+    <ClCompile Include="SpriteStyleLimits.cpp" />
+    <ClCompile Include="HeightfieldMesh.cpp" />
+    <ClCompile Include="AmbientParticles.cpp" />
+    <ClCompile Include="ParticleParamLimits.cpp" />
+    <ClCompile Include="PostProcessStack.cpp" />
+    <ClCompile Include="InstancedMeshRenderer.cpp" />
+    <ClCompile Include="MeshInstanceMath.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DiaCore\DiaCore.vcxproj">
@@ -92,7 +126,7 @@
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64' Or '$(Configuration)|$(Platform)'=='Debug-Asan|x64' Or '$(Configuration)|$(Platform)'=='Debug-Ubsan|x64'">
     <ClCompile>
       <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>$(ProjectDir)../../External/bgfx/include/;$(ProjectDir)../../External/bx/include/;$(ProjectDir)../../External/bimg/include/;./../;./;$(ProjectDir)../../DIA/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)../../External/bgfx/include/;$(ProjectDir)../../External/bx/include/;$(ProjectDir)../../External/bimg/include/;$(ProjectDir)../../External/bimg/3rdparty/stb/;./../;./;$(ProjectDir)../../DIA/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>DEBUG;WIN32;_DEBUG;DIA_DEBUG;BX_CONFIG_DEBUG=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
       <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
@@ -119,7 +153,7 @@
       <WarningLevel>Level3</WarningLevel>
       <DisableSpecificWarnings>4275</DisableSpecificWarnings>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <AdditionalIncludeDirectories>$(ProjectDir)../../External/bgfx/include/;$(ProjectDir)../../External/bx/include/;$(ProjectDir)../../External/bimg/include/;./../;./;$(ProjectDir)../../DIA/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)../../External/bgfx/include/;$(ProjectDir)../../External/bx/include/;$(ProjectDir)../../External/bimg/include/;$(ProjectDir)../../External/bimg/3rdparty/stb/;./../;./;$(ProjectDir)../../DIA/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;NDEBUG;_MBCS;BX_CONFIG_DEBUG=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalOptions>/Zc:__cplusplus /Zc:preprocessor %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>

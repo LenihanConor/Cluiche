@@ -21,11 +21,11 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="LightPathArcDrawer.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="Lighting3DDebugDomain.h" />
     <ClInclude Include="LightRangesDrawer.h">
       <Filter>LightRangesDrawer</Filter>
-    </ClInclude>
-      <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -33,11 +33,11 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="LightPathArcDrawer.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Lighting3DDebugDomain.cpp" />
     <ClCompile Include="LightRangesDrawer.cpp">
       <Filter>LightRangesDrawer</Filter>
-    </ClCompile>
-      <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

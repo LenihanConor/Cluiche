@@ -122,7 +122,7 @@ describe('ValidationBarV2', () => {
         expect(setActiveTab).not.toHaveBeenCalled();
     });
 
-    it('Fix button dispatches manifest.applyCommand with verbatim suggestedCommand', () => {
+    it('Fix button dispatches manifest.apply_command with verbatim suggestedCommand', () => {
         const cmd = { commandType: 'RemoveModuleRead', puId: 'MainPU', instanceId: 'RenderModule', streamId: 'BadStream' };
         useValidationStoreV2.setState({
             result: { errorCount: 1, warningCount: 0, issues: [makeIssue({
@@ -134,7 +134,7 @@ describe('ValidationBarV2', () => {
         });
         render(<ValidationBarV2 />);
         fireEvent.click(screen.getByTestId('fix-0'));
-        expect(mockBridge).toHaveBeenCalledWith('manifest.applyCommand', cmd);
+        expect(mockBridge).toHaveBeenCalledWith('manifest.apply_command', cmd);
     });
 
     it('Fix click does not also navigate (stopPropagation)', () => {

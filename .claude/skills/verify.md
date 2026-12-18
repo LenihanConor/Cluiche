@@ -25,6 +25,7 @@ Before claiming any work is complete, you MUST:
 
 - Always use the narrowest `--filter` that proves the change(s) under verification. Never run the full unfiltered suite (`dia run googletest` / `dia pipeline --target googletest` with no `--filter`) for a task or batch.
 - The full unfiltered suite is reserved exclusively for Phase 4 Finalize in `.claude/skills/implement.md`.
+- googletest is one exe per layer (dia, draoi, cow, cluiche). A `--filter` routes to the owning suite and builds only that exe; add `--layer <layer>` to scope without a filter.
 - When verifying a batch covering multiple tasks, use one filter that unions the affected suites (e.g. `--filter="SuiteA*:SuiteB*"`) — one combined run, not one per task.
 
 ## Verification Batching (Cost Control)

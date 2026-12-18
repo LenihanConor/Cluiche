@@ -3,7 +3,7 @@ import type { FC, Dispatch } from 'react';
 import type { PipelineState } from '../state/types';
 import type { PipelineAction } from '../state/pipelineReducer';
 import { PipelineToolbar } from './PipelineToolbar';
-import { EmptyState } from './EmptyState';
+import { EmptyState } from '@dia/editor-ui';
 import { RunSummary } from './RunSummary';
 import { StageTimeline } from './StageTimeline';
 import { HistoryDrawer } from './HistoryDrawer';
@@ -107,9 +107,9 @@ export const PipelinePanel: FC<PipelinePanelProps> = ({ state, dispatch }) => {
     }, []);
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative' }}>
+        <div data-testid="pl-root" style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative' }}>
             {!state.isProjectLoaded && (
-                <div style={{
+                <div data-testid="pl-no-project" style={{
                     position: 'absolute',
                     top: 0,
                     left: 0,

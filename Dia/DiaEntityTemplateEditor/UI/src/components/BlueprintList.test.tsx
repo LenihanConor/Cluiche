@@ -61,11 +61,17 @@ describe('BlueprintList', () => {
 
     it('selected item has accent background color', () => {
         render(<BlueprintList {...makeProps({ selectedId: 'villain' })} />);
-        const selectedEl = screen.getAllByTestId('blueprint-item').find(
+        const selectedEl = screen.getAllByTestId(/^et-item-/).find(
             el => el.getAttribute('data-item-id') === 'villain'
         );
         expect(selectedEl).toBeDefined();
         expect(selectedEl?.style.background).toBe('rgb(14, 99, 156)');
+    });
+
+    it('UI contract (EditorAutomation F7): each item has data-testid et-item-<id> and aria-selected', () => {
+        render(<BlueprintList {...makeProps({ selectedId: 'villain' })} />);
+        expect(screen.getByTestId('et-item-hero')).toHaveAttribute('aria-selected', 'false');
+        expect(screen.getByTestId('et-item-villain')).toHaveAttribute('aria-selected', 'true');
     });
 
     it('search filter — typing "hero" only shows matching item, hides non-matching', async () => {
@@ -74,7 +80,7 @@ describe('BlueprintList', () => {
         const input = screen.getByRole('textbox', { name: /search/i });
         await userEvent.type(input, 'hero');
 
-        const items = screen.getAllByTestId('blueprint-item');
+        const items = screen.getAllByTestId(/^et-item-/);
         expect(items).toHaveLength(1);
         expect(items[0].getAttribute('data-item-id')).toBe('hero');
         expect(screen.queryByText('Villain')).not.toBeInTheDocument();
@@ -88,7 +94,7 @@ describe('BlueprintList', () => {
         await userEvent.type(input, 'hero');
         await userEvent.clear(input);
 
-        const items = screen.getAllByTestId('blueprint-item');
+        const items = screen.getAllByTestId(/^et-item-/);
         expect(items).toHaveLength(3);
     });
 

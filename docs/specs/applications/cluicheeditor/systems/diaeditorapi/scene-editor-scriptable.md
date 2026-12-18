@@ -13,7 +13,7 @@ The scene editor has 37 WebUIBridge handlers covering the complete scene lifecyc
 
 ## Goals
 
-1. Expose all 37 existing handlers through DiaEditorAPI with correct thread dispatch.
+1. Expose all 37 existing handlers through Editor Actions with correct thread dispatch.
 2. Add 3 new scripting-oriented actions: `get_entities`, `place_entity`, `remove_entity`.
 3. No existing WebUIBridge behaviour changes — dual-registration only for the 37 existing handlers.
 
@@ -40,7 +40,7 @@ The scene editor has 37 WebUIBridge handlers covering the complete scene lifecyc
 **kMainThread (mutating, 25 existing + 5 new actions):**
 `load_stage_scene`, `load_scene`, `save_scene`, `set_selection`, `mark_dirty`, `add_item`, `duplicate_item`, `delete_item`, `rename_item`, `set_enabled`, `change_entity_template`, `add_layer`, `delete_layer`, `reorder_layer`, `update_layer`, `set_camera_active`, `set_light_affects_layers`, `set_light_type`, `add_override`, `remove_override`, `update_override`, `set_world_bounds`, `open_entity_template`, `associate_scene_to_stage`, `place_entity`, `remove_entity`, `create_scene`, `create_asset`
 
-Note: `new_scene_shortcut` and the original `create_asset` dialog handler are UI-only and not registered in DiaEditorAPI.
+Note: `new_scene_shortcut` and the original `create_asset` dialog handler are UI-only and not registered in Editor Actions.
 
 ---
 
@@ -800,12 +800,12 @@ returns:   { "success": bool, "error"?: string }
 
 ## Binding Decisions
 
-No binding constraints beyond the DiaEditorAPI system spec (EAPI-001 through EAPI-009) apply.
+No binding constraints beyond the Editor Actions system spec (EAPI-001 through EAPI-009) apply.
 
 ## Open Design Questions
 
 | # | Question |
 |---|----------|
 | ODQ-1 | `place_entity` is a new composition action. Should it call `HandleAddItem` + `HandleUpdateOverride` internally, or directly manipulate `mLoadedSceneRoot`? **Resolved:** composition. Double-autosave cost is negligible; direct manipulation would silently miss any future logic added to `HandleAddItem` (relationship updates, validation hooks, notifications). |
-| ODQ-2 | The UI's `new_scene_shortcut` and `create_asset` handlers open dialogs and forward to the Asset Catalogue. **Resolved:** replaced with `scene_editor.create_scene` and `scene_editor.create_asset` — scriptable actions that skip the dialog entirely. `create_scene` also auto-loads the result into the scene editor. The original dialog handlers remain for UI use only and are not registered in DiaEditorAPI. |
+| ODQ-2 | The UI's `new_scene_shortcut` and `create_asset` handlers open dialogs and forward to the Asset Catalogue. **Resolved:** replaced with `scene_editor.create_scene` and `scene_editor.create_asset` — scriptable actions that skip the dialog entirely. `create_scene` also auto-loads the result into the scene editor. The original dialog handlers remain for UI use only and are not registered in Editor Actions. |
 | ODQ-3 | 40 actions is the largest single-plugin registration so far. Should `DualRegisterActions()` be split into sub-methods? **Resolved:** yes — `RegisterFileActions`, `RegisterHierarchyCRUDActions`, `RegisterLayerActions`, `RegisterOverrideActions`, `RegisterTemplateActions`, `RegisterCrossPluginActions`. Each ~5–8 registrations. `DualRegisterActions()` calls each in sequence. |

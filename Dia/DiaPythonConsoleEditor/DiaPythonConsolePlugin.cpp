@@ -1,13 +1,15 @@
 #include "DiaPythonConsoleEditor/DiaPythonConsolePlugin.h"
 #include <DiaEditor/Plugin/EditorPluginRegistrationMacros.h>
 #include <DiaEditor/Plugin/PluginServiceLocator.h>
-#include <DiaEditor/EditorAPI/EditorActionRegistryService.h>
-#include <DiaEditor/EditorAPI/EditorActionDescriptor.h>
-#include <DiaEditor/EditorAPI/EditorActionRegistry.h>
+#include <DiaEditor/EditorActions/EditorActionRegistryService.h>
+#include <DiaEditor/EditorActions/EditorActionDescriptor.h>
+#include <DiaEditor/EditorActions/EditorActionRegistry.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaPython/DiaPython.h>
+#include <DiaAPI/CommandRegistry/CommandRegistry.h>
 
+#include <atomic>
 #include <string>
 
 using namespace Dia::PythonConsole;
@@ -22,6 +24,9 @@ namespace
     {
         ~OutputRedirectionGuard() { Dia::Python::RestoreOutput(); }
     };
+
+    std::atomic<int> gExecuteCount{0};
+    std::atomic<int> gLastExitCode{0};
 
     Json::Value HandleExecute(const Json::Value& params)
     {
@@ -41,7 +46,9 @@ namespace
         );
         OutputRedirectionGuard guard;
 
-        Dia::Python::ExecuteString(code.c_str());
+        const int exitCode = Dia::Python::ExecuteString(code.c_str());
+        gLastExitCode = exitCode;
+        ++gExecuteCount;
 
         Json::Value result;
         result["stdout"] = capturedStdout;
@@ -117,21 +124,41 @@ void DiaPythonConsolePlugin::OnPluginLoad()
 
             Dia::Editor::EditorActionDescriptor executeAction;
             executeAction.name           = Dia::Core::StringCRC("python_console.execute");
-            executeAction.description    = "Execute a Python code string in the editor's embedded interpreter. Required param: code (string). Returns { stdout, stderr, returnValue }. Runs on main thread.";
-            executeAction.category       = "python_console";
-            executeAction.owner          = "DiaPythonConsolePlugin";
+            executeAction.meta.description    = "Execute a Python code string in the editor's embedded interpreter. Required param: code (string). Returns { stdout, stderr, returnValue }. Runs on main thread.";
+            executeAction.meta.category       = "python_console";
+            executeAction.meta.owner          = "DiaPythonConsolePlugin";
+            executeAction.meta.effect         = Dia::API::CommandEffect::kDestructive;  // arbitrary code can do anything
             executeAction.dispatchThread = Dia::Editor::DispatchThread::kMainThread;
             executeAction.handler        = HandleExecute;
             api->RegisterAction(executeAction);
 
             Dia::Editor::EditorActionDescriptor runFileAction;
             runFileAction.name           = Dia::Core::StringCRC("python_console.run_file");
-            runFileAction.description    = "Execute a Python script file. Required param: path (string, absolute). Returns { stdout, stderr, exitCode }. Runs on main thread.";
-            runFileAction.category       = "python_console";
-            runFileAction.owner          = "DiaPythonConsolePlugin";
+            runFileAction.meta.description    = "Execute a Python script file. Required param: path (string, absolute). Returns { stdout, stderr, exitCode }. Runs on main thread.";
+            runFileAction.meta.category       = "python_console";
+            runFileAction.meta.owner          = "DiaPythonConsolePlugin";
+            runFileAction.meta.effect         = Dia::API::CommandEffect::kDestructive;  // arbitrary code can do anything
             runFileAction.dispatchThread = Dia::Editor::DispatchThread::kMainThread;
             runFileAction.handler        = HandleRunFile;
             api->RegisterAction(runFileAction);
+
+            Dia::Editor::EditorActionDescriptor getStateAction;
+            getStateAction.name           = Dia::Core::StringCRC("python_console.get_state");
+            getStateAction.meta.description    = "Returns { loaded, python_initialized, execute_count, last_exit_code } for the Python console. Read-only; used by the editor smoke journey.";
+            getStateAction.meta.category       = "python_console";
+            getStateAction.meta.owner          = "DiaPythonConsolePlugin";
+            getStateAction.meta.effect         = Dia::API::CommandEffect::kObserve;
+            getStateAction.dispatchThread = Dia::Editor::DispatchThread::kCallerThread;
+            getStateAction.handler        = [](const Json::Value& /*params*/) -> Json::Value
+            {
+                Json::Value result;
+                result["loaded"] = true;
+                result["python_initialized"] = Dia::Python::IsInitialized();
+                result["execute_count"] = gExecuteCount.load();
+                result["last_exit_code"] = gLastExitCode.load();
+                return result;
+            };
+            api->RegisterAction(getStateAction);
 
             DIA_LOG_INFO("Editor", "DiaPythonConsolePlugin: Dual-registered execute/run_file actions in EditorActionRegistry");
         }
