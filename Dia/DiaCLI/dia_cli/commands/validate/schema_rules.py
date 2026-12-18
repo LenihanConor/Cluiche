@@ -21,7 +21,7 @@ UI_KEYS = ("group", "step", "decimals", "ramp", "layer", "hidden", "format", "co
 HISTORY_KEYS = ("track", "group", "aggregate")
 FILE_KEYS = ("format", "version", "bandSchemaVersion", "for", "entries", "constraints")
 KINDS = ("parameter", "field", "metric", "arg", "command", "event", "component_field")
-TYPES = ("float", "int", "bool", "enum", "string", "ref", "ref[]", "map", "enum[]", "ref[2][]")
+TYPES = ("float", "int", "bool", "enum", "string", "ref", "ref[]", "map", "enum[]", "ref[2][]", "curve")
 REF_TYPES = ("ref", "ref[]", "ref[2][]")
 ENUM_TYPES = ("enum", "enum[]")
 VALUES_FROM_REQUIRED = ("format", "records", "id")
@@ -134,6 +134,55 @@ def _check_event_list(e: dict, field: str, item_name: str, required: tuple, opti
             _optional_string(v, f)
 
 
+# shape -> ((member, lo, hi, lo_exclusive), ...); mirrors ValidateCurveObject in ValueSchemaLoader.cpp
+CURVE_SHAPES = {
+    "linear": (), "sine": (),
+    "quadratic": (("exponent", 0.0, 16.0, True),),
+    "exponential": (("k", -20.0, 20.0, False),),
+    "logistic": (("steepness", 0.0, 100.0, False),),
+    "step": (("threshold", 0.0, 1.0, False),),
+    "bell": (("centre", 0.0, 1.0, False), ("width", 0.001, 1.0, False)),
+}
+
+
+def _check_curve_object(d: object) -> None:
+    bad = "schema.bad-curve"
+    if not isinstance(d, dict):
+        raise _Stop(bad, "field 'default' must be an object with a 'shape' on a curve entry")
+    if not isinstance(d.get("shape"), str):
+        raise _Stop(bad, "curve default needs a string 'shape'")
+    shape = d["shape"]
+    if shape not in CURVE_SHAPES:
+        raise _Stop(bad, f"curve default has unknown shape '{shape}'")
+    members = CURVE_SHAPES[shape]
+    names = [m[0] for m in members]
+    for n in d:
+        if n not in ("shape", "invert") and n not in names:
+            raise _Stop(bad, f"curve member '{n}' is not valid for shape '{shape}'")
+    if "invert" in d and not isinstance(d["invert"], bool):
+        raise _Stop(bad, "curve member 'invert' must be a boolean")
+    for name, lo, hi, lo_excl in members:
+        if name not in d:
+            continue
+        v = d[name]
+        if not _is_number(v):
+            raise _Stop(bad, f"curve member '{name}' must be a number")
+        low_ok = v > lo if lo_excl else v >= lo
+        if not _is_finite_number(v) or not low_ok or v > hi:
+            raise _Stop(bad, f"curve member '{name}' is out of range for shape '{shape}'")
+
+
+def _check_curve(e: dict) -> None:
+    if e["type"] != "curve":
+        return
+    for banned in ("min", "max", "bands", "unit", "valueType"):
+        if banned in e:
+            raise _Stop("schema.bad-curve", f"field '{banned}' is not allowed on a curve entry")
+    if "default" not in e:
+        raise _Stop("schema.bad-curve", "a curve entry requires a 'default' object (field 'default')")
+    _check_curve_object(e["default"])
+
+
 def _check_type_specific(e: dict) -> None:
     t = e["type"]
     if t in REF_TYPES:
@@ -148,6 +197,8 @@ def _check_type_specific(e: dict) -> None:
         else:
             _check_ref_format("keyRef", _require_string(e, "keyRef"))
         vt = _require_string(e, "valueType")
+        if vt == "curve":
+            raise _Stop("schema.bad-curve", "field 'valueType' must not be 'curve' on a map")
         if vt not in MAP_VALUE_TYPES:
             raise _Stop("schema.map-misuse", "field 'valueType' must be one of float, int, bool, string, enum")
     else:
@@ -304,6 +355,7 @@ def _check_entry(e: object, file: str, warned: set, warnings: List[Finding]) -> 
                     f"Schema '{file}' entry '{key}': unknown {block} key '{n}' (kept)"))
         _string_list(e, "affects")
         _string_list(e, "related")
+        _check_curve(e)
         _check_type_specific(e)
         _check_enum_values(e)
         _check_event_list(e, "payload", "payload", ("name", "type", "description"), ("unit",), True)

@@ -647,6 +647,7 @@ PRODUCING_CASES = [
     D(E(ui={"zzz": 1})),
     D(E(), E()),
     D(E(bands={"p": [2, 1]})),
+    D(E(type="curve", default={"shape": "zigzag"})),
     D(E(type="map", keyRef="a/b", valueType="float", default={"x": "s"})),
     D(E(), constraints=[{"a": "k", "op": "=", "b": "k"}]),
     D(5),
@@ -845,3 +846,94 @@ def test_near_reserved_parameter_keys_are_accepted(key):
 @pytest.mark.parametrize("key", ["format", "version", "basedOn"])
 def test_reserved_key_only_applies_to_parameter_kind(kind, key):
     assert "schema.reserved-key" not in fail_rules(D(E(key=key, kind=kind)))
+
+
+# ---------------------------------------------------------------- curve type (curve-kind task 7)
+def CV(default="__unset__", **over):
+    e = E(type="curve", **over)
+    e.pop("min", None)
+    if default != "__unset__":
+        e["default"] = default
+    return e
+
+
+def test_curve_good_all_shapes():
+    for d in ({"shape": "linear"}, {"shape": "sine", "invert": True}, {"shape": "quadratic", "exponent": 2},
+              {"shape": "exponential", "k": -3.5}, {"shape": "logistic", "steepness": 12},
+              {"shape": "step", "threshold": 0.5}, {"shape": "bell", "centre": 0.5, "width": 0.25},
+              {"shape": "quadratic"}):
+        assert fail_rules(D(CV(d))) == [], d
+
+
+@pytest.mark.parametrize("d", [
+    {"shape": "zigzag"},
+    {"shape": 3},
+    {},
+    {"shape": "linear", "exponent": 2},
+    {"shape": "quadratic", "k": 1},
+    {"shape": "bell", "centre": 0.5, "threshold": 1},
+    {"shape": "linear", "extra": 1},
+    {"shape": "linear", "invert": 1},
+    {"shape": "linear", "invert": "true"},
+    {"shape": "quadratic", "exponent": "2"},
+    {"shape": "quadratic", "exponent": True},
+    {"shape": "quadratic", "exponent": None},
+    {"shape": "quadratic", "exponent": 0},
+    {"shape": "quadratic", "exponent": 16.0001},
+    {"shape": "exponential", "k": 20.5},
+    {"shape": "exponential", "k": -20.5},
+    {"shape": "logistic", "steepness": -0.1},
+    {"shape": "logistic", "steepness": 100.5},
+    {"shape": "step", "threshold": 1.1},
+    {"shape": "bell", "centre": 1.1, "width": 0.5},
+    {"shape": "bell", "centre": 0.5, "width": 0.0009},
+    {"shape": "bell", "centre": 0.5, "width": 1.5},
+    {"shape": "quadratic", "exponent": float("nan")},
+    {"shape": "quadratic", "exponent": float("inf")},
+    "linear",
+    [1],
+    None,
+])
+def test_curve_bad_default_object(d):
+    assert only(D(CV(d))) == "schema.bad-curve"
+
+
+@pytest.mark.parametrize("d", [
+    {"shape": "quadratic", "exponent": 16},
+    {"shape": "quadratic", "exponent": 0.0001},
+    {"shape": "exponential", "k": 20},
+    {"shape": "exponential", "k": -20},
+    {"shape": "logistic", "steepness": 0},
+    {"shape": "logistic", "steepness": 100},
+    {"shape": "step", "threshold": 0},
+    {"shape": "step", "threshold": 1},
+    {"shape": "bell", "centre": 0, "width": 0.001},
+    {"shape": "bell", "centre": 1, "width": 1},
+])
+def test_curve_boundaries_inclusive(d):
+    assert fail_rules(D(CV(d))) == []
+
+
+def test_curve_missing_default():
+    assert only(D(CV())) == "schema.bad-curve"
+
+
+@pytest.mark.parametrize("extra", [{"min": 0}, {"max": 1}, {"bands": {}}, {"unit": "x"}, {"valueType": "float"}])
+def test_curve_banned_entry_keys(extra):
+    e = CV({"shape": "linear"})
+    e.update(extra)
+    assert only(D(e)) == "schema.bad-curve"
+
+
+def test_curve_map_value_type_is_bad_curve():
+    e = E(type="map", keyRef="a/b", valueType="curve")
+    assert only(D(e)) == "schema.bad-curve"
+
+
+def test_curve_object_default_on_non_curve_still_ignored():
+    assert fail_rules(D(E(default={"shape": "zigzag"}))) == []
+
+
+def test_curve_entry_reports_and_continues():
+    doc = D(CV({"shape": "zigzag"}, key="a"), E(key="b"), CV({"shape": "linear"}, key="c"))
+    assert fail_rules(doc) == ["schema.bad-curve"]

@@ -272,3 +272,14 @@ def test_q3_structure_counts_in_data_cases_are_those_the_cpp_test_reads_back():
             for e in s["entries"]:
                 seen["mapdefault"] += isinstance(e.get("default"), dict)
     assert all(v > 0 for v in seen.values()), seen
+
+
+def test_curve_fixtures_get_same_verdict_as_cpp_and_use_bad_curve_rule():
+    cases = json.loads((CONF / "expected.json").read_text(encoding="utf-8"))["cases"]
+    names = [n for n in cases if n.endswith(".schema.json") and "curve" in n]
+    assert len(names) == 8
+    for n in names:
+        fails = [f for f in validate_schema_text((CONF / n).read_text(encoding="utf-8"), n) if f.severity == "FAIL"]
+        assert bool(fails) == (not cases[n]["ok"]), n
+        if fails:
+            assert fails[0].rule == "schema.bad-curve" and fails[0].key == cases[n]["failedEntry"], n

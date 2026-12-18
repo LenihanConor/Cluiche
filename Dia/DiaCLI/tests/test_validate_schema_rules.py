@@ -316,3 +316,12 @@ def test_good_map_default_accepted():
 def test_object_default_on_non_map_is_ignored_and_scalar_default_on_map_is_accepted():
     assert validate_schema_document(_doc(_entry(default={"A": 99})), "f") == []
     assert validate_schema_document(_doc(_map_entry(default=0.5)), "f") == []
+
+
+def test_curve_good_and_bad_rule_id():
+    good = _entry(type="curve", default={"shape": "bell", "centre": 0.5, "width": 0.2})
+    good.pop("min", None)
+    assert _fails(_doc(good)) == []
+    bad = dict(good, default={"shape": "zigzag"})
+    f = _fails(_doc(bad))
+    assert [(x.rule, x.key) for x in f] == [("schema.bad-curve", "k")] and "zigzag" in f[0].message
