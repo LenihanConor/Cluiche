@@ -28,6 +28,24 @@ namespace Dia
 			kGte
 		};
 
+#ifdef DIA_DEBUG
+			//-------------------------------------------------------------------------------------------
+			// LeafResult (debug only)
+			//
+			// One leaf comparison as evaluated by ConditionExpr::EvaluateLeaves. Bool leaves report
+			// 0/1 in lhs/rhs.
+			//-------------------------------------------------------------------------------------------
+			struct LeafResult
+			{
+				Dia::Core::StringCRC slot;
+				Dia::Core::StringCRC field;
+				ConditionOp          op     = ConditionOp::kEq;
+				float                lhs    = 0.0f;
+				float                rhs    = 0.0f;
+				bool                 result = false;
+			};
+#endif // DIA_DEBUG
+
 		//-------------------------------------------------------------------------------------------
 		// ConditionExpr
 		//
@@ -77,6 +95,13 @@ namespace Dia
 			bool Validate(
 				const IConditionContext& context,
 				Dia::Core::Containers::DynamicArrayC<const char*, 32>& outErrors) const;
+
+#ifdef DIA_DEBUG
+			// Debug trace: evaluates EVERY leaf (no short-circuit), in tree order, writing each leaf's
+			// slot/field/op, the value read and the leaf result into out. Never writes past capacity;
+			// returns the number written. Null out, capacity <= 0 or an invalid expr returns 0.
+			int EvaluateLeaves(IConditionContext& ctx, LeafResult* out, int capacity) const;
+#endif
 
 			bool IsValid() const;
 

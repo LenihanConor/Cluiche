@@ -244,6 +244,67 @@ namespace Dia
 			}
 		}
 
+#ifdef DIA_DEBUG
+		// Mirrors EvaluateNode's leaf comparisons, but visits every leaf and records it.
+		static void CollectLeaves(const Node& node, IConditionContext& ctx, LeafResult* out, int capacity, int& count)
+		{
+			if (node.op == ConditionOp::kAnd || node.op == ConditionOp::kOr || node.op == ConditionOp::kNot)
+			{
+				for (const Node& child : node.children)
+				{
+					CollectLeaves(child, ctx, out, capacity, count);
+				}
+				return;
+			}
+
+			// Always evaluate (keeps read side effects identical regardless of capacity).
+			LeafResult r;
+			r.slot  = node.slot;
+			r.field = node.field;
+			r.op    = node.op;
+			if (node.isBoolValue)
+			{
+				const bool lhs = ctx.GetBool(node.slot, node.field);
+				const bool rhs = node.boolValue;
+				r.lhs = lhs ? 1.0f : 0.0f;
+				r.rhs = rhs ? 1.0f : 0.0f;
+				switch (node.op)
+				{
+				case ConditionOp::kEq:  r.result = lhs == rhs; break;
+				case ConditionOp::kNeq: r.result = lhs != rhs; break;
+				case ConditionOp::kLt:  r.result = (!lhs && rhs); break;
+				case ConditionOp::kLte: r.result = (lhs == rhs) || (!lhs && rhs); break;
+				case ConditionOp::kGt:  r.result = (lhs && !rhs); break;
+				case ConditionOp::kGte: r.result = (lhs == rhs) || (lhs && !rhs); break;
+				default:                r.result = false; break;
+				}
+			}
+			else
+			{
+				const float lhs = ctx.GetFloat(node.slot, node.field);
+				const float rhs = node.floatValue;
+				r.lhs = lhs;
+				r.rhs = rhs;
+				switch (node.op)
+				{
+				case ConditionOp::kEq:  r.result = lhs == rhs; break;
+				case ConditionOp::kNeq: r.result = lhs != rhs; break;
+				case ConditionOp::kLt:  r.result = lhs <  rhs; break;
+				case ConditionOp::kLte: r.result = lhs <= rhs; break;
+				case ConditionOp::kGt:  r.result = lhs >  rhs; break;
+				case ConditionOp::kGte: r.result = lhs >= rhs; break;
+				default:                r.result = false; break;
+				}
+			}
+
+			if (count < capacity)
+			{
+				out[count] = r;
+				++count;
+			}
+		}
+#endif // DIA_DEBUG
+
 		//-------------------------------------------------------------------------------------------
 		// Validate helper
 		//-------------------------------------------------------------------------------------------
@@ -356,6 +417,19 @@ namespace Dia
 			}
 			return EvaluateNode(mImpl->root, ctx);
 		}
+
+#ifdef DIA_DEBUG
+		int ConditionExpr::EvaluateLeaves(IConditionContext& ctx, LeafResult* out, int capacity) const
+		{
+			if (!IsValid() || out == nullptr || capacity <= 0)
+			{
+				return 0;
+			}
+			int count = 0;
+			CollectLeaves(mImpl->root, ctx, out, capacity, count);
+			return count;
+		}
+#endif // DIA_DEBUG
 
 		/*static*/
 		ConditionExpr ConditionExpr::LoadFromJson(
