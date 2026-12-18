@@ -18,7 +18,7 @@ namespace Dia
 			: mBridge(nullptr)
 			, mReady(false)
 			, mNextEntryId(1)
-			, mPendingCount(0)
+			, mQueuedCount(0)
 			, mDroppedCount(0)
 		{
 		}
@@ -33,22 +33,44 @@ namespace Dia
 		{
 			const char* level = Dia::Observation::Log::LogLevelToString(entry.level);
 
-			if (!mReady)
+			std::lock_guard<std::mutex> lock(mQueueMutex);
+			if (mQueuedCount < kMaxQueued)
 			{
-				if (mPendingCount < kMaxPending)
-				{
-					PendingEntry& pending = mPendingBuffer[mPendingCount++];
-					pending.level = level;
-					pending.message = entry.message;
-				}
-				else
-				{
-					++mDroppedCount;
-				}
+				PendingEntry& pending = mQueue[mQueuedCount++];
+				pending.level = level;
+				pending.message = entry.message;
+			}
+			else
+			{
+				++mDroppedCount;
+			}
+		}
+
+		void EditorConsoleSink::Pump()
+		{
+			if (!mReady || mBridge == nullptr)
 				return;
+
+			unsigned int count = 0;
+			unsigned int dropped = 0;
+			{
+				std::lock_guard<std::mutex> lock(mQueueMutex);
+				count = mQueuedCount;
+				dropped = mDroppedCount;
+				for (unsigned int i = 0; i < count; ++i)
+					mSendBuffer[i] = mQueue[i];
+				mQueuedCount = 0;
+				mDroppedCount = 0;
 			}
 
-			FormatAndSend(level, entry.message);
+			for (unsigned int i = 0; i < count; ++i)
+				FormatAndSend(mSendBuffer[i].level.AsCStr(), mSendBuffer[i].message.AsCStr());
+
+			if (dropped > 0)
+			{
+				Dia::Core::Containers::String128 msg("EditorConsoleSink: Dropped %u log entries", dropped);
+				FormatAndSend("warning", msg.AsCStr());
+			}
 		}
 
 		void EditorConsoleSink::FormatAndSend(const char* level, const char* message)
@@ -72,26 +94,11 @@ namespace Dia
 
 		void EditorConsoleSink::NotifyConsoleReady()
 		{
-			if (mReady || mBridge == nullptr)
+			if (mBridge == nullptr)
 				return;
 
 			mReady = true;
-			FlushPending();
-		}
-
-		void EditorConsoleSink::FlushPending()
-		{
-			for (unsigned int i = 0; i < mPendingCount; ++i)
-				FormatAndSend(mPendingBuffer[i].level.AsCStr(), mPendingBuffer[i].message.AsCStr());
-
-			mPendingCount = 0;
-
-			if (mDroppedCount > 0)
-			{
-				Dia::Core::Containers::String128 msg("EditorConsoleSink: Dropped %u log entries during startup", mDroppedCount);
-				FormatAndSend("warning", msg.AsCStr());
-				mDroppedCount = 0;
-			}
+			Pump();
 		}
 	}
 }

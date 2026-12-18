@@ -1,6 +1,7 @@
 #include "SplashScreenModule.h"
 
 #include <DiaApplicationFlow/RegistrationMacrosV2.h>
+#include "../EditorLaunchOptions.h"
 
 namespace Cluiche
 {
@@ -61,6 +62,10 @@ namespace Cluiche
 
 		Dia::ApplicationFlow::StartResult SplashScreenModule::DoStart()
 		{
+			// The splash is a topmost window: skip it in automated runs so they never cover the user's work.
+			if (EditorLaunchOptions::Get().Automation())
+				return Dia::ApplicationFlow::StartResult::kReady;
+
 			HINSTANCE hInstance = GetModuleHandleW(nullptr);
 
 			WNDCLASSEXW wc = {};

@@ -4,10 +4,31 @@
 #include "NativeWindow.h"
 #include "Win32Window.h"
 
+#include <windows.h>
+
 namespace Dia
 {
 	namespace Window
 	{
+		namespace
+		{
+			bool sQuiet = false;
+		}
+
+		void SetNativeWindowsQuiet(bool quiet) { sQuiet = quiet; }
+		bool AreNativeWindowsQuiet() { return sQuiet; }
+
+		void ShowNativeWindowQuietly(IWindow* window)
+		{
+			if (window == nullptr)
+				return;
+			HWND hwnd = static_cast<HWND>(window->GetSystemHandle());
+			if (hwnd == nullptr)
+				return;
+			ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+			SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+		}
+
 		IWindow* CreateNativeWindow(const IWindow::Settings& settings,
 			WindowCloseCallback onClose)
 		{

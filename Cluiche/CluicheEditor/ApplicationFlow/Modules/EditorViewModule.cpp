@@ -64,6 +64,9 @@ namespace Cluiche
 				if (model != nullptr)
 					model->RequestClose();
 			};
+			// Automated runs must not steal the user's focus or cover their work: see SetNativeWindowsQuiet.
+			const bool quiet = EditorLaunchOptions::Get().Automation();
+			Dia::Window::SetNativeWindowsQuiet(quiet);
 			mWindow = Dia::Window::CreateNativeWindow(settings, onClose);
 
 			if (ws.hasStoredState)
@@ -126,8 +129,11 @@ namespace Cluiche
 					mShellReady = true;
 					if (splashModule)
 						splashModule->Dismiss();
-					ShowWindow(static_cast<HWND>(win->GetSystemHandle()),
-						restoreMax ? SW_SHOWMAXIMIZED : SW_SHOW);
+					if (Dia::Window::AreNativeWindowsQuiet())
+						Dia::Window::ShowNativeWindowQuietly(win);
+					else
+						ShowWindow(static_cast<HWND>(win->GetSystemHandle()),
+							restoreMax ? SW_SHOWMAXIMIZED : SW_SHOW);
 				});
 
 			Dia::Window::SetNativeResizeCallback(mWindow, [win](int w, int h)
@@ -160,6 +166,9 @@ namespace Cluiche
 		{
 			if (mWindow)
 				Dia::Window::PumpNativeMessages(mWindow);
+
+			// Send queued console entries before taking the CEF lock: the sink queues them from the log drain thread.
+			mConsoleSink.Pump();
 
 			if (mUISystem)
 				mUISystem->Update();

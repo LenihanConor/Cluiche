@@ -5,6 +5,7 @@
 #pragma comment(lib, "dwmapi.lib")
 
 #include "Win32Window.h"
+#include "NativeWindow.h"
 
 #include <DiaCore/Core/Assert.h>
 
@@ -90,8 +91,11 @@ namespace Dia
 			BOOL useDarkMode = TRUE;
 			DwmSetWindowAttribute(static_cast<HWND>(mHwnd), 20, &useDarkMode, sizeof(useDarkMode));
 
-			ShowWindow(static_cast<HWND>(mHwnd), SW_SHOW);
-			UpdateWindow(static_cast<HWND>(mHwnd));
+			if (!AreNativeWindowsQuiet())
+			{
+				ShowWindow(static_cast<HWND>(mHwnd), SW_SHOW);
+				UpdateWindow(static_cast<HWND>(mHwnd));
+			}
 		}
 
 		void Win32Window::Close()

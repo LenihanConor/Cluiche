@@ -1252,6 +1252,8 @@
     <ClCompile Include="DebugServer/TestInspectorDataSourceBases.cpp" />
     <ClCompile Include="DebugServer\TestDebugServerTopicBookkeeping.cpp" />
     <ClCompile Include="Core\TestFrameRetireQueue.cpp" />
+    <ClCompile Include="Editor\TestEditorConsoleSink.cpp" />
+    <ClCompile Include="Editor\TestQuietWindow.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

@@ -2973,5 +2973,11 @@
     <ClCompile Include="Core\TestFrameRetireQueue.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="Editor\TestEditorConsoleSink.cpp">
+      <Filter>Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Editor\TestQuietWindow.cpp">
+      <Filter>Editor</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
