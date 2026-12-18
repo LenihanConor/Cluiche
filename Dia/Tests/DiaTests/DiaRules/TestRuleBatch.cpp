@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <cstring>
+#include <limits>
 
 #include <DiaRules/RuleSet.h>
 #include <DiaRules/RuleBatch.h>
@@ -8,6 +10,7 @@
 #include <DiaRules/Testing/RulesTestHelpers.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>
+#include "DiaPathfinding/GridSearchAllocCounter.h"   // the test binary single counting operator new
 
 using Dia::Core::StringCRC;
 using namespace Dia::Rules;
@@ -542,4 +545,252 @@ TEST(DiaRules_Batch, UnregisteredActionId_IsSafe_TriggersStillReported)
     EXPECT_EQ(r.failed, 1u);
     EXPECT_EQ(triggers[0].instance, 0u);
     EXPECT_EQ(triggers[0].ruleIndex, 0u);
+}
+
+// AC18
+namespace
+{
+    // Two counter rules (inc 1, decay 0.5, thresh 2, reset); guards v > 5 (rule 0), w > 5 (rule 1).
+    const char* kTwoSmallCounterRules = R"({"rules":[
+        {"id":"A","guard":{"slot":"s","field":"v","op":">","value":5},"actions":["Fire"],"on_fail":["Fail"],
+         "counter":{"increment":1.0,"decay":0.5,"threshold":2.0}},
+        {"id":"B","guard":{"slot":"s","field":"w","op":">","value":5},"actions":["Fire"],"on_fail":["Fail"],
+         "counter":{"increment":1.0,"decay":0.5,"threshold":2.0}}]})";
+
+    void FillMixedContext(MockInstanceContext& ctx)
+    {
+        const float v[3] = { 10.f, 0.f, 10.f };
+        const float w[3] = { 10.f, 10.f, 0.f };
+        for (uint32_t i = 0; i < 3; ++i)
+        {
+            ctx.SetFloat(kSlot, kV, i, v[i]);
+            ctx.SetFloat(kSlot, kW, i, w[i]);
+        }
+    }
+}
+
+TEST(DiaRules_Batch, Determinism_TwoRunsFromEqualInputs_ByteIdentical)
+{
+    RuleSet rs = LoadBatchRuleSet(kTwoSmallCounterRules);
+    MockInstanceContext ctxA, ctxB;
+    FillMixedContext(ctxA);
+    FillMixedContext(ctxB);
+    float cA[6] = { 1.f, 0.f, 1.f, 1.f, 1.5f, 0.f };
+    float cB[6] = { 1.f, 0.f, 1.f, 1.f, 1.5f, 0.f };
+    BatchState sA{ cA, 3 }, sB{ cB, 3 };
+    BatchOptions opts;
+    RuleTrigger tA[8], tB[8];
+
+    BatchResult rA = rs.EvaluateBatch(ctxA, ctxA, sA, opts, tA, 8, nullptr, nullptr);
+    BatchResult rB = rs.EvaluateBatch(ctxB, ctxB, sB, opts, tB, 8, nullptr, nullptr);
+
+    // Hand tally: r0 i0 c1->2 trig(0), i1 fail 0, i2 c1->2 trig(0); r1 i0 c1->2 trig, i1 c1.5->2.5 trig, i2 fail 0.
+    // Instance-major: (0,0) (0,1) (1,1) (2,0).
+    ASSERT_EQ(rA.triggered, 4u);
+    EXPECT_EQ(rB.triggered, 4u);
+    const uint32_t expInst[4] = { 0, 0, 1, 2 };
+    const uint32_t expRule[4] = { 0, 1, 1, 0 };
+    for (uint32_t i = 0; i < 4; ++i)
+    {
+        EXPECT_EQ(tA[i].instance, expInst[i]);
+        EXPECT_EQ(tA[i].ruleIndex, expRule[i]);
+        EXPECT_EQ(tB[i].instance, tA[i].instance);
+        EXPECT_EQ(tB[i].ruleIndex, tA[i].ruleIndex);
+    }
+    EXPECT_EQ(std::memcmp(cA, cB, sizeof(cA)), 0);
+    const float expected[6] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };
+    EXPECT_EQ(std::memcmp(cA, expected, sizeof(cA)), 0);
+}
+
+TEST(DiaRules_Batch, Determinism_DisjointRuleMasks_EqualUnion)
+{
+    RuleSet rs = LoadBatchRuleSet(kTwoSmallCounterRules);
+    MockInstanceContext ctxU, ctxS;
+    FillMixedContext(ctxU);
+    FillMixedContext(ctxS);
+    float cU[6] = { 1.f, 0.f, 1.f, 1.f, 1.5f, 0.f };
+    float cS[6] = { 1.f, 0.f, 1.f, 1.f, 1.5f, 0.f };
+    BatchState sU{ cU, 3 }, sS{ cS, 3 };
+    const uint8_t mask0[2] = { 1, 0 };
+    const uint8_t mask1[2] = { 0, 1 };
+    const uint8_t maskAll[2] = { 1, 1 };
+    RuleTrigger tU[8], t0[8], t1[8];
+
+    BatchOptions all;
+    all.ruleMask = maskAll;
+    BatchResult rU = rs.EvaluateBatch(ctxU, ctxU, sU, all, tU, 8, nullptr, nullptr);
+
+    BatchOptions o0; o0.ruleMask = mask0;
+    BatchOptions o1; o1.ruleMask = mask1;
+    BatchResult r0 = rs.EvaluateBatch(ctxS, ctxS, sS, o0, t0, 8, nullptr, nullptr);
+    BatchResult r1 = rs.EvaluateBatch(ctxS, ctxS, sS, o1, t1, 8, nullptr, nullptr);
+
+    EXPECT_EQ(std::memcmp(cU, cS, sizeof(cU)), 0);
+    EXPECT_EQ(r0.triggered, 2u);   // rule 0 at instances 0 and 2
+    EXPECT_EQ(r1.triggered, 2u);   // rule 1 at instances 0 and 1
+    EXPECT_EQ(rU.triggered, r0.triggered + r1.triggered);
+    EXPECT_EQ(rU.evaluated, r0.evaluated + r1.evaluated);
+    EXPECT_EQ(rU.passed, r0.passed + r1.passed);
+    EXPECT_EQ(rU.failed, r0.failed + r1.failed);
+}
+
+// AC19
+TEST(DiaRules_Batch, NonFiniteOrNegativeCounter_ReadAsZero_PassBelowThreshold)
+{
+    RuleSet rs = LoadBatchRuleSet(kBigCounterRule);
+    MockInstanceContext ctx;
+    for (uint32_t i = 0; i < 4; ++i) ctx.SetFloat(kSlot, kV, i, 10.f);
+    const float inf = std::numeric_limits<float>::infinity();
+    float counters[4] = { std::numeric_limits<float>::quiet_NaN(), inf, -5.f, -inf };
+    BatchState state{ counters, 4 };
+    BatchOptions opts;
+    RuleTrigger triggers[1];
+
+    rs.EvaluateBatch(ctx, ctx, state, opts, triggers, 1, nullptr, nullptr);
+    for (uint32_t i = 0; i < 4; ++i)
+        EXPECT_FLOAT_EQ(counters[i], 1.f);   // 0 + increment 1
+}
+
+TEST(DiaRules_Batch, NonFiniteOrNegativeCounter_ReadAsZero_PassTriggering)
+{
+    // thresh 1, hold: 0 + 1 >= 1 triggers, stored value is the threshold 1 (finite, >= 0).
+    RuleSet rs = LoadBatchRuleSet(R"({"rules":[{"id":"R","guard":{"slot":"s","field":"v","op":">","value":5},
+        "actions":["Fire"],"counter":{"increment":1.0,"decay":0.5,"threshold":1.0,"on_trigger":"hold"}}]})");
+    MockInstanceContext ctx;
+    for (uint32_t i = 0; i < 3; ++i) ctx.SetFloat(kSlot, kV, i, 10.f);
+    float counters[3] = { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), -5.f };
+    BatchState state{ counters, 3 };
+    BatchOptions opts;
+    RuleTrigger triggers[4];
+
+    BatchResult r = rs.EvaluateBatch(ctx, ctx, state, opts, triggers, 4, nullptr, nullptr);
+    EXPECT_EQ(r.triggered, 3u);
+    for (uint32_t i = 0; i < 3; ++i)
+    {
+        EXPECT_TRUE(std::isfinite(counters[i]));
+        EXPECT_FLOAT_EQ(counters[i], 1.f);
+    }
+}
+
+TEST(DiaRules_Batch, NonFiniteOrNegativeCounter_ReadAsZero_FailPath)
+{
+    RuleSet rs = LoadBatchRuleSet(kBigCounterRule);
+    MockInstanceContext ctx;   // guards fail
+    float counters[3] = { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), -5.f };
+    BatchState state{ counters, 3 };
+    BatchOptions opts;
+    RuleTrigger triggers[1];
+
+    rs.EvaluateBatch(ctx, ctx, state, opts, triggers, 1, nullptr, nullptr);
+    for (uint32_t i = 0; i < 3; ++i)
+    {
+        EXPECT_TRUE(std::isfinite(counters[i]));
+        EXPECT_GE(counters[i], 0.f);
+        EXPECT_FLOAT_EQ(counters[i], 0.f);   // 0 - decay clamps to 0
+    }
+}
+
+// AC20
+TEST(DiaRules_Batch, TriggerOverflow_HeldAtThreshold_NoActions_TriggerFirstNextCall_CanaryIntact)
+{
+    RuleSet rs = LoadBatchRuleSet(kResetRule);   // inc 1, thresh 3, reset
+    RuleActionRegistry reg;
+    RegisterActions(reg);
+    MockInstanceContext ctx;
+    for (uint32_t i = 0; i < 3; ++i) ctx.SetFloat(kSlot, kV, i, 10.f);
+    ActionLog log;
+    log.ctx = &ctx;
+    float counters[3] = { 2.f, 2.f, 2.f };
+    BatchState state{ counters, 3 };
+    BatchOptions opts;
+
+    const uint32_t capacity = 1;
+    const uint32_t band = 4;
+    RuleTrigger buf[capacity + band];
+    for (uint32_t i = 0; i < capacity + band; ++i) { buf[i].instance = 0xDEADBEEFu; buf[i].ruleIndex = 0xCAFEBABEu; }
+
+    BatchResult r = rs.EvaluateBatch(ctx, ctx, state, opts, buf, capacity, &reg, &log);
+    EXPECT_EQ(r.triggered, 1u);
+    EXPECT_EQ(r.triggerOverflow, 2u);
+    EXPECT_EQ(buf[0].instance, 0u);
+    EXPECT_EQ(log.fireCount, 1u);                // overflowed pairs fire no actions
+    EXPECT_FLOAT_EQ(counters[0], 0.f);           // reset after real trigger
+    EXPECT_FLOAT_EQ(counters[1], 3.f);           // held at threshold
+    EXPECT_FLOAT_EQ(counters[2], 3.f);
+    for (uint32_t i = capacity; i < capacity + band; ++i)
+    {
+        EXPECT_EQ(buf[i].instance, 0xDEADBEEFu);
+        EXPECT_EQ(buf[i].ruleIndex, 0xCAFEBABEu);
+    }
+
+    // Next call: instance 0 is at 0 so 0+1 < 3 (no trigger); the held pairs trigger first: 3+1 >= 3.
+    r = rs.EvaluateBatch(ctx, ctx, state, opts, buf, 4, &reg, &log);
+    EXPECT_EQ(r.triggered, 2u);
+    EXPECT_EQ(r.triggerOverflow, 0u);
+    EXPECT_EQ(buf[0].instance, 1u);
+    EXPECT_EQ(buf[1].instance, 2u);
+    EXPECT_EQ(log.fireCount, 3u);
+    EXPECT_FLOAT_EQ(counters[0], 1.f);
+    EXPECT_FLOAT_EQ(counters[1], 0.f);
+    EXPECT_FLOAT_EQ(counters[2], 0.f);
+}
+
+TEST(DiaRules_Batch, TriggerOverflow_CapacityZero_AndNullBuffer)
+{
+    RuleSet rs = LoadBatchRuleSet(kResetRule);
+    RuleActionRegistry reg;
+    RegisterActions(reg);
+    MockInstanceContext ctx;
+    for (uint32_t i = 0; i < 2; ++i) ctx.SetFloat(kSlot, kV, i, 10.f);
+    ActionLog log;
+    log.ctx = &ctx;
+    float counters[2] = { 2.f, 2.f };
+    BatchState state{ counters, 2 };
+    BatchOptions opts;
+
+    RuleTrigger buf[2];
+    buf[0].instance = 0xDEADBEEFu; buf[0].ruleIndex = 0xCAFEBABEu;
+    buf[1] = buf[0];
+    BatchResult r = rs.EvaluateBatch(ctx, ctx, state, opts, buf, 0, &reg, &log);
+    EXPECT_EQ(r.triggered, 0u);
+    EXPECT_EQ(r.triggerOverflow, 2u);
+    EXPECT_EQ(buf[0].instance, 0xDEADBEEFu);
+    EXPECT_EQ(buf[1].instance, 0xDEADBEEFu);
+    EXPECT_FLOAT_EQ(counters[0], 3.f);
+    EXPECT_FLOAT_EQ(counters[1], 3.f);
+
+    // null buffer with a nonzero capacity: still no write, still overflow. Counters held at 3 -> 3+1 triggers again.
+    r = rs.EvaluateBatch(ctx, ctx, state, opts, nullptr, 4, &reg, &log);
+    EXPECT_EQ(r.triggered, 0u);
+    EXPECT_EQ(r.triggerOverflow, 2u);
+    EXPECT_EQ(log.fireCount, 0u);
+    EXPECT_FLOAT_EQ(counters[0], 3.f);
+    EXPECT_FLOAT_EQ(counters[1], 3.f);
+}
+
+// AC23
+TEST(DiaRules_Batch, EvaluateBatch_MakesNoHeapAllocation)
+{
+    RuleSet rs = LoadBatchRuleSet(kTwoSmallCounterRules);
+    RuleActionRegistry reg;
+    RegisterActions(reg);
+    MockInstanceContext ctx;
+    FillMixedContext(ctx);
+    ActionLog log;
+    log.ctx = &ctx;
+    float counters[6] = { 1.f, 0.f, 1.f, 1.f, 1.5f, 0.f };
+    BatchState state{ counters, 3 };
+    BatchOptions opts;
+    RuleTrigger triggers[8];
+    BatchResult r;
+
+    uint64_t allocations = 0;
+    {
+        GridSearchTest::AllocCounter counter;
+        r = rs.EvaluateBatch(ctx, ctx, state, opts, triggers, 8, &reg, &log);
+        allocations = counter.Count();
+    }
+    EXPECT_EQ(r.triggered, 4u);   // the measured call did real work (triggers + on_fail actions)
+    EXPECT_EQ(log.failCount, 2u);
+    EXPECT_EQ(allocations, 0u);
 }
