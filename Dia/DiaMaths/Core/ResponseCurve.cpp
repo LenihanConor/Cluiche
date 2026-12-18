@@ -33,6 +33,7 @@ namespace Dia
         ResponseCurve::ResponseCurve()
             : mShape(CurveShape::kLinear)
             , mParam(kDefaultQuadraticExponent)
+            , mWidth(0.0f)
             , mInvert(false)
         {
         }
@@ -94,6 +95,13 @@ namespace Dia
             case CurveShape::kStep:
                 result = (x >= mParam) ? 1.0f : 0.0f;
                 break;
+
+            case CurveShape::kBell:
+            {
+                const float d = (x - mParam) / mWidth;
+                result = std::expf(-0.5f * d * d);
+                break;
+            }
             }
 
             if (mInvert)
@@ -161,9 +169,52 @@ namespace Dia
             return curve;
         }
 
+        ResponseCurve ResponseCurve::FromParts(CurveShape shape, float p, float w, bool invert)
+        {
+            ResponseCurve curve;
+            curve.mShape = shape;
+            curve.mInvert = invert;
+            curve.mParam = 0.0f;
+            curve.mWidth = 0.0f;
+
+            switch (shape)
+            {
+            case CurveShape::kLinear:
+            case CurveShape::kSine:
+                break;
+            case CurveShape::kQuadratic:
+            case CurveShape::kExponential:
+            case CurveShape::kLogistic:
+            case CurveShape::kStep:
+                curve.mParam = p;
+                break;
+            case CurveShape::kBell:
+                curve.mParam = p;
+                curve.mWidth = (w < 0.001f) ? 0.001f : w;
+                break;
+            }
+
+            return curve;
+        }
+
         CurveShape ResponseCurve::GetShape() const
         {
             return mShape;
+        }
+
+        float ResponseCurve::GetParam() const
+        {
+            return mParam;
+        }
+
+        float ResponseCurve::GetWidth() const
+        {
+            return mWidth;
+        }
+
+        bool ResponseCurve::GetInvert() const
+        {
+            return mInvert;
         }
 
     } // namespace Maths

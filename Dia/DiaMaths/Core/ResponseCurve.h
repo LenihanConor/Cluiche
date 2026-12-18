@@ -13,7 +13,8 @@ namespace Dia
             kExponential,
             kLogistic,
             kSine,
-            kStep
+            kStep,
+            kBell
         };
 
         // Maps a normalised float input [0,1] to a score [0,1].
@@ -30,11 +31,19 @@ namespace Dia
             // JSON format: { "shape": "quadratic", "exponent": 2.0, "invert": false }
             static ResponseCurve LoadFromJson(const Json::Value& node);
 
+            // Direct construction without JSON. Unused members are zeroed per shape;
+            // bell width is clamped to at least 0.001. For bell, p is the centre.
+            static ResponseCurve FromParts(CurveShape shape, float p, float w, bool invert);
+
             CurveShape GetShape() const;
+            float GetParam() const;
+            float GetWidth() const;
+            bool GetInvert() const;
 
         private:
             CurveShape mShape;
             float mParam;    // exponent / k / steepness / threshold (curve-specific)
+            float mWidth;    // bell std-dev (input units); 0 for other shapes
             bool  mInvert;
         };
 
