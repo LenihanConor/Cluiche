@@ -24,6 +24,9 @@ namespace
     constexpr float kDefaultExponentialK       = 4.0f;
     constexpr float kDefaultLogisticSteepness  = 10.0f;
     constexpr float kDefaultStepThreshold      = 0.5f;
+    constexpr float kDefaultBellCentre         = 0.5f;
+    constexpr float kDefaultBellWidth          = 0.25f;
+    constexpr float kMinBellWidth              = 0.001f;
 }
 
 namespace Dia
@@ -157,6 +160,17 @@ namespace Dia
                     curve.mParam = node.isMember("threshold") && node["threshold"].isNumeric()
                         ? node["threshold"].asFloat()
                         : kDefaultStepThreshold;
+                }
+                else if (std::strcmp(shapeStr, "bell") == 0)
+                {
+                    curve.mShape = CurveShape::kBell;
+                    curve.mParam = node.isMember("centre") && node["centre"].isNumeric()
+                        ? node["centre"].asFloat()
+                        : kDefaultBellCentre;
+                    const float width = node.isMember("width") && node["width"].isNumeric()
+                        ? node["width"].asFloat()
+                        : kDefaultBellWidth;
+                    curve.mWidth = (width < kMinBellWidth) ? kMinBellWidth : width;
                 }
                 // else: unknown shape → defaults already set to kLinear
             }

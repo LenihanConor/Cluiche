@@ -152,3 +152,146 @@ TEST(ResponseCurveBell, FromPartsMatchesJsonCurves)
         EXPECT_FLOAT_EQ(jn.Evaluate(x), pn.Evaluate(x));
     }
 }
+
+// ---- JSON loading and FromParts parity ----
+
+namespace
+{
+    Json::Value MakeJson(const char* shape)
+    {
+        Json::Value v;
+        v["shape"] = shape;
+        return v;
+    }
+
+    const float kInputs[] = { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f };
+}
+
+TEST(ResponseCurveBellJson, BellDefaultsAreCentreHalfWidthQuarter)
+{
+    const ResponseCurve c = ResponseCurve::LoadFromJson(MakeJson("bell"));
+    EXPECT_EQ(c.GetShape(), CurveShape::kBell);
+    EXPECT_FLOAT_EQ(c.GetParam(), 0.5f);
+    EXPECT_FLOAT_EQ(c.GetWidth(), 0.25f);
+    EXPECT_FALSE(c.GetInvert());
+}
+
+TEST(ResponseCurveBellJson, BellReadsCentreWidthInvert)
+{
+    Json::Value v = MakeJson("bell");
+    v["centre"] = 0.3;
+    v["width"] = 0.1;
+    v["invert"] = true;
+    const ResponseCurve c = ResponseCurve::LoadFromJson(v);
+    EXPECT_EQ(c.GetShape(), CurveShape::kBell);
+    EXPECT_FLOAT_EQ(c.GetParam(), 0.3f);
+    EXPECT_FLOAT_EQ(c.GetWidth(), 0.1f);
+    EXPECT_TRUE(c.GetInvert());
+}
+
+TEST(ResponseCurveBellJson, BellNonNumericMembersTakeDefaults)
+{
+    Json::Value v = MakeJson("bell");
+    v["centre"] = "abc";
+    v["width"] = true;
+    const ResponseCurve c = ResponseCurve::LoadFromJson(v);
+    EXPECT_EQ(c.GetShape(), CurveShape::kBell);
+    EXPECT_FLOAT_EQ(c.GetParam(), 0.5f);
+    EXPECT_FLOAT_EQ(c.GetWidth(), 0.25f);
+}
+
+TEST(ResponseCurveBellJson, BellWidthBelowFloorClamped)
+{
+    for (double w : { 0.0, -2.0, 1e-9, 0.0005 })
+    {
+        Json::Value v = MakeJson("bell");
+        v["width"] = w;
+        const ResponseCurve c = ResponseCurve::LoadFromJson(v);
+        EXPECT_FLOAT_EQ(c.GetWidth(), 0.001f);
+        const float r = c.Evaluate(0.5f);
+        EXPECT_TRUE(std::isfinite(r));
+        EXPECT_NEAR(r, 1.0f, 1e-6f);
+    }
+}
+
+TEST(ResponseCurveBellJson, UnknownOrMissingShapeIsLinear)
+{
+    const ResponseCurve unknown = ResponseCurve::LoadFromJson(MakeJson("wobble"));
+    EXPECT_EQ(unknown.GetShape(), CurveShape::kLinear);
+
+    Json::Value none;
+    const ResponseCurve missing = ResponseCurve::LoadFromJson(none);
+    EXPECT_EQ(missing.GetShape(), CurveShape::kLinear);
+
+    Json::Value nonString;
+    nonString["shape"] = 3;
+    const ResponseCurve ns = ResponseCurve::LoadFromJson(nonString);
+    EXPECT_EQ(ns.GetShape(), CurveShape::kLinear);
+
+    for (float x : kInputs)
+    {
+        EXPECT_EQ(unknown.Evaluate(x), x);
+        EXPECT_EQ(missing.Evaluate(x), x);
+        EXPECT_EQ(ns.Evaluate(x), x);
+    }
+
+    Json::Value inv = MakeJson("wobble");
+    inv["invert"] = true;
+    EXPECT_TRUE(ResponseCurve::LoadFromJson(inv).GetInvert());
+}
+
+TEST(ResponseCurveBellJson, FromPartsMatchesLoadFromJsonForAllShapes)
+{
+    struct Row
+    {
+        CurveShape shape;
+        const char* name;
+        const char* member; // null when the shape has no params
+        float p;
+        float w;
+    };
+    const Row rows[] = {
+        { CurveShape::kLinear,      "linear",      nullptr,       0.0f,  0.0f  },
+        { CurveShape::kQuadratic,   "quadratic",   "exponent",    2.0f,  0.0f  },
+        { CurveShape::kQuadratic,   "quadratic",   "exponent",    3.5f,  0.0f  },
+        { CurveShape::kExponential, "exponential", "k",           4.0f,  0.0f  },
+        { CurveShape::kExponential, "exponential", "k",           1.5f,  0.0f  },
+        { CurveShape::kLogistic,    "logistic",    "steepness",   10.0f, 0.0f  },
+        { CurveShape::kLogistic,    "logistic",    "steepness",   6.0f,  0.0f  },
+        { CurveShape::kSine,        "sine",        nullptr,       0.0f,  0.0f  },
+        { CurveShape::kStep,        "step",        "threshold",   0.5f,  0.0f  },
+        { CurveShape::kStep,        "step",        "threshold",   0.25f, 0.0f  },
+        { CurveShape::kBell,        "bell",        "centre",      0.5f,  0.25f },
+        { CurveShape::kBell,        "bell",        "centre",      0.3f,  0.1f  },
+        { CurveShape::kBell,        "bell",        "centre",      0.8f,  0.0f  },
+    };
+
+    for (const Row& row : rows)
+    {
+        for (int inv = 0; inv < 2; ++inv)
+        {
+            Json::Value v = MakeJson(row.name);
+            if (row.member)
+            {
+                v[row.member] = static_cast<double>(row.p);
+            }
+            if (row.shape == CurveShape::kBell)
+            {
+                v["width"] = static_cast<double>(row.w);
+            }
+            v["invert"] = (inv == 1);
+
+            const ResponseCurve fromJson = ResponseCurve::LoadFromJson(v);
+            const ResponseCurve fromParts = ResponseCurve::FromParts(row.shape, row.p, row.w, inv == 1);
+
+            EXPECT_EQ(fromJson.GetShape(), fromParts.GetShape()) << row.name;
+            for (float x : kInputs)
+            {
+                const float a = fromJson.Evaluate(x);
+                const float b = fromParts.Evaluate(x);
+                EXPECT_EQ(a, b) << row.name << " p=" << row.p << " w=" << row.w
+                                << " invert=" << inv << " x=" << x;
+            }
+        }
+    }
+}
