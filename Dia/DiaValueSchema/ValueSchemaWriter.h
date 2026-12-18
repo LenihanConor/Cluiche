@@ -13,6 +13,11 @@
 //   - Changed numbers are written in the shortest form that reads back to the same value: Float (a double) and
 //     Float32 (a float, so 0.1f is written 0.1, not 0.10000000149011612). Float and Float32 always contain a '.'
 //     or exponent; Int is written without one. -0.0 is kept distinct from 0.0.
+//   - A curve entry (DefaultKind::Curve, mCurve) has its whole `default` object replaced as one token, written compactly
+//     as `{ "shape": "<id>", <shape members in table order, those present>, "invert": <bool> }` (invert always written,
+//     false when absent). A curve equal to the existing object (members compared numerically; member order and
+//     spelling ignored) keeps the original token, so an unchanged write is byte-identical. Only the one object token
+//     changes; text around it, braces inside strings and neighbouring entries are untouched.
 //   - Fails (returns false, `out` left empty, `err` naming the key) for an unknown entry key, an entry with no
 //     `default`, a map key that is not in the entry's object default, a map value on a non-object default or a
 //     scalar value on an object default, a duplicate target, a non-finite number, or text that is not parseable.
@@ -31,7 +36,8 @@ namespace Dia::ValueSchema
 		Float32,	// mNumber (a float value widened), shortest round-trip float
 		Int,		// mNumber, written as an integer
 		Bool,		// mNumber != 0
-		String		// mString (enum id or string), JSON-escaped
+		String,		// mString (enum id or string), JSON-escaped
+		Curve		// mCurve: a curve default object, rewritten as one brace-balanced token (appended; earlier values unchanged)
 	};
 
 	struct DefaultValue
@@ -41,6 +47,7 @@ namespace Dia::ValueSchema
 		DefaultKind		mKind = DefaultKind::Float;
 		double			mNumber = 0.0;
 		const char*		mString = nullptr;
+		const Json::Value*	mCurve = nullptr;	// Curve only: { "shape": ..., shape members, "invert" }; mMapKey must be null
 	};
 
 	struct WriteError

@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -396,10 +397,73 @@ namespace Dia::ValueSchema
 			}
 		}
 
+		bool JsonEquivalent(const Json::Value& a, const Json::Value& b)
+		{
+			if (a.isNumeric() && b.isNumeric() && !a.isBool() && !b.isBool())
+			{
+				const double x = a.asDouble();
+				const double y = b.asDouble();
+				return memcmp(&x, &y, sizeof(double)) == 0;
+			}
+			if (a.type() != b.type()) { return false; }
+			if (a.isString()) { return a.asString() == b.asString(); }
+			if (a.isBool()) { return a.asBool() == b.asBool(); }
+			if (a.isObject())
+			{
+				if (a.size() != b.size()) { return false; }
+				for (const std::string& n : a.getMemberNames())
+				{
+					if (!b.isMember(n) || !JsonEquivalent(a[n], b[n])) { return false; }
+				}
+				return true;
+			}
+			return a == b;
+		}
+
+		// Existing curve token equals the requested curve (shape/members numeric, `invert` absent == false).
+		bool SameCurve(const char* text, Span sp, const Json::Value& want)
+		{
+			Json::Value have;
+			Json::CharReaderBuilder b;
+			std::string errs;
+			std::unique_ptr<Json::CharReader> rd(b.newCharReader());
+			if (!rd->parse(text + sp.mStart, text + sp.mEnd, &have, &errs) || !have.isObject()) { return false; }
+			Json::Value a = have;
+			Json::Value w = want;
+			if (!a.isMember("invert")) { a["invert"] = false; }
+			if (!w.isMember("invert")) { w["invert"] = false; }
+			return JsonEquivalent(a, w);
+		}
+
+		bool FormatCurve(const Json::Value& c, std::string& out, std::string& why)
+		{
+			if (!c.isObject() || !c.isMember("shape") || !c["shape"].isString()) { why = "curve needs an object with a string 'shape'"; return false; }
+			const std::string shape = c["shape"].asString();
+			const char* names[2] = { nullptr, nullptr };
+			if (shape == "linear" || shape == "sine") {}
+			else if (shape == "quadratic")		{ names[0] = "exponent"; }
+			else if (shape == "exponential")	{ names[0] = "k"; }
+			else if (shape == "logistic")		{ names[0] = "steepness"; }
+			else if (shape == "step")			{ names[0] = "threshold"; }
+			else if (shape == "bell")			{ names[0] = "centre"; names[1] = "width"; }
+			else { why = "curve has unknown shape '" + shape + "'"; return false; }
+			out = "{ \"shape\": " + EscapeString(shape.c_str());
+			for (const char* n : names)
+			{
+				if (n == nullptr || !c.isMember(n)) { continue; }
+				const Json::Value& m = c[n];
+				if (!m.isNumeric() || m.isBool() || !std::isfinite(m.asDouble())) { why = std::string("curve member '") + n + "' is not a finite number"; return false; }
+				out += std::string(", \"") + n + "\": " + ShortestNumber(m.asDouble(), false);
+			}
+			out += (c.isMember("invert") && c["invert"].isBool() && c["invert"].asBool()) ? ", \"invert\": true }" : ", \"invert\": false }";
+			return true;
+		}
+
 		bool FormatValue(const DefaultValue& v, std::string& out)
 		{
 			switch (v.mKind)
 			{
+			case DefaultKind::Curve: return false;	// handled by FormatCurve
 			case DefaultKind::Float:
 			case DefaultKind::Float32:
 				if (!std::isfinite(v.mNumber)) { return false; }
@@ -458,6 +522,19 @@ namespace Dia::ValueSchema
 			for (const EntryScan& e : scan.mEntries) { if (e.mHasKey && e.mKey == key) { entry = &e; break; } }
 			if (entry == nullptr) { return Failure(err, out, name, "no entry '" + key + "' in the sidecar"); }
 			if (!entry->mHasDefault) { return Failure(err, out, name, "entry '" + key + "' has no default to rewrite"); }
+
+			if (v.mKind == DefaultKind::Curve)
+			{
+				if (v.mMapKey != nullptr || v.mCurve == nullptr) { return Failure(err, out, name, "curve value for '" + name + "' needs mCurve and no map key"); }
+				if (!entry->mDefaultIsObject) { return Failure(err, out, name, "entry '" + key + "' default is not an object, cannot write a curve"); }
+				if (SameCurve(sidecarText, entry->mDefault, *v.mCurve)) { continue; }
+				Replacement cr;
+				cr.mSpan = entry->mDefault;
+				std::string why;
+				if (!FormatCurve(*v.mCurve, cr.mText, why)) { return Failure(err, out, name, why); }
+				reps.push_back(std::move(cr));
+				continue;
+			}
 
 			Span target = entry->mDefault;
 			if (v.mMapKey != nullptr)

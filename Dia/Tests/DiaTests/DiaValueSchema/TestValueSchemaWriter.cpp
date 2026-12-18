@@ -318,3 +318,169 @@ TEST(DiaValueSchemaWriter, WrittenSidecarStillLoadsWithNewDefaults)
 	ASSERT_TRUE(r.mOk) << r.mFailure.mReason.AsCStr();
 	EXPECT_DOUBLE_EQ(r.mEntries[0].mDefaultNumber, 7.25);
 }
+
+// ---- curve defaults (DiaAttribute curve-kind AC7) ----
+
+namespace
+{
+	Json::Value MakeCurve(const char* shape, std::initializer_list<std::pair<const char*, double>> members, int invert = -1)
+	{
+		Json::Value c(Json::objectValue);
+		c["shape"] = shape;
+		for (const auto& m : members) { c[m.first] = m.second; }
+		if (invert >= 0) { c["invert"] = invert != 0; }
+		return c;
+	}
+
+	DefaultValue CurveVal(const char* key, const Json::Value& c)
+	{
+		DefaultValue d; d.mKey = key; d.mKind = DefaultKind::Curve; d.mCurve = &c; return d;
+	}
+
+	// Two curve entries sandwiched between float and map entries. The first curve's description holds braces.
+	const char* kCurveDoc =
+		"{\n"
+		"  \"format\": \"dia.value_schema\", \"version\": 1, \"for\": \"t\",\n"
+		"  \"entries\": [\n"
+		"    { \"key\": \"f\", \"kind\": \"parameter\", \"label\": \"F\", \"description\": \"D\", \"type\": \"float\", \"min\": 0, \"max\": 1, \"default\": 0.5 },\n"
+		"    { \"key\": \"c1\", \"kind\": \"parameter\", \"label\": \"C1\", \"description\": \"shape { \\\"shape\\\": } }{ \\\"default\\\": {\", \"type\": \"curve\",\n"
+		"      \"default\": { \"shape\": \"bell\",   \"centre\": 0.6, \"width\": 0.2 } },\n"
+		"    { \"key\": \"m\", \"kind\": \"parameter\", \"label\": \"M\", \"description\": \"D\", \"type\": \"map\", \"keyRef\": \"cow.biomes/biomes[].id\", \"valueType\": \"float\",\n"
+		"      \"default\": { \"Desert\": 0.2, \"Tundra\": 1 } },\n"
+		"    { \"key\": \"c2\", \"kind\": \"parameter\", \"label\": \"C2\", \"description\": \"D\", \"type\": \"curve\", \"default\": { \"shape\": \"quadratic\", \"exponent\": 2.0 } },\n"
+		"    { \"key\": \"g\", \"kind\": \"parameter\", \"label\": \"G\", \"description\": \"D\", \"type\": \"float\", \"min\": 0, \"max\": 9, \"default\": 3 }\n"
+		"  ]\n"
+		"}\n";
+
+	const char* kC1Old = "{ \"shape\": \"bell\",   \"centre\": 0.6, \"width\": 0.2 }";
+	const char* kC2Old = "{ \"shape\": \"quadratic\", \"exponent\": 2.0 }";
+
+	std::string ToCrlf(const std::string& s)
+	{
+		std::string r;
+		for (char c : s) { if (c == '\n') { r += '\r'; } r += c; }
+		return r;
+	}
+}
+
+TEST(DiaValueSchemaWriter, CurveUnchangedIsByteIdentical)
+{
+	const Json::Value c1 = MakeCurve("bell", { { "centre", 0.6 }, { "width", 0.2 } });
+	const Json::Value c2 = MakeCurve("quadratic", { { "exponent", 2.0 } }, 0);	// invert absent in file == false
+	ValueList<char> out; WriteError err;
+	ASSERT_TRUE(Write(kCurveDoc, { CurveVal("c1", c1), CurveVal("c2", c2) }, out, err)) << err.mKey.AsCStr() << ": " << err.mReason.AsCStr();
+	EXPECT_EQ(Text(out), std::string(kCurveDoc));
+}
+
+TEST(DiaValueSchemaWriter, CurveChangedRewritesOnlyThatDefaultToken)
+{
+	const Json::Value c1 = MakeCurve("bell", { { "centre", 0.7 }, { "width", 0.2 } });
+	ValueList<char> out; WriteError err;
+	ASSERT_TRUE(Write(kCurveDoc, { CurveVal("c1", c1) }, out, err)) << err.mReason.AsCStr();
+	const std::string src = kCurveDoc;
+	const size_t at = src.find(kC1Old);
+	ASSERT_NE(at, std::string::npos);
+	const std::string newTok = "{ \"shape\": \"bell\", \"centre\": 0.7, \"width\": 0.2, \"invert\": false }";
+	EXPECT_EQ(Text(out), src.substr(0, at) + newTok + src.substr(at + strlen(kC1Old)));
+}
+
+TEST(DiaValueSchemaWriter, CurveShapeChangeAndInvertWritten)
+{
+	const Json::Value c2 = MakeCurve("bell", { { "width", 0.25 }, { "centre", 0.5 } }, 1);	// input order is irrelevant
+	ValueList<char> out; WriteError err;
+	ASSERT_TRUE(Write(kCurveDoc, { CurveVal("c2", c2) }, out, err)) << err.mReason.AsCStr();
+	EXPECT_EQ(Text(out), Replace(kCurveDoc, kC2Old, "{ \"shape\": \"bell\", \"centre\": 0.5, \"width\": 0.25, \"invert\": true }"));
+}
+
+TEST(DiaValueSchemaWriter, CurveMemberlessShapesWriteShapeAndInvertOnly)
+{
+	const Json::Value c2 = MakeCurve("sine", {});
+	ValueList<char> out; WriteError err;
+	ASSERT_TRUE(Write(kCurveDoc, { CurveVal("c2", c2) }, out, err)) << err.mReason.AsCStr();
+	EXPECT_EQ(Text(out), Replace(kCurveDoc, kC2Old, "{ \"shape\": \"sine\", \"invert\": false }"));
+}
+
+TEST(DiaValueSchemaWriter, OnlyOneOfTwoCurvesChanges)
+{
+	const Json::Value c1 = MakeCurve("bell", { { "centre", 0.6 }, { "width", 0.2 } });
+	const Json::Value c2 = MakeCurve("step", { { "threshold", 0.4 } });
+	ValueList<char> out; WriteError err;
+	ASSERT_TRUE(Write(kCurveDoc, { CurveVal("c1", c1), CurveVal("c2", c2) }, out, err)) << err.mReason.AsCStr();
+	EXPECT_EQ(Text(out), Replace(kCurveDoc, kC2Old, "{ \"shape\": \"step\", \"threshold\": 0.4, \"invert\": false }"));
+}
+
+TEST(DiaValueSchemaWriter, CurveBetweenChangedFloatAndMapNeighboursLeavesThemByteIdenticalExceptTheirOwnTokens)
+{
+	const Json::Value c1 = MakeCurve("logistic", { { "steepness", 12.0 } });
+	ValueList<char> out; WriteError err;
+	ASSERT_TRUE(Write(kCurveDoc, { Num("f", 0.75), CurveVal("c1", c1), MapNum("m", "Tundra", 0.5), Int("g", 4) }, out, err)) << err.mReason.AsCStr();
+	std::string want = Replace(kCurveDoc, "\"default\": 0.5 }", "\"default\": 0.75 }");
+	want = Replace(want, kC1Old, "{ \"shape\": \"logistic\", \"steepness\": 12.0, \"invert\": false }");
+	want = Replace(want, "\"Tundra\": 1 }", "\"Tundra\": 0.5 }");
+	want = Replace(want, "\"default\": 3 }", "\"default\": 4 }");
+	EXPECT_EQ(Text(out), want);
+}
+
+TEST(DiaValueSchemaWriter, CurveBracesInStringsOfSameEntryDoNotConfuseScanner)
+{
+	// description (before default) and a trailing string member (after default) both hold braces and an escaped quote.
+	const std::string src =
+		"{ \"entries\": [ { \"key\": \"c\", \"description\": \"} { \\\" }\", \"type\": \"curve\", "
+		"\"default\": { \"shape\": \"linear\" }, \"label\": \"}}{{ \\\"default\\\": {\" }, "
+		"{ \"key\": \"z\", \"default\": 1 } ], \"for\": \"t\" }";
+	const Json::Value c = MakeCurve("exponential", { { "k", -3.5 } }, 1);
+	ValueList<char> out; WriteError err;
+	ASSERT_TRUE(Write(src.c_str(), { CurveVal("c", c) }, out, err)) << err.mReason.AsCStr();
+	EXPECT_EQ(Text(out), Replace(src, "{ \"shape\": \"linear\" }", "{ \"shape\": \"exponential\", \"k\": -3.5, \"invert\": true }"));
+}
+
+TEST(DiaValueSchemaWriter, CurveCrlfAndLfDocuments)
+{
+	const Json::Value c1 = MakeCurve("bell", { { "centre", 0.7 }, { "width", 0.2 } });
+	const Json::Value same = MakeCurve("bell", { { "centre", 0.6 }, { "width", 0.2 } });
+	const std::string crlf = ToCrlf(kCurveDoc);
+	ValueList<char> out; WriteError err;
+	ASSERT_TRUE(Write(crlf.c_str(), { CurveVal("c1", c1) }, out, err)) << err.mReason.AsCStr();
+	EXPECT_EQ(Text(out), Replace(crlf, kC1Old, "{ \"shape\": \"bell\", \"centre\": 0.7, \"width\": 0.2, \"invert\": false }"));
+	ASSERT_TRUE(Write(crlf.c_str(), { CurveVal("c1", same) }, out, err));
+	EXPECT_EQ(Text(out), crlf);
+}
+
+TEST(DiaValueSchemaWriter, CurveRewrittenFileLoadsAndDefaultEqualsWrittenObject)
+{
+	const Json::Value c1 = MakeCurve("bell", { { "centre", 0.7 }, { "width", 0.3 } }, 1);
+	const Json::Value c2 = MakeCurve("exponential", { { "k", 2.5 } });
+	ValueList<char> out; WriteError err;
+	ASSERT_TRUE(Write(kCurveDoc, { CurveVal("c1", c1), CurveVal("c2", c2) }, out, err)) << err.mReason.AsCStr();
+	const LoadResult r = ValueSchemaLoader::LoadFromText(Text(out).c_str(), "w.schema.json");
+	ASSERT_TRUE(r.mOk) << r.mFailure.mReason.AsCStr();
+	const ValueInfo* l1 = nullptr; const ValueInfo* l2 = nullptr;
+	for (uint32_t i = 0; i < r.mEntries.Size(); ++i)
+	{
+		if (strcmp(r.mEntries[i].mKey.AsCStr(), "c1") == 0) { l1 = &r.mEntries[i]; }
+		if (strcmp(r.mEntries[i].mKey.AsCStr(), "c2") == 0) { l2 = &r.mEntries[i]; }
+	}
+	ASSERT_NE(l1, nullptr); ASSERT_NE(l2, nullptr);
+	EXPECT_EQ(l1->mType, ValueType::Curve);
+	EXPECT_EQ(l1->mDefaultCurve["shape"].asString(), "bell");
+	EXPECT_DOUBLE_EQ(l1->mDefaultCurve["centre"].asDouble(), 0.7);
+	EXPECT_DOUBLE_EQ(l1->mDefaultCurve["width"].asDouble(), 0.3);
+	EXPECT_TRUE(l1->mDefaultCurve["invert"].asBool());
+	EXPECT_EQ(l2->mDefaultCurve["shape"].asString(), "exponential");
+	EXPECT_DOUBLE_EQ(l2->mDefaultCurve["k"].asDouble(), 2.5);
+}
+
+TEST(DiaValueSchemaWriter, CurveMisuseFailsNamingKey)
+{
+	const Json::Value c = MakeCurve("linear", {});
+	const Json::Value bad = MakeCurve("wobble", {});
+	ValueList<char> out; WriteError err;
+	EXPECT_FALSE(Write(kCurveDoc, { CurveVal("f", c) }, out, err));		// scalar entry, not an object default
+	EXPECT_STREQ(err.mKey.AsCStr(), "f");
+	EXPECT_FALSE(Write(kCurveDoc, { CurveVal("c1", bad) }, out, err));
+	EXPECT_STREQ(err.mKey.AsCStr(), "c1");
+	EXPECT_EQ(out.Size(), 0u);
+	EXPECT_FALSE(Write(kCurveDoc, { Num("c1", 1.0) }, out, err));		// scalar on object default still refused
+	DefaultValue none; none.mKey = "c1"; none.mKind = DefaultKind::Curve;
+	EXPECT_FALSE(Write(kCurveDoc, { none }, out, err));					// null mCurve
+}
