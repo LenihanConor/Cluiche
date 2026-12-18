@@ -107,6 +107,12 @@ namespace Dia
 
             int GetLastFireReport(
                 Dia::Core::Containers::DynamicArrayC<RuleFireEntry, 16>& outEntries) const;
+
+            // Per-leaf trace of the guard of rule ruleIndex (delegates to ConditionExpr::EvaluateLeaves).
+            // Returns the number of leaves written (<= capacity); 0 and nothing written when ruleIndex
+            // is negative or >= GetRuleCount(). The caller positions the cursor (SetInstance) first.
+            int ExplainRule(int ruleIndex, Dia::Condition::IConditionContext& context,
+                            Dia::Condition::LeafResult* out, int capacity) const;
 #endif // DIA_DEBUG
 
         private:

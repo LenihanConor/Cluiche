@@ -514,6 +514,17 @@ namespace Dia
             }
             return count;
         }
+
+        // -----------------------------------------------------------------------
+        // ExplainRule
+        // -----------------------------------------------------------------------
+        int RuleSet::ExplainRule(int ruleIndex, Dia::Condition::IConditionContext& context,
+                                 Dia::Condition::LeafResult* out, int capacity) const
+        {
+            const RuleDef* def = GetRuleAt(ruleIndex);
+            if (!def) return 0;
+            return def->guard.EvaluateLeaves(context, out, capacity);
+        }
 #endif // DIA_DEBUG
 
     } // namespace Rules

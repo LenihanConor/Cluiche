@@ -794,3 +794,105 @@ TEST(DiaRules_Batch, EvaluateBatch_MakesNoHeapAllocation)
     EXPECT_EQ(log.failCount, 2u);
     EXPECT_EQ(allocations, 0u);
 }
+
+#ifdef DIA_DEBUG
+
+namespace
+{
+    // Rule A: v > 5 AND w < 10 (2 leaves). Rule B: w >= 1 (1 leaf).
+    const char* kExplainRules = R"({"rules":[
+        {"id":"A","guard":{"op":"and","conditions":[
+            {"slot":"s","field":"v","op":">","value":5},
+            {"slot":"s","field":"w","op":"<","value":10}]},"actions":["Fire"]},
+        {"id":"B","guard":{"slot":"s","field":"w","op":">=","value":1},"actions":["Fire"]}]})";
+}
+
+// AC26
+TEST(DiaRules_Explain, TwoLeafGuard_ReturnsBothLeavesInOrderWithContextValues)
+{
+    RuleSet rs = LoadBatchRuleSet(kExplainRules);
+    ASSERT_EQ(2, rs.GetRuleCount());
+    MockInstanceContext ctx;
+    ctx.SetConstant(kSlot, kV, 7.f);
+    ctx.SetConstant(kSlot, kW, 20.f);
+    Dia::Condition::LeafResult out[4];
+    ASSERT_EQ(2, rs.ExplainRule(0, ctx, out, 4));
+    EXPECT_EQ(kV, out[0].field);
+    EXPECT_FLOAT_EQ(7.f, out[0].lhs);
+    EXPECT_FLOAT_EQ(5.f, out[0].rhs);
+    EXPECT_TRUE(out[0].result);
+    EXPECT_EQ(kW, out[1].field);
+    EXPECT_FLOAT_EQ(20.f, out[1].lhs);
+    EXPECT_FLOAT_EQ(10.f, out[1].rhs);
+    EXPECT_FALSE(out[1].result);
+}
+
+TEST(DiaRules_Explain, SecondRuleIndex_ReturnsItsOwnLeaves)
+{
+    RuleSet rs = LoadBatchRuleSet(kExplainRules);
+    MockInstanceContext ctx;
+    ctx.SetConstant(kSlot, kV, 7.f);
+    ctx.SetConstant(kSlot, kW, 3.f);
+    Dia::Condition::LeafResult out[4];
+    ASSERT_EQ(1, rs.ExplainRule(1, ctx, out, 4));
+    EXPECT_EQ(kW, out[0].field);
+    EXPECT_FLOAT_EQ(3.f, out[0].lhs);
+    EXPECT_FLOAT_EQ(1.f, out[0].rhs);
+    EXPECT_TRUE(out[0].result);
+}
+
+TEST(DiaRules_Explain, OutOfRangeIndex_ReturnsZeroAndWritesNothing)
+{
+    RuleSet rs = LoadBatchRuleSet(kExplainRules);
+    MockInstanceContext ctx;
+    ctx.SetConstant(kSlot, kV, 7.f);
+    ctx.SetConstant(kSlot, kW, 3.f);
+    const int indices[] = { -1, rs.GetRuleCount(), 999 };
+    for (int idx : indices)
+    {
+        Dia::Condition::LeafResult out[3];
+        for (auto& r : out) { r = Dia::Condition::LeafResult(); r.lhs = -777.f; }
+        ctx.seenCount = 0;
+        EXPECT_EQ(0, rs.ExplainRule(idx, ctx, out, 3)) << idx;
+        for (auto& r : out) EXPECT_FLOAT_EQ(-777.f, r.lhs) << idx;
+        EXPECT_EQ(0u, ctx.seenCount) << idx;
+    }
+}
+
+TEST(DiaRules_Explain, CapacitySmallerThanLeaves_TruncatesWithoutOverflow)
+{
+    RuleSet rs = LoadBatchRuleSet(kExplainRules);
+    MockInstanceContext ctx;
+    ctx.SetConstant(kSlot, kV, 7.f);
+    ctx.SetConstant(kSlot, kW, 3.f);
+    Dia::Condition::LeafResult out[3];
+    for (auto& r : out) { r = Dia::Condition::LeafResult(); r.lhs = -777.f; }
+    ASSERT_EQ(1, rs.ExplainRule(0, ctx, out, 1));
+    EXPECT_FLOAT_EQ(7.f, out[0].lhs);
+    EXPECT_FLOAT_EQ(-777.f, out[1].lhs);
+    EXPECT_FLOAT_EQ(-777.f, out[2].lhs);
+}
+
+TEST(DiaRules_Explain, AfterSetInstance_LeavesReflectChosenInstanceValues)
+{
+    RuleSet rs = LoadBatchRuleSet(kExplainRules);
+    MockInstanceContext ctx;
+    for (uint32_t i = 0; i < 4; ++i)
+    {
+        ctx.SetFloat(kSlot, kV, i, 10.f * static_cast<float>(i));
+        ctx.SetFloat(kSlot, kW, i, 100.f + static_cast<float>(i));
+    }
+    ctx.SetInstance(2);
+    Dia::Condition::LeafResult out[4];
+    ASSERT_EQ(2, rs.ExplainRule(0, ctx, out, 4));
+    EXPECT_FLOAT_EQ(20.f, out[0].lhs);
+    EXPECT_FLOAT_EQ(102.f, out[1].lhs);
+    EXPECT_EQ(2u, ctx.seenInstances[0]);
+
+    ctx.SetInstance(3);
+    ASSERT_EQ(2, rs.ExplainRule(0, ctx, out, 4));
+    EXPECT_FLOAT_EQ(30.f, out[0].lhs);
+    EXPECT_FLOAT_EQ(103.f, out[1].lhs);
+}
+
+#endif // DIA_DEBUG
