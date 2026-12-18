@@ -1,4 +1,5 @@
 #include <DiaAttribute/ParameterFile.h>
+#include <DiaAttribute/CurveShapeTable.h>
 
 #include <DiaCore/Core/Assert.h>
 #include <DiaValueSchema/ValueSchemaLoader.h>
@@ -306,7 +307,7 @@ namespace Dia::Attribute
     // Merge core
     // -----------------------------------------------------------------------
     bool ParameterFile::MergeValue(const char* key, uint32_t index, const Json::Value& v, LoadPolicy policy,
-                                   float* candidate, ParamWarnings* warnings, ParamError& err)
+                                   float* candidate, ParamWarnings* warnings, ParamError& err) const
     {
         const AttributeDefinition& def = mSchema.GetAttributeByIndex(index);
         const bool strict = policy == LoadPolicy::Strict;
@@ -366,7 +367,87 @@ namespace Dia::Attribute
         }
     }
 
-    bool ParameterFile::Merge(const Json::Value& obj, LoadPolicy policy, float* candidate, ParamWarnings* warnings, ParamError& err)
+    bool ParameterFile::MergeCurve(const CurveEntry& curve, const Json::Value& v, LoadPolicy policy,
+                                   float* candidate, ParamWarnings* warnings, ParamError& err) const
+    {
+        const char* key = curve.fullKey.AsCStr();
+        const bool strict = policy == LoadPolicy::Strict;
+
+        // A structural fault: Strict fails, Lenient drops the whole entry with this one warning.
+        auto reject = [&](const char* fmt, auto... args) -> bool
+        {
+            if (strict) return FailErr(err, key, fmt, args...);
+            AddWarning(warnings, key, fmt, args...);
+            return true;
+        };
+
+        if (!v.isObject()) return reject("a curve value must be an object with a 'shape'");
+        if (!v.isMember("shape") || !v["shape"].isString()) return reject("a curve object needs a string 'shape'");
+        const std::string shapeId = v["shape"].asString();
+        int shape = -1;
+        for (int i = 0; i < 7; ++i)
+        {
+            if (shapeId == kCurveShapeIds[i]) { shape = i; break; }
+        }
+        if (shape < 0) return reject("'%s' is not a curve shape", shapeId.c_str());
+        const CurveShapeInfo& info = kCurveShapes[shape];
+
+        // Members not given take the shape's defaults, never the current base values.
+        double member[2] = { info.members[0].def, info.members[1].def };
+        bool invert = false;
+        if (v.isMember("invert"))
+        {
+            if (!v["invert"].isBool()) return reject("'invert' must be true or false");
+            invert = v["invert"].asBool();
+        }
+
+        const std::vector<std::string> names = v.getMemberNames();
+        for (const std::string& n : names)
+        {
+            if (n == "shape" || n == "invert") continue;
+            int slot = -1;
+            for (int m = 0; m < info.memberCount; ++m)
+            {
+                if (n == info.members[m].name) { slot = m; break; }
+            }
+            if (slot < 0) return reject("'%s' is not a member of the %s curve", n.c_str(), shapeId.c_str());
+            const Json::Value& mv = v[n];
+            if (!mv.isNumeric()) return reject("curve member '%s' must be a number", n.c_str());
+            const double d = mv.asDouble();
+            if (std::isnan(d)) return reject("curve member '%s' is not a number", n.c_str());
+            member[slot] = d;
+        }
+
+        // Range check (after every structural check, so a structural fault never leaves a half-clamped curve).
+        // A range violation fails Strict; Lenient clamps with a warning. The exclusive lower bound of the quadratic
+        // exponent (0, 16] clamps to kMinExclusiveClamp, the smallest positive value we treat as meaningful.
+        constexpr double kMinExclusiveClamp = 0.001;
+        for (int m = 0; m < info.memberCount; ++m)
+        {
+            const CurveMemberInfo& mi = info.members[m];
+            const bool below = mi.loExclusive ? member[m] <= mi.lo : member[m] < mi.lo;
+            const bool above = member[m] > mi.hi;
+            if (!below && !above) continue;
+            if (strict)
+                return FailErr(err, key, "curve member '%s' value %g is outside %c%g, %g]", mi.name, member[m], mi.loExclusive ? '(' : '[', mi.lo, mi.hi);
+            const double clamped = below ? (mi.loExclusive ? kMinExclusiveClamp : mi.lo) : mi.hi;
+            AddWarning(warnings, key, "curve member '%s' value %g is outside %c%g, %g]; clamped to %g", mi.name, member[m],
+                       mi.loExclusive ? '(' : '[', mi.lo, mi.hi, clamped);
+            member[m] = clamped;
+        }
+
+        // Canonical columns; unused ones are exactly +0.0.
+        float cols[4] = {
+            static_cast<float>(shape),
+            info.memberCount >= 1 ? static_cast<float>(member[0]) : 0.0f,
+            info.memberCount >= 2 ? static_cast<float>(member[1]) : 0.0f,
+            invert ? 1.0f : 0.0f };
+        for (float& c : cols) { if (c == 0.0f) c = 0.0f; }   // -0.0 -> +0.0
+        for (uint32_t i = 0; i < 4; ++i) candidate[curve.firstIndex + i] = cols[i];
+        return true;
+    }
+
+    bool ParameterFile::Merge(const Json::Value& obj, LoadPolicy policy, float* candidate, ParamWarnings* warnings, ParamError& err) const
     {
         SetText(err.key, "");
         SetText(err.otherKey, "");
@@ -387,7 +468,28 @@ namespace Dia::Attribute
             if (def != nullptr && strcmp(def->fullKey.AsCStr(), name.c_str()) == 0)
             {
                 const uint32_t index = static_cast<uint32_t>(def - &mSchema.GetAttributeByIndex(0));
+                if (def->curveRole != 0)
+                {
+                    // A curve is one value: its columns are never set on their own.
+                    const char* curveKey = name.c_str();
+                    for (unsigned int c = 0; c < mSchema.GetCurveCount(); ++c)
+                    {
+                        const CurveEntry& ce = mSchema.GetCurve(c);
+                        if (index >= ce.firstIndex && index < ce.firstIndex + 4) { curveKey = ce.fullKey.AsCStr(); break; }
+                    }
+                    if (strict) return FailErr(err, name.c_str(), "set the curve key '%s', not its column", curveKey);
+                    AddWarning(warnings, name.c_str(), "set the curve key '%s', not its column; dropped", curveKey);
+                    continue;
+                }
                 if (!MergeValue(name.c_str(), index, v, policy, candidate, warnings, err)) return false;
+                continue;
+            }
+
+            // curve: one object replacing the whole curve
+            const CurveEntry* curve = mSchema.FindCurve(Dia::Core::StringCRC(name.c_str()));
+            if (curve != nullptr && strcmp(curve->fullKey.AsCStr(), name.c_str()) == 0)
+            {
+                if (!MergeCurve(*curve, v, policy, candidate, warnings, err)) return false;
                 continue;
             }
 
@@ -484,7 +586,7 @@ namespace Dia::Attribute
     // -----------------------------------------------------------------------
     // Set (strict, atomic)
     // -----------------------------------------------------------------------
-    bool ParameterFile::Set(Dia::Core::StringCRC key, const Json::Value& value, ParamError& err)
+    bool ParameterFile::BuildSetCandidate(Dia::Core::StringCRC key, const Json::Value& value, std::vector<float>& candidate, ParamError& err) const
     {
         SetText(err.key, "");
         SetText(err.otherKey, "");
@@ -492,18 +594,29 @@ namespace Dia::Attribute
 
         if (!mLoaded) return FailErr(err, key.AsChar(), "ParameterFile is not loaded");
         const AttributeDefinition* def = mSchema.FindAttribute(key);
-        if (def == nullptr) return FailErr(err, key.AsChar(), "unknown parameter key");
+        const CurveEntry* curve = def == nullptr ? mSchema.FindCurve(key) : nullptr;
+        if (def == nullptr && curve == nullptr) return FailErr(err, key.AsChar(), "unknown parameter key");
 
         const unsigned int count = mSchema.GetAttributeCount();
-        std::vector<float> candidate(count > 0 ? count : 1, 0.0f);
+        candidate.assign(count > 0 ? count : 1, 0.0f);
         for (unsigned int i = 0; i < count; ++i) candidate[i] = mValues.GetBaseValueByIndex(i);
 
         Json::Value obj(Json::objectValue);
-        obj[def->fullKey.AsCStr()] = value;
-        if (!Merge(obj, LoadPolicy::Strict, candidate.data(), nullptr, err))
-            return false;
+        obj[def != nullptr ? def->fullKey.AsCStr() : curve->fullKey.AsCStr()] = value;
+        return Merge(obj, LoadPolicy::Strict, candidate.data(), nullptr, err);
+    }
 
-        return mValues.ReplaceBaseValues(candidate.data(), count);
+    bool ParameterFile::CheckSet(Dia::Core::StringCRC key, const Json::Value& value, ParamError& err) const
+    {
+        std::vector<float> candidate;
+        return BuildSetCandidate(key, value, candidate, err);
+    }
+
+    bool ParameterFile::Set(Dia::Core::StringCRC key, const Json::Value& value, ParamError& err)
+    {
+        std::vector<float> candidate;
+        if (!BuildSetCandidate(key, value, candidate, err)) return false;
+        return mValues.ReplaceBaseValues(candidate.data(), mSchema.GetAttributeCount());
     }
 
     // -----------------------------------------------------------------------

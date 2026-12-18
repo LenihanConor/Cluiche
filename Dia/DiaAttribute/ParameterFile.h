@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Containers/Arrays/DynamicArray.h>
@@ -64,7 +65,16 @@ namespace Dia::Attribute
         // out-of-range value, wrong kind (non-whole int, unknown enum id, non-0/1 bool) or a value that breaks a
         // constraint returns false, changes and fires nothing, and names the key (constraints also name otherKey).
         // Fires OnAttributeChanged once for the changed attribute (not at all if the value is unchanged).
+        // A curve is set by its CURVE key (`fit.water`) with a curve object value (`{"shape":"bell","centre":0.3}`):
+        // the object replaces the whole curve (members not given take the shape's defaults), is validated as a whole
+        // (any fault, including a range violation, fails), and fires OnAttributeChanged once per changed column of
+        // the curve. A curve column key (`fit.water.p`) is refused ("set the curve key"). ApplyPack takes the same
+        // curve object under the curve key: a structural fault drops the entry with one warning, a range violation
+        // clamps with a warning (exponent clamps into [0.001, 16], width into [0.001, 1]).
         bool Set(Dia::Core::StringCRC key, const Json::Value& value, ParamError& err);
+
+        // The verdict Set would give for the same inputs, without applying anything (same false + err).
+        bool CheckSet(Dia::Core::StringCRC key, const Json::Value& value, ParamError& err) const;
 
         // Defaults plus `packs` in order (ApplyPack semantics), atomic: the whole new state is built aside and swapped
         // in only on success; on failure nothing changes (state, schema, hash, values, observers) and `warn` is
@@ -111,10 +121,19 @@ namespace Dia::Attribute
         // The one merge core: fills `candidate` (schema order, pre-filled with the base values) from `obj`.
         // Strict: any fault fails and names the key. Lenient: drops/clamps with warnings; constraints on the
         // candidate still fail. Never touches the AttributeSet.
-        bool Merge(const Json::Value& obj, LoadPolicy policy, float* candidate, ParamWarnings* warnings, ParamError& err);
+        bool Merge(const Json::Value& obj, LoadPolicy policy, float* candidate, ParamWarnings* warnings, ParamError& err) const;
 
         bool MergeValue(const char* key, uint32_t index, const Json::Value& v, LoadPolicy policy,
-                        float* candidate, ParamWarnings* warnings, ParamError& err);
+                        float* candidate, ParamWarnings* warnings, ParamError& err) const;
+
+        // One curve object canonicalised (whole, never column by column) into the four candidate slots of `curve`.
+        // Strict: any fault fails naming the curve key. Lenient: a structural fault drops the entry with one warning
+        // (slots untouched), a range violation clamps with a warning.
+        bool MergeCurve(const CurveEntry& curve, const Json::Value& v, LoadPolicy policy,
+                        float* candidate, ParamWarnings* warnings, ParamError& err) const;
+
+        // Base values copied into `candidate`, then the strict merge of `{key: value}`. Shared by Set and CheckSet.
+        bool BuildSetCandidate(Dia::Core::StringCRC key, const Json::Value& value, std::vector<float>& candidate, ParamError& err) const;
 
         Dia::Core::Containers::String64 mFor;   // sidecar `for`; the pack `format` must equal it
         AttributeSchema mSchema;
