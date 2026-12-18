@@ -319,6 +319,16 @@ namespace Dia
 
                     ++fired;
                 }
+                else
+                {
+                    // Guard failed: fire on_fail actions (not counted, not in the fire report).
+                    for (unsigned int i = 0; i < rule.onFail.Size(); ++i)
+                    {
+                        RuleActionFn fn = registry.Find(rule.onFail[i]);
+                        if (fn != nullptr)
+                            fn(actionContext);
+                    }
+                }
             }
 
             return fired;

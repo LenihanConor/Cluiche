@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <string>
+
 #include <DiaRules/RuleSet.h>
 #include <DiaRules/RuleDef.h>
 #include <DiaRules/RuleActionRegistry.h>
@@ -679,6 +681,146 @@ TEST(DiaRules_RuleSet, Evaluate_MixedRegisteredActions_UnregisteredSkipped_RuleS
     EXPECT_EQ(fired, 1);
     EXPECT_EQ(knownCallCount, 1);
 }
+
+// ---------------------------------------------------------------------------
+// DiaRules_RuleSet — on_fail
+// ---------------------------------------------------------------------------
+
+namespace
+{
+    // Registers actions A,B,C,F1,F2 that append their name to a std::string* context.
+    void RegisterLogActions(Dia::Rules::RuleActionRegistry& registry)
+    {
+        registry.Register(Dia::Core::StringCRC("A"),  [](void* c) { static_cast<std::string*>(c)->append("A,"); });
+        registry.Register(Dia::Core::StringCRC("B"),  [](void* c) { static_cast<std::string*>(c)->append("B,"); });
+        registry.Register(Dia::Core::StringCRC("C"),  [](void* c) { static_cast<std::string*>(c)->append("C,"); });
+        registry.Register(Dia::Core::StringCRC("F1"), [](void* c) { static_cast<std::string*>(c)->append("F1,"); });
+        registry.Register(Dia::Core::StringCRC("F2"), [](void* c) { static_cast<std::string*>(c)->append("F2,"); });
+    }
+
+    const char* kOnFailRules = R"({
+        "rules": [
+            { "guard": { "op": ">=", "slot": "hero", "field": "health", "value": 50.0 },
+              "actions": ["A"], "on_fail": ["F1"] },
+            { "guard": { "op": "<",  "slot": "hero", "field": "health", "value": 50.0 },
+              "actions": ["B"], "on_fail": ["F2", "C"] },
+            { "guard": { "op": ">=", "slot": "hero", "field": "health", "value": 50.0 },
+              "actions": ["C"] }
+        ]
+    })";
+}
+
+TEST(DiaRules_RuleSet, Evaluate_OnFail_FiresInDefinitionOrderInterleavedWithActions)
+{
+    Dia::Rules::RuleSet rs = LoadRuleSet(kOnFailRules);
+    Dia::Rules::RuleActionRegistry registry;
+    RegisterLogActions(registry);
+
+    Dia::Condition::Testing::MockConditionContext ctx;
+    ctx.SetFloat(Dia::Core::StringCRC("hero"), Dia::Core::StringCRC("health"), 80.0f);
+
+    std::string log;
+    int fired = rs.Evaluate(ctx, registry, &log);
+    EXPECT_EQ(log, "A,F2,C,C,");
+    EXPECT_EQ(fired, 2);
+}
+
+TEST(DiaRules_RuleSet, Evaluate_OnFail_ReturnValueCountsOnlyPassingRules)
+{
+    Dia::Rules::RuleSet rs = LoadRuleSet(kOnFailRules);
+    Dia::Rules::RuleActionRegistry registry;
+    RegisterLogActions(registry);
+
+    Dia::Condition::Testing::MockConditionContext ctx;
+    ctx.SetFloat(Dia::Core::StringCRC("hero"), Dia::Core::StringCRC("health"), 10.0f);
+
+    std::string log;
+    int fired = rs.Evaluate(ctx, registry, &log);
+    EXPECT_EQ(log, "F1,B,");
+    EXPECT_EQ(fired, 1);
+}
+
+TEST(DiaRules_RuleSet, Evaluate_CounterRule_BehavesAsStatelessRule)
+{
+    Dia::Rules::RuleSet rs = LoadRuleSet(R"({
+        "rules": [
+            { "guard": { "op": ">=", "slot": "hero", "field": "health", "value": 50.0 },
+              "actions": ["A"], "on_fail": ["F1"],
+              "counter": { "increment": 0.1, "decay": 0.0, "threshold": 5.0 } }
+        ]
+    })");
+    Dia::Rules::RuleActionRegistry registry;
+    RegisterLogActions(registry);
+
+    Dia::Condition::Testing::MockConditionContext ctx;
+    ctx.SetFloat(Dia::Core::StringCRC("hero"), Dia::Core::StringCRC("health"), 80.0f);
+
+    std::string log;
+    EXPECT_EQ(rs.Evaluate(ctx, registry, &log), 1);
+    EXPECT_EQ(rs.Evaluate(ctx, registry, &log), 1);
+    EXPECT_EQ(log, "A,A,");
+
+    ctx.SetFloat(Dia::Core::StringCRC("hero"), Dia::Core::StringCRC("health"), 1.0f);
+    log.clear();
+    EXPECT_EQ(rs.Evaluate(ctx, registry, &log), 0);
+    EXPECT_EQ(log, "F1,");
+}
+
+TEST(DiaRules_RuleSet, Evaluate_OnFail_EmptyRegistryOrUnregisteredId_NoCrash)
+{
+    Dia::Rules::RuleSet rs = LoadRuleSet(kOnFailRules);
+    Dia::Rules::RuleActionRegistry registry; // nothing registered
+
+    Dia::Condition::Testing::MockConditionContext ctx;
+    ctx.SetFloat(Dia::Core::StringCRC("hero"), Dia::Core::StringCRC("health"), 10.0f);
+
+    EXPECT_EQ(rs.Evaluate(ctx, registry, nullptr), 1);
+}
+
+TEST(DiaRules_RuleSet, Evaluate_RuleWithActionsAndOnFail_OnlyOneSideFiresPerEvaluate)
+{
+    Dia::Rules::RuleSet rs = LoadRuleSet(R"({
+        "rules": [
+            { "guard": { "op": ">=", "slot": "hero", "field": "health", "value": 50.0 },
+              "actions": ["A", "B"], "on_fail": ["F1", "F2"] }
+        ]
+    })");
+    Dia::Rules::RuleActionRegistry registry;
+    RegisterLogActions(registry);
+
+    Dia::Condition::Testing::MockConditionContext ctx;
+    std::string log;
+
+    ctx.SetFloat(Dia::Core::StringCRC("hero"), Dia::Core::StringCRC("health"), 80.0f);
+    EXPECT_EQ(rs.Evaluate(ctx, registry, &log), 1);
+    EXPECT_EQ(log, "A,B,");
+
+    log.clear();
+    ctx.SetFloat(Dia::Core::StringCRC("hero"), Dia::Core::StringCRC("health"), 5.0f);
+    EXPECT_EQ(rs.Evaluate(ctx, registry, &log), 0);
+    EXPECT_EQ(log, "F1,F2,");
+}
+
+#ifdef DIA_DEBUG
+TEST(DiaRules_RuleSet, GetLastFireReport_OnFail_ExcludesFailedRules)
+{
+    Dia::Rules::RuleSet rs = LoadRuleSet(kOnFailRules);
+    Dia::Rules::RuleActionRegistry registry;
+    RegisterLogActions(registry);
+
+    Dia::Condition::Testing::MockConditionContext ctx;
+    ctx.SetFloat(Dia::Core::StringCRC("hero"), Dia::Core::StringCRC("health"), 10.0f);
+
+    std::string log;
+    rs.Evaluate(ctx, registry, &log);
+
+    Dia::Core::Containers::DynamicArrayC<Dia::Rules::RuleSet::RuleFireEntry, 16> entries;
+    EXPECT_EQ(rs.GetLastFireReport(entries), 1);
+    ASSERT_EQ(entries.Size(), 1u);
+    ASSERT_EQ(entries[0].actions.Size(), 1u);
+    EXPECT_EQ(entries[0].actions[0].Value(), Dia::Core::StringCRC("B").Value());
+}
+#endif // DIA_DEBUG
 
 // ---------------------------------------------------------------------------
 // DiaRules_RuleSet — GetRuleAt edge cases
