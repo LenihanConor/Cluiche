@@ -11,8 +11,11 @@
 #include "Modules/EntityModule.h"
 #include "Types/InspectorPublishEvent.h"
 #include "Types/InspectorPublishStreamSink.h"
+#include <DiaCore/Json/external/json/json.h>
+#include <string>
 
 namespace Dia { namespace AIBudget    { class AIBudgetModule; } }
+namespace Dia { namespace Entity      { class Domain; } }
 
 namespace Cluiche { namespace AppFlow {
 
@@ -29,6 +32,14 @@ public:
     static constexpr Dia::ApplicationFlow::PUAffinity kAllowedPUs = Dia::ApplicationFlow::PUAffinity::kSim;
     static constexpr const char* kDescription = "Pushes AI inspector payloads (budget/utility/rules/HTN) to the debug server";
 
+    // Debug-name table: payload ids are CRCs, so games register the readable names of their actions, rules,
+    // operators and operator params. Unregistered CRCs resolve to "0x%08X". Sim-PU only (no locking): register
+    // from the same PU that runs this module.
+    static void        RegisterDebugName(const Dia::Core::StringCRC& crc, const char* name);
+    static std::string ResolveName(const Dia::Core::StringCRC& crc);
+    static std::string ResolveName(uint32_t crcValue);
+    static void        ClearDebugNames();
+
     explicit AIInspectorModule(const Dia::Core::StringCRC& instanceId);
     ~AIInspectorModule() override;
 
@@ -38,8 +49,15 @@ protected:
     void                              DoUpdate(const Dia::SimTime::SimTimeContext& ctx) override;
     Dia::ApplicationFlow::StopResult  DoStop()           override;
 
-private:
 protected:
+    // Payload builders (one pass over the domain). `outHash` changes whenever the published content changes.
+    void BuildUtilityPayload(Dia::Entity::Domain& domain, Json::Value& outEntities, unsigned int& outHash);
+    void BuildRulesPayload  (Dia::Entity::Domain& domain, Json::Value& outEntities, unsigned int& outHash);
+    void BuildHTNPayload    (Dia::Entity::Domain& domain, Json::Value& outEntities, unsigned int& outHash);
+    static void ResetHTNHistory();
+
+    uint64_t mFrameCounter = 0;
+
     void PushBudget(float deltaTime);
     Json::Value BuildBudgetPayload() const;
 
@@ -83,8 +101,6 @@ private:
     unsigned int mUtilityAILastHash = 0;
     unsigned int mRulesLastHash     = 0;
     unsigned int mHTNLastHash       = 0;
-
-    uint64_t mFrameCounter = 0;
 };
 
 } } // namespace Cluiche::AppFlow

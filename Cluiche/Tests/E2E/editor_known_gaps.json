@@ -1,10 +1,6 @@
 {
   "known_gaps": [
     {
-      "plugin": "DiaAIInspector",
-      "reason": "pre-existing"
-    },
-    {
       "plugin": "DiaApplicationFlowInspector",
       "reason": "pre-existing"
     },

@@ -38,7 +38,7 @@ The gaps file starts with these entries (decided 2026-12-16, user: fold into the
 |-----------|------------------|--------|-------|
 | `scalarfield_inspector` | `scalarfield.state` | No game publishes it; the data lives in the ScalarField test stage | This feature's gap list; fix is a SimPU publisher module in that stage |
 | `asset_runtime_inspector` | `asset_runtime.transitions`, `asset-runtime-get-all-states`, `asset-runtime-get-stage-deps` | `RegisterAssetRuntimeCommands` is called only from tests and nothing publishes the transitions topic; the plug-in uses commands, not state topics | This feature's gap list; fix is to register the commands in a game and publish transitions |
-| `ai_inspector` | `ai_budget.state`, `utility_ai.state`, `rules.state`, `htn.state` | `AIDecisionTestStage` hosts no `AIBudgetModule` or AI entities, and the plug-in has no UI (Feature 4 AC3 blocked) | Feature 4; backlog row "DiaAIInspector UI" |
+| `ai_inspector` | `ai_budget.state`, `utility_ai.state`, `rules.state`, `htn.state` | DummyStage and ArenaTestStage host no AI content (intentional); covered live on `AIDecisionTestStage` (`aiinspector` journey, 2026-12-18) | Intentional |
 
 ## Binding Decisions
 
@@ -59,7 +59,7 @@ The gaps file starts with these entries (decided 2026-12-16, user: fold into the
 
 - **Gaps keyed by bare stage name (2026-12-16).** Every covered stage belongs to CluicheTest, so `<app>/` added nothing; revisit when a second app is covered.
 - **AssetRuntime is not covered (2026-12-16).** It is not a `LiveConnectionPluginBase` and talks through commands, so it has no `get_state` topics. Its commands and `asset_runtime.transitions` stay listed under Initial Known Gaps as prose; a future `debug.commands` coverage would need its own feature.
-- **Journeys run with `allow_log_errors` (2026-12-16).** Loading `DiaAIInspector` logs one `ERR_UNKNOWN_URL_SCHEME` error (backlog row "DiaAIInspector UI"); the check asserts that is the only editor log error, but the assertion cannot read the log while the editor holds it, so it can be a no-op. Remove the marker when the AI UI lands.
+- **`allow_log_errors` removed from the topic-coverage journeys (2026-12-18).** DiaAIInspector now has a UI, so no plug-in logs a known editor error; the check requires an empty editor log.
 - **Real first-run gaps (2026-12-16).** Beyond the three planned entries, the first live run proved economy topics (no economy sim on these stages), `app.event` (event-only) and `entity.inspect` (answers a request only) have no data on Dummy and Arena. They are listed with reasons; EntityTestStage and EconomyTestStage journeys cover them.
 
 ## Status

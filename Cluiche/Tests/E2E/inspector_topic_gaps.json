@@ -18,57 +18,57 @@
       "stage": "DummyStage",
       "inspector": "ai_inspector",
       "topic": "ai_budget.state",
-      "reason": "DummyStage hosts no AIBudgetModule or AI entities, and the AI plug-in has no UI.",
-      "owner": "Feature 4 / backlog row DiaAIInspector UI"
+      "reason": "DummyStage hosts no AIBudgetModule or AI entities,.",
+      "owner": "Intentional: AI topics are covered live on AIDecisionTestStage (aiinspector journey)"
     },
     {
       "stage": "DummyStage",
       "inspector": "ai_inspector",
       "topic": "utility_ai.state",
-      "reason": "DummyStage hosts no AIBudgetModule or AI entities, and the AI plug-in has no UI.",
-      "owner": "Feature 4 / backlog row DiaAIInspector UI"
+      "reason": "DummyStage hosts no AIBudgetModule or AI entities,.",
+      "owner": "Intentional: AI topics are covered live on AIDecisionTestStage (aiinspector journey)"
     },
     {
       "stage": "DummyStage",
       "inspector": "ai_inspector",
       "topic": "rules.state",
-      "reason": "DummyStage hosts no AIBudgetModule or AI entities, and the AI plug-in has no UI.",
-      "owner": "Feature 4 / backlog row DiaAIInspector UI"
+      "reason": "DummyStage hosts no AIBudgetModule or AI entities,.",
+      "owner": "Intentional: AI topics are covered live on AIDecisionTestStage (aiinspector journey)"
     },
     {
       "stage": "DummyStage",
       "inspector": "ai_inspector",
       "topic": "htn.state",
-      "reason": "DummyStage hosts no AIBudgetModule or AI entities, and the AI plug-in has no UI.",
-      "owner": "Feature 4 / backlog row DiaAIInspector UI"
+      "reason": "DummyStage hosts no AIBudgetModule or AI entities,.",
+      "owner": "Intentional: AI topics are covered live on AIDecisionTestStage (aiinspector journey)"
     },
     {
       "stage": "ArenaTestStage",
       "inspector": "ai_inspector",
       "topic": "ai_budget.state",
-      "reason": "ArenaTestStage hosts no AIBudgetModule or AI entities, and the AI plug-in has no UI.",
-      "owner": "Feature 4 / backlog row DiaAIInspector UI"
+      "reason": "ArenaTestStage hosts no AIBudgetModule or AI entities,.",
+      "owner": "Intentional: AI topics are covered live on AIDecisionTestStage (aiinspector journey)"
     },
     {
       "stage": "ArenaTestStage",
       "inspector": "ai_inspector",
       "topic": "utility_ai.state",
-      "reason": "ArenaTestStage hosts no AIBudgetModule or AI entities, and the AI plug-in has no UI.",
-      "owner": "Feature 4 / backlog row DiaAIInspector UI"
+      "reason": "ArenaTestStage hosts no AIBudgetModule or AI entities,.",
+      "owner": "Intentional: AI topics are covered live on AIDecisionTestStage (aiinspector journey)"
     },
     {
       "stage": "ArenaTestStage",
       "inspector": "ai_inspector",
       "topic": "rules.state",
-      "reason": "ArenaTestStage hosts no AIBudgetModule or AI entities, and the AI plug-in has no UI.",
-      "owner": "Feature 4 / backlog row DiaAIInspector UI"
+      "reason": "ArenaTestStage hosts no AIBudgetModule or AI entities,.",
+      "owner": "Intentional: AI topics are covered live on AIDecisionTestStage (aiinspector journey)"
     },
     {
       "stage": "ArenaTestStage",
       "inspector": "ai_inspector",
       "topic": "htn.state",
-      "reason": "ArenaTestStage hosts no AIBudgetModule or AI entities, and the AI plug-in has no UI.",
-      "owner": "Feature 4 / backlog row DiaAIInspector UI"
+      "reason": "ArenaTestStage hosts no AIBudgetModule or AI entities,.",
+      "owner": "Intentional: AI topics are covered live on AIDecisionTestStage (aiinspector journey)"
     },
     {
       "stage": "DummyStage",

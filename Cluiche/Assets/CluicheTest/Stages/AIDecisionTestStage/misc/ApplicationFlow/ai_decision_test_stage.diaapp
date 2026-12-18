@@ -13,12 +13,27 @@
             "dedicated_thread": true,
             "modules": [
                 {
+                    "instance_id": "AIBudgetModule",
+                    "type_id": "AIBudgetModule",
+                    "stages": [
+                        "AIDecisionTestStage"
+                    ],
+                    "dependencies": [],
+                    "config": {
+                        "budgetUs": 1000
+                    },
+                    "channels": []
+                },
+                {
                     "instance_id": "AIInspectorModule",
                     "type_id": "AIInspectorModule",
                     "stages": [
                         "AIDecisionTestStage"
                     ],
-                    "dependencies": [],
+                    "dependencies": [
+                        "EntityModule",
+                        "AIBudgetModule"
+                    ],
                     "channels": [
                         {
                             "id": "InspectorPublish",
@@ -33,6 +48,8 @@
                         "AIDecisionTestStage"
                     ],
                     "dependencies": [
+                        "EntityModule",
+                        "AIBudgetModule",
                         "AIInspectorModule"
                     ],
                     "channels": [

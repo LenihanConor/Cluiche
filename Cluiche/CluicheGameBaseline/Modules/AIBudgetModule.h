@@ -1,6 +1,7 @@
 #pragma once
 
 #include <DiaApplicationFlow/SimModule.h>
+#include <DiaApplicationFlow/PUAffinity.h>
 #include <DiaAIBudget/AIBudgetScheduler.h>
 
 // Forward declarations — avoids pulling full metric headers into every translation unit.
@@ -28,8 +29,12 @@ namespace Dia
 		{
 		public:
 			static const Dia::Core::StringCRC kInstanceId;
+			static const Dia::Core::StringCRC kTypeId;   // same string as kInstanceId; lets manifests instantiate it
+			static constexpr Dia::ApplicationFlow::PUAffinity kAllowedPUs = Dia::ApplicationFlow::PUAffinity::kSim;
+			static constexpr const char* kDescription = "Owns the AI budget scheduler and drives it each Sim frame (budgetUs config).";
 
 			AIBudgetModule();
+			explicit AIBudgetModule(const Dia::Core::StringCRC& instanceId);
 
 			// Access the scheduler to register/unregister IAIBudgetedSystem instances.
 			AIBudgetScheduler&       GetScheduler();

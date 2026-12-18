@@ -18,7 +18,7 @@ URL_RE = re.compile(r'dia://plugins/([A-Za-z0-9_]+)/([A-Za-z0-9_./-]+)')
 
 # Plugins that reference a UI which does not exist in the repo yet (needs a UI built, not a pipeline fix).
 # Remove an entry when its UI lands; the test then enforces the deploy entry.
-KNOWN_MISSING_UI = {"aiinspector": "DiaAIInspector has no UI/ folder"}
+KNOWN_MISSING_UI = {}
 
 
 def _deploy():

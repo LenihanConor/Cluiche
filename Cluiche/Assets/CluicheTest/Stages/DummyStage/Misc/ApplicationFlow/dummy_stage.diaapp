@@ -35,7 +35,7 @@
                 {
                     "instance_id": "EntityModule",
                     "type_id": "EntityModule",
-                    "stages": [ "DummyStage", "EntityTestStage", "Scene2DTestStage" ],
+                    "stages": [ "DummyStage", "EntityTestStage", "Scene2DTestStage", "AIDecisionTestStage" ],
                     "dependencies": [],
                     "channels": []
                 }

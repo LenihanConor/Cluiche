@@ -454,9 +454,6 @@ TOPIC_INSPECTORS = {
     "DiaEntityInspector": "entity_inspector",
 }
 
-# DiaAIInspector has no UI (backlog row "DiaAIInspector UI"): loading it logs this one error, tolerated here only.
-_KNOWN_LOG_ERRORS = ("dia://plugins/aiinspector/index.html", "ERR_UNKNOWN_URL_SCHEME")
-
 
 def topic_coverage(*, stage, ui, client, game_client, log_errors=None, inspectors=None, gaps_file=None,
                    connect_timeout=30, settle_timeout=10):
@@ -464,7 +461,7 @@ def topic_coverage(*, stage, ui, client, game_client, log_errors=None, inspector
 
     Loads each inspector through the Plugin Browser UI, waits (bounded) for them to connect, then compares via
     topic_coverage.compute_coverage. Fails with format_failures output. `log_errors` (editor_log_errors) when given:
-    the editor log may hold only the known AI-inspector no-UI error."""
+    the editor log must hold no errors."""
     import topic_coverage as tc
     inspectors = inspectors or TOPIC_INSPECTORS
     gaps = tc.load_gaps(gaps_file or tc.TOPIC_GAPS_FILE)
@@ -502,8 +499,8 @@ def topic_coverage(*, stage, ui, client, game_client, log_errors=None, inspector
         failures = verdict["failures"]
 
         if log_errors is not None:
-            with step("editor log holds only the known AI-inspector no-UI error"):
-                other = [e for e in log_errors() if not all(k in str(e) for k in _KNOWN_LOG_ERRORS)]
+            with step("editor log holds no errors"):
+                other = list(log_errors())
                 if other:
                     fail(f"unexpected editor log error(s): {other[:3]!r}")
 

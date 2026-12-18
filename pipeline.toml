@@ -180,6 +180,7 @@ ui_builds = [
   { cwd = "Dia/DiaBlackboardInspector/UI", cmd = "node node_modules/typescript/bin/tsc && node node_modules/vite/bin/vite.js build" },
   { cwd = "Dia/DiaSchemaBrowser/UI", cmd = "node node_modules/typescript/bin/tsc && node node_modules/vite/bin/vite.js build" },
   { cwd = "Dia/DiaEconomyInspector/UI", cmd = "node node_modules/typescript/bin/tsc && node node_modules/vite/bin/vite.js build" },
+  { cwd = "Dia/DiaAIInspector/UI", cmd = "node node_modules/typescript/bin/tsc && node node_modules/vite/bin/vite.js build" },
   { cwd = "Dia/DiaAssetRuntimeInspector/UI", cmd = "node node_modules/typescript/bin/tsc && node node_modules/vite/bin/vite.js build" },
   { cwd = "Dia/DiaEntityTemplateEditor/UI", cmd = "node node_modules/typescript/bin/tsc && node node_modules/vite/bin/vite.js build" }
 ]
@@ -198,6 +199,8 @@ files = [
   { src = "Dia/DiaApplicationFlowEditor/Assets/*",            dest = "$(OutDir)plugins/diaapplicationfloweditor/" },
   { src = "Dia/DiaAssetRuntimeInspector/UI/dist/*",          dest = "$(OutDir)plugins/assetruntimeinspector/dist/" },
   { src = "Dia/DiaAssetRuntimeInspector/UI/dist/assets/*",   dest = "$(OutDir)plugins/assetruntimeinspector/dist/assets/" },
+  { src = "Dia/DiaAIInspector/UI/dist/*",                    dest = "$(OutDir)plugins/aiinspector/" },
+  { src = "Dia/DiaAIInspector/UI/dist/assets/*",             dest = "$(OutDir)plugins/aiinspector/assets/" },
   { src = "Dia/DiaEconomyInspector/UI/dist/*",               dest = "$(OutDir)plugins/economyinspector/" },
   { src = "Dia/DiaEconomyInspector/UI/dist/assets/*",        dest = "$(OutDir)plugins/economyinspector/assets/" },
   { src = "Dia/DiaScalarFieldInspector/UI/index.html",       dest = "$(OutDir)plugins/scalarfieldinspector/" },

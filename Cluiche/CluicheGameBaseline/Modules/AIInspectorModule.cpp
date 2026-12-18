@@ -19,6 +19,7 @@
 #include <DiaCore/Containers/Arrays/DynamicArrayC.h>
 #include <DiaEntity/Entity.h>
 
+#include <cstdio>
 #include <deque>
 #include <string>
 #include <unordered_map>
@@ -33,11 +34,11 @@ namespace {
 
 struct PlanHistoryEntry
 {
-    int              planIndex   = 0;
-    int              startFrame  = 0;
-    int              endFrame    = -1;  // -1 means current / still active
-    std::string      reason;            // "initial" or "replan"
-    std::vector<uint32_t> taskOperatorCRCs;
+    int                   planIndex  = 0;
+    int                   startFrame = 0;
+    int                   endFrame   = -1;  // -1 means current / still active
+    std::string           reason;           // "initial" or "replan"
+    std::vector<uint32_t> taskOperatorCRCs; // whole plan, in order
 };
 
 struct EntityHTNState
@@ -49,6 +50,7 @@ struct EntityHTNState
 };
 
 std::unordered_map<uint32_t, EntityHTNState> sHTNHistory;
+std::unordered_map<uint32_t, std::string>    sDebugNames;
 
 } // anonymous namespace
 
@@ -59,6 +61,37 @@ const Dia::Core::StringCRC AIInspectorModule::kBudgetTopic("ai_budget.state");
 const Dia::Core::StringCRC AIInspectorModule::kUtilityTopic("utility_ai.state");
 const Dia::Core::StringCRC AIInspectorModule::kRulesTopic("rules.state");
 const Dia::Core::StringCRC AIInspectorModule::kHTNTopic("htn.state");
+
+void AIInspectorModule::RegisterDebugName(const Dia::Core::StringCRC& crc, const char* name)
+{
+    if (name)
+        sDebugNames[crc.Value()] = name;
+}
+
+std::string AIInspectorModule::ResolveName(const Dia::Core::StringCRC& crc)
+{
+    return ResolveName(static_cast<uint32_t>(crc.Value()));
+}
+
+std::string AIInspectorModule::ResolveName(uint32_t crcValue)
+{
+    auto it = sDebugNames.find(crcValue);
+    if (it != sDebugNames.end())
+        return it->second;
+    char buf[16];
+    std::snprintf(buf, sizeof(buf), "0x%08X", crcValue);
+    return buf;
+}
+
+void AIInspectorModule::ClearDebugNames()
+{
+    sDebugNames.clear();
+}
+
+void AIInspectorModule::ResetHTNHistory()
+{
+    sHTNHistory.clear();
+}
 
 AIInspectorModule::AIInspectorModule(const Dia::Core::StringCRC& instanceId)
     : SimModule(instanceId)
@@ -74,6 +107,7 @@ void AIInspectorModule::OnConnectStreams(Dia::ApplicationFlow::Application& app)
 Dia::ApplicationFlow::StartResult AIInspectorModule::DoStart()
 {
     DIA_LOG_INFO("Application", "AIInspectorModule::DoStart");
+    ResetHTNHistory();
 
     // Resolve AIBudgetModule from the same PU (graceful — may not be present on all stages).
     // AIBudgetModule uses kInstanceId rather than kTypeId, so we use FindModule directly.
@@ -109,6 +143,7 @@ Dia::ApplicationFlow::StopResult AIInspectorModule::DoStop()
 {
     DIA_LOG_INFO("Application", "AIInspectorModule::DoStop");
     mBudgetModule = nullptr;
+    ResetHTNHistory();
     return Dia::ApplicationFlow::StopResult::kDone;
 }
 
@@ -199,19 +234,12 @@ Json::Value AIInspectorModule::BuildBudgetPayload() const
 }
 
 // ---------------------------------------------------------------------------
-// PushUtilityAI — every frame, change-detected via hash
+// Utility
 // ---------------------------------------------------------------------------
-void AIInspectorModule::PushUtilityAI()
+void AIInspectorModule::BuildUtilityPayload(Dia::Entity::Domain& domain, Json::Value& outEntities, unsigned int& outHash)
 {
-    auto* entityMod = mEntityRef.Get();
-    if (!entityMod)
-        return;
-
-    auto& domain = entityMod->GetDomain();
-
-    // Iterate all alive entities and collect those with a UtilitySetComponent.
-    Json::Value entities(Json::arrayValue);
-    unsigned int hashAccum = 0;
+    outEntities = Json::Value(Json::arrayValue);
+    outHash = 0;
 
     for (uint32_t i = 0; i < Dia::Entity::kMaxEntitiesPerDomain; ++i)
     {
@@ -224,68 +252,69 @@ void AIInspectorModule::PushUtilityAI()
         if (!comp)
             continue;
 
-        // Collect last-frame scores for change detection and payload
         Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 32> ids;
         Dia::Core::Containers::DynamicArrayC<float, 32> scores;
         const Dia::UtilityAI::UtilitySet* utilitySet = comp->GetUtilitySet();
         if (utilitySet)
             utilitySet->GetLastFrameScores(ids, scores);
 
-        // Accumulate hash: entity index + winner CRC
-        hashAccum ^= static_cast<unsigned int>(entity.GetIndex()) * 2654435761u;
-        if (ids.Size() > 0)
+        const uint32_t count = ids.Size() < scores.Size() ? ids.Size() : scores.Size();
+
+        // Winner = highest score; no winner when everything scored zero.
+        int   winner      = -1;
+        float winnerScore = 0.0f;
+        for (uint32_t s = 0; s < count; ++s)
         {
-            // The winner is highest score — accumulate winner CRC into hash
-            int winnerIdx = 0;
-            float winnerScore = scores.Size() > 0 ? scores[0] : 0.0f;
-            for (uint32_t s = 1; s < scores.Size(); ++s)
+            if (scores[s] > winnerScore)
             {
-                if (scores[s] > winnerScore)
-                {
-                    winnerScore = scores[s];
-                    winnerIdx = static_cast<int>(s);
-                }
+                winnerScore = scores[s];
+                winner      = static_cast<int>(s);
             }
-            if (winnerIdx < static_cast<int>(ids.Size()))
-                hashAccum ^= ids[winnerIdx].Value() * 1234567891u;
         }
 
-        // Build entity entry
-        Json::Value entityEntry;
-        entityEntry["id"]        = static_cast<int>(entity.GetIndex());
-        if (ids.Size() > 0)
-        {
-            int w = 0;
-            for (uint32_t s2 = 1; s2 < scores.Size() && s2 < ids.Size(); ++s2)
-                if (scores[s2] > scores[w])
-                    w = static_cast<int>(s2);
-            entityEntry["winner"] = ids[w].Value();
-        }
-
+        Json::Value entry;
+        entry["id"] = static_cast<Json::UInt>(entity.GetIndex());
         const char* dbgName = domain.GetDebugName(entity);
-        entityEntry["name"] = dbgName ? dbgName : "";
+        entry["name"] = dbgName ? dbgName : "";
+        if (winner >= 0)
+            entry["winner"] = ResolveName(ids[winner]);
 
         Json::Value actionsArr(Json::arrayValue);
-        for (uint32_t s = 0; s < ids.Size() && s < scores.Size(); ++s)
+        unsigned int h = entity.GetIndex() * 2654435761u;
+        for (uint32_t s = 0; s < count; ++s)
         {
             Json::Value action;
-            action["id"]    = ids[s].Value();
+            action["id"]    = ResolveName(ids[s]);
             action["score"] = scores[s];
             actionsArr.append(action);
+            // Quantise so jitter below 0.05 does not republish every frame.
+            h = (h ^ ids[s].Value()) * 16777619u;
+            h = (h ^ static_cast<unsigned int>(scores[s] * 20.0f)) * 16777619u;
         }
-        entityEntry["actions"] = actionsArr;
+        entry["actions"] = actionsArr;
 
-        entities.append(entityEntry);
+        outHash ^= h;
+        outEntities.append(entry);
     }
+    outHash ^= static_cast<unsigned int>(outEntities.size()) * 987654321u;
+}
 
-    // Change detection: only push if something changed
-    const unsigned int newHash = hashAccum ^ static_cast<unsigned int>(entities.size());
-    if (newHash == mUtilityAILastHash)
+void AIInspectorModule::PushUtilityAI()
+{
+    auto* entityMod = mEntityRef.Get();
+    if (!entityMod)
         return;
-    mUtilityAILastHash = newHash;
+
+    Json::Value entities;
+    unsigned int hash = 0;
+    BuildUtilityPayload(entityMod->GetDomain(), entities, hash);
+
+    if (hash == mUtilityAILastHash)
+        return;
+    mUtilityAILastHash = hash;
 
     InspectorPublishEvent evt;
-    evt.topic            = kUtilityTopic;
+    evt.topic               = kUtilityTopic;
     evt.payload["entities"] = entities;
     evt.payload["frame"]    = static_cast<Json::UInt64>(mFrameCounter);
 
@@ -293,18 +322,12 @@ void AIInspectorModule::PushUtilityAI()
 }
 
 // ---------------------------------------------------------------------------
-// PushRules — every frame, change-detected via hash (Task 5)
+// Rules
 // ---------------------------------------------------------------------------
-void AIInspectorModule::PushRules()
+void AIInspectorModule::BuildRulesPayload(Dia::Entity::Domain& domain, Json::Value& outEntities, unsigned int& outHash)
 {
-    auto* entityMod = mEntityRef.Get();
-    if (!entityMod)
-        return;
-
-    auto& domain = entityMod->GetDomain();
-
-    Json::Value entities(Json::arrayValue);
-    unsigned int hashAccum = 0;
+    outEntities = Json::Value(Json::arrayValue);
+    outHash = 0;
 
     for (uint32_t i = 0; i < Dia::Entity::kMaxEntitiesPerDomain; ++i)
     {
@@ -321,51 +344,71 @@ void AIInspectorModule::PushRules()
         if (!ruleSet)
             continue;
 
-#ifdef DIA_DEBUG
-        Dia::Core::Containers::DynamicArrayC<Dia::Rules::RuleSet::RuleFireEntry, 16> entries;
-        const int firedCount = ruleSet->GetLastFireReport(entries);
+        Dia::Core::Containers::DynamicArrayC<Dia::Rules::RuleSet::RuleFireEntry, 16> fired;
+        const int firedCount = ruleSet->GetLastFireReport(fired);
 
-        hashAccum ^= static_cast<unsigned int>(entity.GetIndex()) * 2654435761u;
-        hashAccum ^= static_cast<unsigned int>(firedCount) * 1234567891u;
+        auto wasFired = [&fired](const Dia::Core::StringCRC& id) {
+            for (uint32_t f = 0; f < fired.Size(); ++f)
+                if (fired[f].ruleId == id)
+                    return true;
+            return false;
+        };
 
-        Json::Value entityEntry;
-        entityEntry["id"]          = static_cast<Json::UInt>(entity.GetIndex());
-        const char* dbgName        = domain.GetDebugName(entity);
-        entityEntry["name"]        = dbgName ? dbgName : "";
-        entityEntry["rules_fired"] = firedCount;
+        Json::Value entry;
+        entry["id"] = static_cast<Json::UInt>(entity.GetIndex());
+        const char* dbgName = domain.GetDebugName(entity);
+        entry["name"]        = dbgName ? dbgName : "";
+        entry["rules_fired"] = firedCount;
 
+        unsigned int h = entity.GetIndex() * 2654435761u;
         Json::Value rulesArr(Json::arrayValue);
-        for (uint32_t e = 0; e < entries.Size(); ++e)
+        const int ruleCount = ruleSet->GetRuleCount();
+        for (int r = 0; r < ruleCount; ++r)
         {
-            const Dia::Rules::RuleSet::RuleFireEntry& entry = entries[e];
+            const Dia::Rules::RuleDef* def = ruleSet->GetRuleAt(r);
+            if (!def)
+                continue;
 
-            Json::Value ruleEntry;
-            ruleEntry["id"]   = static_cast<Json::UInt>(entry.ruleId.Value());
-            ruleEntry["fired"] = true;
+            const bool didFire = wasFired(def->id);
+            Json::Value rule;
+            rule["id"]    = ResolveName(def->id);
+            rule["fired"] = didFire;
 
+            // Actions a rule dispatches when it fires; empty when it did not (spec: current frame).
             Json::Value actionsArr(Json::arrayValue);
-            for (uint32_t a = 0; a < entry.actions.Size(); ++a)
-                actionsArr.append(static_cast<Json::UInt>(entry.actions[a].Value()));
-            ruleEntry["actions"] = actionsArr;
+            if (didFire)
+                for (uint32_t a = 0; a < def->actions.Size(); ++a)
+                    actionsArr.append(ResolveName(def->actions[a]));
+            rule["actions"] = actionsArr;
 
-            rulesArr.append(ruleEntry);
+            rulesArr.append(rule);
+            h = (h ^ def->id.Value()) * 16777619u;
+            h = (h ^ (didFire ? 1u : 0u)) * 16777619u;
         }
-        entityEntry["rules"] = rulesArr;
-        entities.append(entityEntry);
-#else
-        // Release: no fire data, but still count entity for hash stability
-        hashAccum ^= static_cast<unsigned int>(entity.GetIndex()) * 2654435761u;
-#endif // DIA_DEBUG
+        entry["rules"] = rulesArr;
+
+        outHash ^= h;
+        outEntities.append(entry);
     }
+    outHash ^= static_cast<unsigned int>(outEntities.size()) * 987654321u;
+}
 
-    hashAccum ^= static_cast<unsigned int>(entities.size()) * 987654321u;
-
-    if (hashAccum == mRulesLastHash)
+void AIInspectorModule::PushRules()
+{
+    auto* entityMod = mEntityRef.Get();
+    if (!entityMod)
         return;
-    mRulesLastHash = hashAccum;
+
+    Json::Value entities;
+    unsigned int hash = 0;
+    BuildRulesPayload(entityMod->GetDomain(), entities, hash);
+
+    if (hash == mRulesLastHash)
+        return;
+    mRulesLastHash = hash;
 
     InspectorPublishEvent evt;
-    evt.topic              = kRulesTopic;
+    evt.topic                 = kRulesTopic;
     evt.payload["frame"]      = static_cast<Json::UInt64>(mFrameCounter);
     evt.payload["debug_only"] = true;
     evt.payload["entities"]   = entities;
@@ -374,18 +417,15 @@ void AIInspectorModule::PushRules()
 }
 
 // ---------------------------------------------------------------------------
-// PushHTN — every frame, change-detected via hash (Task 6)
+// HTN
+//
+// Not published: `diverged` (HTNPlannerComponent::HasDiverged needs a live IConditionContext the inspector does
+// not have). plan_history `reason` is "initial" or "replan" only.
 // ---------------------------------------------------------------------------
-void AIInspectorModule::PushHTN()
+void AIInspectorModule::BuildHTNPayload(Dia::Entity::Domain& domain, Json::Value& outEntities, unsigned int& outHash)
 {
-    auto* entityMod = mEntityRef.Get();
-    if (!entityMod)
-        return;
-
-    auto& domain = entityMod->GetDomain();
-
-    Json::Value  entities(Json::arrayValue);
-    unsigned int hashAccum = 0;
+    outEntities = Json::Value(Json::arrayValue);
+    outHash = 0;
 
     for (uint32_t i = 0; i < Dia::Entity::kMaxEntitiesPerDomain; ++i)
     {
@@ -400,120 +440,131 @@ void AIInspectorModule::PushHTN()
 
         const uint32_t entityIdx = entity.GetIndex();
         EntityHTNState& state    = sHTNHistory[entityIdx];
+        const int frame          = static_cast<int>(mFrameCounter);
+
+        Json::Value entry;
+        entry["id"] = static_cast<Json::UInt>(entityIdx);
+        const char* dbgName = domain.GetDebugName(entity);
+        entry["name"] = dbgName ? dbgName : "";
+
+        unsigned int h = entityIdx * 2654435761u;
 
         const bool hasPlan = comp->HasActivePlan();
+        entry["has_plan"] = hasPlan;
 
         if (hasPlan)
         {
             const Dia::HTN::HTNPlan* plan = comp->GetActivePlan();
-            const int  taskCount     = plan->GetTaskCount();
-            const bool isComplete    = plan->IsComplete();
-            const uint32_t currentOpCRC = isComplete
-                ? 0u
-                : plan->CurrentTask().operatorId.Value();
+            const int  taskCount  = plan->GetTaskCount();
+            const bool isComplete = plan->IsComplete();
+            const int  cursor     = plan->GetCurrentTaskIndex();
 
-            const unsigned int planHash =
-                static_cast<unsigned int>(taskCount) * 2654435761u
-                ^ currentOpCRC * 1234567891u;
-
-            if (planHash != state.lastPlanHash)
+            // Identity of the plan = its whole operator sequence (not the cursor), so advancing is not a new plan.
+            unsigned int planHash = static_cast<unsigned int>(taskCount) * 2654435761u;
+            std::vector<uint32_t> sequence;
+            sequence.reserve(static_cast<size_t>(taskCount));
+            for (int t = 0; t < taskCount; ++t)
             {
-                // Archive the current (open) entry if one exists
+                const uint32_t op = plan->GetTask(t).operatorId.Value();
+                sequence.push_back(op);
+                planHash = (planHash ^ op) * 16777619u;
+            }
+
+            if (planHash != state.lastPlanHash || state.history.empty())
+            {
                 if (!state.history.empty() && state.history.back().endFrame == -1)
-                    state.history.back().endFrame = static_cast<int>(mFrameCounter);
+                    state.history.back().endFrame = frame;
 
-                PlanHistoryEntry entry;
-                entry.planIndex  = state.nextPlanIndex++;
-                entry.startFrame = static_cast<int>(mFrameCounter);
-                entry.endFrame   = -1;
-                entry.reason     = state.history.empty() ? "initial" : "replan";
-                entry.taskOperatorCRCs.push_back(currentOpCRC);
-
-                state.history.push_back(std::move(entry));
+                PlanHistoryEntry he;
+                he.planIndex        = state.nextPlanIndex++;
+                he.startFrame       = frame;
+                he.reason           = state.history.empty() ? "initial" : "replan";
+                he.taskOperatorCRCs = sequence;
+                state.history.push_back(std::move(he));
                 if (static_cast<int>(state.history.size()) > EntityHTNState::kMaxDepth)
                     state.history.pop_front();
 
                 state.lastPlanHash = planHash;
             }
-
-            hashAccum ^= entityIdx * 2654435761u ^ planHash;
-
-            // Build entity JSON
-            Json::Value entityEntry;
-            entityEntry["id"]           = static_cast<Json::UInt>(entityIdx);
-            const char* dbgName         = domain.GetDebugName(entity);
-            entityEntry["name"]         = dbgName ? dbgName : "";
-            entityEntry["has_plan"]     = true;
-            entityEntry["task_count"]   = taskCount;
-            entityEntry["current_task"] = static_cast<Json::UInt>(currentOpCRC);
-            entityEntry["is_complete"]  = isComplete;
-            // TODO: diverged requires IConditionContext — not available from inspector;
-            //       emit false until HTNPlannerComponent caches diverged state.
-            entityEntry["diverged"]     = false;
-
-            Json::Value historyArr(Json::arrayValue);
-            for (const PlanHistoryEntry& he : state.history)
+            else if (state.history.back().endFrame != -1)
             {
-                Json::Value h;
-                h["plan_index"]  = he.planIndex;
-                h["start_frame"] = he.startFrame;
-                h["end_frame"]   = he.endFrame;
-                h["reason"]      = he.reason;
-                h["task_count"]  = static_cast<int>(he.taskOperatorCRCs.size());
-
-                Json::Value tasks(Json::arrayValue);
-                for (uint32_t crc : he.taskOperatorCRCs)
-                    tasks.append(static_cast<Json::UInt>(crc));
-                h["tasks"] = tasks;
-
-                historyArr.append(h);
+                state.history.back().endFrame = -1; // same plan became active again
             }
-            entityEntry["plan_history"] = historyArr;
-            entities.append(entityEntry);
+
+            entry["task_count"]  = taskCount;
+            entry["is_complete"] = isComplete;
+            if (!isComplete)
+            {
+                entry["current_task"]       = ResolveName(plan->CurrentTask().operatorId);
+                entry["current_task_index"] = cursor;
+            }
+
+            Json::Value tasksArr(Json::arrayValue);
+            for (int t = 0; t < taskCount; ++t)
+            {
+                const Dia::HTN::HTNTask& task = plan->GetTask(t);
+                Json::Value tj;
+                tj["index"]    = t;
+                tj["operator"] = ResolveName(task.operatorId);
+                Json::Value params(Json::arrayValue);
+                for (uint32_t p = 0; p < task.params.Size(); ++p)
+                    params.append(ResolveName(task.params[p]));
+                tj["params"] = params;
+                tj["done"]   = isComplete || t < cursor;
+                tasksArr.append(tj);
+            }
+            entry["tasks"] = tasksArr;
+
+            h = (h ^ planHash) * 16777619u;
+            h = (h ^ static_cast<unsigned int>(isComplete ? taskCount : cursor)) * 16777619u;
         }
         else
         {
-            // No active plan — close the open history entry if present
             if (!state.history.empty() && state.history.back().endFrame == -1)
-                state.history.back().endFrame = static_cast<int>(mFrameCounter);
-
-            hashAccum ^= entityIdx * 2654435761u;
-
-            Json::Value entityEntry;
-            entityEntry["id"]       = static_cast<Json::UInt>(entityIdx);
-            const char* dbgName     = domain.GetDebugName(entity);
-            entityEntry["name"]     = dbgName ? dbgName : "";
-            entityEntry["has_plan"] = false;
-
-            Json::Value historyArr(Json::arrayValue);
-            for (const PlanHistoryEntry& he : state.history)
-            {
-                Json::Value h;
-                h["plan_index"]  = he.planIndex;
-                h["start_frame"] = he.startFrame;
-                h["end_frame"]   = he.endFrame;
-                h["reason"]      = he.reason;
-                h["task_count"]  = static_cast<int>(he.taskOperatorCRCs.size());
-
-                Json::Value tasks(Json::arrayValue);
-                for (uint32_t crc : he.taskOperatorCRCs)
-                    tasks.append(static_cast<Json::UInt>(crc));
-                h["tasks"] = tasks;
-
-                historyArr.append(h);
-            }
-            entityEntry["plan_history"] = historyArr;
-            entities.append(entityEntry);
+                state.history.back().endFrame = frame;
+            state.lastPlanHash = 0;
         }
-    }
 
-    const unsigned int newHash = hashAccum ^ static_cast<unsigned int>(entities.size());
-    if (newHash == mHTNLastHash)
+        Json::Value historyArr(Json::arrayValue);
+        for (const PlanHistoryEntry& he : state.history)
+        {
+            Json::Value hj;
+            hj["plan_index"]  = he.planIndex;
+            hj["start_frame"] = he.startFrame;
+            hj["end_frame"]   = he.endFrame;
+            hj["reason"]      = he.reason;
+            hj["task_count"]  = static_cast<int>(he.taskOperatorCRCs.size());
+            Json::Value tasks(Json::arrayValue);
+            for (uint32_t crc : he.taskOperatorCRCs)
+                tasks.append(ResolveName(crc));
+            hj["tasks"] = tasks;
+            historyArr.append(hj);
+            h = (h ^ static_cast<unsigned int>(he.planIndex)) * 16777619u;
+        }
+        entry["plan_history"] = historyArr;
+
+        outHash ^= h;
+        outEntities.append(entry);
+    }
+    outHash ^= static_cast<unsigned int>(outEntities.size()) * 987654321u;
+}
+
+void AIInspectorModule::PushHTN()
+{
+    auto* entityMod = mEntityRef.Get();
+    if (!entityMod)
         return;
-    mHTNLastHash = newHash;
+
+    Json::Value entities;
+    unsigned int hash = 0;
+    BuildHTNPayload(entityMod->GetDomain(), entities, hash);
+
+    if (hash == mHTNLastHash)
+        return;
+    mHTNLastHash = hash;
 
     InspectorPublishEvent evt;
-    evt.topic            = kHTNTopic;
+    evt.topic               = kHTNTopic;
     evt.payload["frame"]    = static_cast<Json::UInt64>(mFrameCounter);
     evt.payload["entities"] = entities;
 

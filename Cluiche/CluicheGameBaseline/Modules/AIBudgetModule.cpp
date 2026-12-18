@@ -5,15 +5,22 @@
 #include <DiaObservation/Metric/Counter.h>
 
 #include <json/json.h>
+#include <DiaApplicationFlow/RegistrationMacrosV2.h>
 
 namespace Dia
 {
 	namespace AIBudget
 	{
 		const Dia::Core::StringCRC AIBudgetModule::kInstanceId("AIBudgetModule");
+		const Dia::Core::StringCRC AIBudgetModule::kTypeId("AIBudgetModule");
 
 		AIBudgetModule::AIBudgetModule()
-			: SimModule(kInstanceId)
+			: AIBudgetModule(kInstanceId)
+		{
+		}
+
+		AIBudgetModule::AIBudgetModule(const Dia::Core::StringCRC& instanceId)
+			: SimModule(instanceId)
 			, mScheduler()
 			, mBudgetMs(1.0f)
 			, mUsedUsGauge(nullptr)
@@ -106,3 +113,7 @@ namespace Dia
 
 	} // namespace AIBudget
 } // namespace Dia
+
+namespace { using AIBudgetModule_ = Dia::AIBudget::AIBudgetModule; }
+DIA_MODULE(AIBudgetModule_);
+DIA_DESCRIBE(AIBudgetModule_::kTypeId, "Owns the AI budget scheduler and drives it each Sim frame (budgetUs config).");

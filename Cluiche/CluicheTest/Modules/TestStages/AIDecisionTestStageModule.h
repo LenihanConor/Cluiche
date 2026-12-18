@@ -10,7 +10,14 @@
 #include <DiaUtilityAI/UtilitySet.h>
 #include <DiaUtilityAI/UtilitySetComponent.h>
 #include <DiaSimTime/SimTimeBudget.h>
+#include <DiaAIBudget/IAIBudgetedSystem.h>
+#include <DiaHTN/HTNDomain.h>
+#include <DiaHTN/OperatorRegistry.h>
+#include <DiaEntity/Entity.h>
+#include "Modules/EntityModule.h"
+#include "Modules/AIBudgetModule.h"
 #include <memory>
+#include <vector>
 
 #ifdef DIA_DEBUG
 #include "Modules/VisualDebuggerModule.h"
@@ -40,6 +47,10 @@ protected:
 
 private:
     void SetupAI();
+    void SetupActors();
+    void DriveActors(float dt);
+    static Dia::HTN::TaskResult StepOperator(void* operatorContext,
+        const Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 8>& params);
     void RegisterCheckpoints(Dia::Automation::AutomationService* service);
     bool AllCheckpointsPassed() const;
 
@@ -68,6 +79,47 @@ private:
     float mLiveHealth        = 0.0f;
     bool  mLiveEnemyVisible  = false;
     float mLiveEnemyDistance = 0.0f;
+
+    // --- Live actors: entities in the EntityModule domain that DiaAIInspector can see ---
+    // Each actor owns a blackboard + condition registry, and carries Utility / Rules / HTN components.
+    // Their inputs sweep over time so winners, rule fires and plans keep changing.
+    struct Actor
+    {
+        Dia::Entity::Entity                                entity;
+        Dia::Blackboard::BlackboardComponent               bb;
+        std::unique_ptr<Dia::Condition::ConditionRegistry> conditions;
+        float                                              phase         = 0.0f;
+        int                                                taskTicks     = 0;
+        bool                                               configured    = false;
+        bool                                               lastVisible   = false;
+    };
+
+    // Runs DriveActors under the AIBudgetModule's per-frame budget (gives the inspector real budget numbers).
+    class ActorDriver final : public Dia::AIBudget::IAIBudgetedSystem
+    {
+    public:
+        explicit ActorDriver(AIDecisionTestStageModule& owner) : mOwner(owner) {}
+        Dia::Core::StringCRC GetSystemId() const override { return Dia::Core::StringCRC("AIDecisionActorDriver"); }
+        void UpdateBudgeted(float) override { mOwner.DriveActors(mOwner.mLastDt); }
+    private:
+        AIDecisionTestStageModule& mOwner;
+    };
+
+    Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::EntityModule> mEntityRef{this};
+    Dia::ApplicationFlow::ModuleRef<Dia::AIBudget::AIBudgetModule>  mBudgetRef{this, Dia::AIBudget::AIBudgetModule::kInstanceId};
+
+    std::vector<std::unique_ptr<Actor>> mActors;
+    Dia::Rules::RuleActionRegistry      mActorActions;   // no-op handlers: actors must not trip the stage checkpoints
+    Dia::HTN::HTNDomain                 mHtnDomain;
+    Dia::HTN::OperatorRegistry          mHtnOperators;
+    ActorDriver                         mActorDriver{*this};
+    bool                                mActorDriverRegistered = false;
+    // Scheduler the driver was registered with. ModuleRef::Get() returns null once AIBudgetModule is stopping (it
+    // stops before this stage's DoStop), so OnStop unregisters through this pointer; the scheduler is a member of
+    // the module object, which outlives the stage run.
+    Dia::AIBudget::AIBudgetScheduler*   mActorScheduler = nullptr;
+    float                               mSimTime = 0.0f;
+    float                               mLastDt  = 1.0f / 30.0f;
 
     // State
     bool mAIReady                  = false;

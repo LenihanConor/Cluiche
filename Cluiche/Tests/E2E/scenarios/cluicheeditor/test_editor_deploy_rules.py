@@ -28,12 +28,6 @@ def test_no_ui_plugin_reported_explicitly():
     assert r["GameConnectionEditorPlugin"]["status"] == "no_ui"
 
 
-def test_known_no_ui_source_is_reported_not_silent():
-    r = edr.check_deploy_rules()
-    assert r["DiaAIInspector"]["status"] == "no_ui_source"
-    assert "aiinspector" in r["DiaAIInspector"]["reason"]
-
-
 def test_missing_rule_fails_naming_the_plugin():
     text = _without(REAL_TOML, "plugins/economyinspector/")
     r = edr.check_deploy_rules(pipeline_text=text)

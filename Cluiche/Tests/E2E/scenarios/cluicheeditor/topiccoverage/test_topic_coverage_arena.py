@@ -7,8 +7,6 @@ import pytest
 
 import editor_checks
 
-# DiaAIInspector has no UI (backlog row "DiaAIInspector UI"), so loading it logs one known ERR_UNKNOWN_URL_SCHEME
-# editor error. The check itself asserts that is the ONLY editor log error.
 pytestmark = [
     pytest.mark.journey(plugin="topiccoverage", checks=["topic_coverage"], game="cluichetest/ArenaTestStage"),
     pytest.mark.allow_log_errors,

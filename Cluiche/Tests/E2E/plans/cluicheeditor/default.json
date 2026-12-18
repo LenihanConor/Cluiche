@@ -12,6 +12,7 @@
         "scenarios/cluicheeditor/entityinspector/test_live_entity.py",
         "scenarios/cluicheeditor/perfinspector/test_live_perf.py",
         "scenarios/cluicheeditor/economyinspector/test_live_economy.py",
+        "scenarios/cluicheeditor/aiinspector/test_live_ai.py",
         "scenarios/cluicheeditor/assetruntimeinspector/test_live_assetruntime.py",
         "scenarios/cluicheeditor/scalarfieldinspector/test_live_scalarfield.py",
         "scenarios/cluicheeditor/gameconnection/test_reconnect.py",

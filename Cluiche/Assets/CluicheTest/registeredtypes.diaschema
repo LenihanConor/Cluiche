@@ -578,6 +578,11 @@
       "type_id": "ValueSchemaModule"
     },
     {
+      "allowed_pus": "sim",
+      "description": "Owns the AI budget scheduler and drives it each Sim frame (budgetUs config).",
+      "type_id": "AIBudgetModule"
+    },
+    {
       "allowed_pus": "render",
       "description": "Sole reader of the sim-time FrameStream on RenderPU; pushes RenderTimeContext into the owning ProcessingUnit each tick.",
       "type_id": "DiaRenderTime"
@@ -781,6 +786,6 @@
   "processing_units": [],
   "version": {
     "major": 2,
-    "minor": 9
+    "minor": 10
   }
 }

@@ -28,9 +28,7 @@ PIPELINE_TOML = REPO_ROOT / "pipeline.toml"
 
 # Plug-ins that declare a UI path but have no UI source in the repo yet. Explicit, reported, and the only way to pass
 # without a deploy rule. Remove the entry when the UI is built and its rule added.
-KNOWN_NO_UI_SOURCE = {
-    "DiaAIInspector": "declares dia://plugins/aiinspector/index.html but Dia/DiaAIInspector has no UI folder or vite step",
-}
+KNOWN_NO_UI_SOURCE = {}
 
 _RULE_RE = re.compile(r'\{\s*src\s*=\s*"([^"]*)"\s*,\s*dest\s*=\s*"([^"]*)"\s*\}')
 _UI_RE = re.compile(r'"dia://plugins/([^"]+)/[^/"]*"')
