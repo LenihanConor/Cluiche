@@ -648,3 +648,82 @@ TEST_F(DiaAttributeAccessorBridgeLoggingTest, RegisterAccessors_LogsInfoPerBridg
     FlushLogs();
     EXPECT_GE(mSink.CountByLevel(Dia::Observation::Log::LogLevel::kInfo), 2u);
 }
+
+// ===========================================================================
+// Curve columns through the bridge (curve-kind exhaustive pass)
+// ===========================================================================
+
+namespace
+{
+    AttributeSchema MakeCurveBridgeSchema(unsigned int curveCount)
+    {
+        std::string entries;
+        for (unsigned int i = 0; i < curveCount; ++i)
+        {
+            char key[16];
+            snprintf(key, sizeof(key), "c%02u", i);
+            if (i != 0) entries += ",";
+            entries += SidecarCurve(key, R"({"shape":"bell","centre":0.25,"width":0.5,"invert":true})");
+        }
+        const std::string text = std::string("{\"format\":\"dia.value_schema\",\"version\":1,\"for\":\"curves\",\"entries\":[") + entries + "]}";
+        return LoadSchemaOrDie(text.c_str());
+    }
+}
+
+TEST(DiaAttributeAccessorBridge, CurveColumns_ExposedAsFourFloatsWithOrdinalsForEnumAndBool)
+{
+    AttributeSchema schema = MakeCurveBridgeSchema(1);
+    AttributeSet set = AttributeSet::CreateFromSchema(schema);
+    ASSERT_EQ(set.GetAttributeCount(), 4u);
+    Dia::Condition::ConditionRegistry registry(&set);
+    AttributeAccessorBridge::RegisterAccessors(registry, set, StringCRC("s"));
+
+    EXPECT_FLOAT_EQ(registry.GetFloat(StringCRC("s"), StringCRC("c00.shape")), 6.0f);    // bell ordinal
+    EXPECT_FLOAT_EQ(registry.GetFloat(StringCRC("s"), StringCRC("c00.p")), 0.25f);
+    EXPECT_FLOAT_EQ(registry.GetFloat(StringCRC("s"), StringCRC("c00.w")), 0.5f);
+    EXPECT_FLOAT_EQ(registry.GetFloat(StringCRC("s"), StringCRC("c00.invert")), 1.0f);   // bool as 1.0
+    // The entry key itself is not an accessor; only columns are.
+    EXPECT_FALSE(registry.HasFloat(StringCRC("s"), StringCRC("c00")));
+}
+
+TEST(DiaAttributeAccessorBridge, CurveColumns_SixteenCurvesFillTheCapExactlyAndEveryColumnResolves)
+{
+    const unsigned int kCurves = kMaxBridgedAttributesPerSet / 4;
+    AttributeSchema schema = MakeCurveBridgeSchema(kCurves);
+    AttributeSet set = AttributeSet::CreateFromSchema(schema);
+    ASSERT_EQ(set.GetAttributeCount(), kMaxBridgedAttributesPerSet);
+    Dia::Condition::ConditionRegistry registry(&set);
+    AttributeAccessorBridge::RegisterAccessors(registry, set, StringCRC("s"));
+
+    for (unsigned int i = 0; i < kCurves; ++i)
+    {
+        char k[32];
+        snprintf(k, sizeof(k), "c%02u.shape", i); EXPECT_FLOAT_EQ(registry.GetFloat(StringCRC("s"), StringCRC(k)), 6.0f) << k;
+        snprintf(k, sizeof(k), "c%02u.w", i);     EXPECT_FLOAT_EQ(registry.GetFloat(StringCRC("s"), StringCRC(k)), 0.5f) << k;
+        snprintf(k, sizeof(k), "c%02u.invert", i); EXPECT_FLOAT_EQ(registry.GetFloat(StringCRC("s"), StringCRC(k)), 1.0f) << k;
+    }
+}
+
+#ifdef _DEBUG
+TEST(SLOW_DiaAttributeAccessorBridge, CurveColumns_PastTheCapAssertsInDebug)
+{
+    AttributeSchema schema = MakeCurveBridgeSchema(kMaxBridgedAttributesPerSet / 4 + 1);
+    AttributeSet set = AttributeSet::CreateFromSchema(schema);
+    ASSERT_EQ(set.GetAttributeCount(), kMaxBridgedAttributesPerSet + 4);
+    Dia::Condition::ConditionRegistry registry(&set);
+    EXPECT_DEATH(AttributeAccessorBridge::RegisterAccessors(registry, set, StringCRC("s")), "");
+}
+#else
+TEST(DiaAttributeAccessorBridge, CurveColumns_PastTheCapRegistersFirstSixtyFourColumnsOnlyInRelease)
+{
+    const unsigned int kCurves = kMaxBridgedAttributesPerSet / 4 + 1;
+    AttributeSchema schema = MakeCurveBridgeSchema(kCurves);
+    AttributeSet set = AttributeSet::CreateFromSchema(schema);
+    ASSERT_EQ(set.GetAttributeCount(), kMaxBridgedAttributesPerSet + 4);
+    Dia::Condition::ConditionRegistry registry(&set);
+    AttributeAccessorBridge::RegisterAccessors(registry, set, StringCRC("s"));
+    EXPECT_TRUE(registry.HasFloat(StringCRC("s"), StringCRC("c15.invert")));    // column 63, last bridged
+    EXPECT_FALSE(registry.HasFloat(StringCRC("s"), StringCRC("c16.shape")));    // column 64, dropped
+    EXPECT_FALSE(registry.HasFloat(StringCRC("s"), StringCRC("c16.invert")));
+}
+#endif

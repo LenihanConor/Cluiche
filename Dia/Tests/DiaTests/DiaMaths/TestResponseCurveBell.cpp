@@ -295,3 +295,29 @@ TEST(ResponseCurveBellJson, FromPartsMatchesLoadFromJsonForAllShapes)
         }
     }
 }
+
+TEST(ResponseCurveBell, WidthOneIsWideAndCentreOneEdgeValuesAreExact)
+{
+    const ResponseCurve wide = ResponseCurve::FromParts(CurveShape::kBell, 0.5f, 1.0f, false);
+    EXPECT_FLOAT_EQ(wide.GetWidth(), 1.0f);
+    EXPECT_NEAR(wide.Evaluate(0.5f), 1.0f, 1e-6f);
+    EXPECT_NEAR(wide.Evaluate(0.0f), std::exp(-0.125f), 1e-5f);   // 0.5 away, sigma 1
+    EXPECT_NEAR(wide.Evaluate(1.0f), std::exp(-0.125f), 1e-5f);
+
+    const ResponseCurve edge = ResponseCurve::FromParts(CurveShape::kBell, 1.0f, 1.0f, false);
+    EXPECT_NEAR(edge.Evaluate(0.0f), kOneSigma, 1e-5f);   // one sigma away
+    EXPECT_NEAR(edge.Evaluate(1.0f), 1.0f, 1e-6f);
+
+    const ResponseCurve zero = ResponseCurve::FromParts(CurveShape::kBell, 0.0f, 1.0f, true);
+    EXPECT_NEAR(zero.Evaluate(0.0f), 0.0f, 1e-6f);        // inverted peak
+    EXPECT_NEAR(zero.Evaluate(1.0f), 1.0f - kOneSigma, 1e-5f);
+}
+
+TEST(ResponseCurveBell, ExactFloorWidthMatchesJsonAtTheFloor)
+{
+    const ResponseCurve fromParts = ResponseCurve::FromParts(CurveShape::kBell, 0.0f, 0.001f, false);
+    EXPECT_FLOAT_EQ(fromParts.GetWidth(), 0.001f);
+    EXPECT_NEAR(fromParts.Evaluate(0.0f), 1.0f, 1e-6f);
+    EXPECT_NEAR(fromParts.Evaluate(0.001f), kOneSigma, 1e-3f);
+    EXPECT_FLOAT_EQ(fromParts.Evaluate(0.5f), 0.0f);   // far tail underflows to exactly 0, no NaN
+}
