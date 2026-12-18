@@ -24,13 +24,17 @@ namespace
 	};
 }
 
-TEST(QuietWindow, QuietMode_WindowIsNotShownOnCreation)
+TEST(QuietWindow, QuietMode_WindowIsVisibleButNotForegroundOrOnTop)
 {
 	QuietGuard guard(true);
+	HWND before = GetForegroundWindow();
 	Dia::Window::IWindow* window = MakeWindow();
 	ASSERT_NE(window, nullptr);
 
-	EXPECT_FALSE(IsWindowVisible(static_cast<HWND>(window->GetSystemHandle())));
+	HWND hwnd = static_cast<HWND>(window->GetSystemHandle());
+	EXPECT_TRUE(IsWindowVisible(hwnd));          // Chromium only runs the page in a shown window
+	EXPECT_EQ(GetForegroundWindow(), before);
+	EXPECT_NE(GetTopWindow(nullptr), hwnd);
 
 	Dia::Window::DestroyNativeWindow(window);
 }

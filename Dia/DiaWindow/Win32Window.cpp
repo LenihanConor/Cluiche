@@ -91,11 +91,17 @@ namespace Dia
 			BOOL useDarkMode = TRUE;
 			DwmSetWindowAttribute(static_cast<HWND>(mHwnd), 20, &useDarkMode, sizeof(useDarkMode));
 
-			if (!AreNativeWindowsQuiet())
+			if (AreNativeWindowsQuiet())
+			{
+				// Must be visible so Chromium runs the page (a never-shown window never fires shell_ready),
+				// but without activation and at the bottom of the z-order.
+				ShowNativeWindowQuietly(this);
+			}
+			else
 			{
 				ShowWindow(static_cast<HWND>(mHwnd), SW_SHOW);
-				UpdateWindow(static_cast<HWND>(mHwnd));
 			}
+			UpdateWindow(static_cast<HWND>(mHwnd));
 		}
 
 		void Win32Window::Close()

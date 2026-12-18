@@ -85,8 +85,10 @@ namespace Cluiche
 			}
 			else
 			{
-				// Keep editor window hidden until the React shell signals it is ready
-				ShowWindow(static_cast<HWND>(mWindow->GetSystemHandle()), SW_HIDE);
+				// Keep editor window hidden until the React shell signals it is ready. Quiet (automated) windows
+				// stay shown at the bottom of the z-order instead: the page does not run in a hidden window.
+				if (!Dia::Window::AreNativeWindowsQuiet())
+					ShowWindow(static_cast<HWND>(mWindow->GetSystemHandle()), SW_HIDE);
 			}
 
 			Dia::UICEF::EditorUISystemConfig uiConfig;

@@ -25,8 +25,8 @@ namespace Dia
 
 		void DestroyNativeWindow(IWindow* window);
 
-		// Quiet mode (automated runs): windows created afterwards are not shown by creation, and
-		// ShowNativeWindowQuietly shows without taking focus and puts the window at the bottom of
+		// Quiet mode (automated runs): windows created afterwards are shown without taking focus,
+		// and ShowNativeWindowQuietly shows without taking focus and puts the window at the bottom of
 		// the z-order, so a test run never steals the user's keyboard focus or covers their work.
 		void SetNativeWindowsQuiet(bool quiet);
 		bool AreNativeWindowsQuiet();

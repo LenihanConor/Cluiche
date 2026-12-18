@@ -29,7 +29,6 @@ namespace Dia
 			{
 				command_line->AppendSwitch("disable-backgrounding-occluded-windows");
 				command_line->AppendSwitch("disable-renderer-backgrounding");
-				command_line->AppendSwitchWithValue("disable-features", "CalculateNativeWinOcclusion");
 			}
 		}
 
