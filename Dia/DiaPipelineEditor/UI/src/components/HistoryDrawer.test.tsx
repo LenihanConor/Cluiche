@@ -4,9 +4,9 @@ import { HistoryDrawer } from './HistoryDrawer';
 import type { HistoryRun } from '../state/types';
 
 const sampleRuns: HistoryRun[] = [
-    { target: 'googletest', config: 'Debug', passCount: 5, failCount: 0, totalDurationMs: 3000, startTimestamp: 1714123456, interrupted: false },
-    { target: 'cluichetest', config: 'Release', passCount: 2, failCount: 1, totalDurationMs: 5000, startTimestamp: 1714120000, interrupted: false },
-    { target: 'editortest', config: 'Debug', passCount: 0, failCount: 3, totalDurationMs: 1000, startTimestamp: 1714116000, interrupted: true },
+    { target: 'googletest', config: 'Debug', passCount: 5, failCount: 0, totalDurationMs: 3000, startTimestamp: 1714123456, interrupted: false, stageDurationsMs: {} },
+    { target: 'cluichetest', config: 'Release', passCount: 2, failCount: 1, totalDurationMs: 5000, startTimestamp: 1714120000, interrupted: false, stageDurationsMs: {} },
+    { target: 'editortest', config: 'Debug', passCount: 0, failCount: 3, totalDurationMs: 1000, startTimestamp: 1714116000, interrupted: true, stageDurationsMs: {} },
 ];
 
 describe('HistoryDrawer', () => {

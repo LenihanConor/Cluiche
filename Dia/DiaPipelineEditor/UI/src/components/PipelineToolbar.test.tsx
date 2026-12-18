@@ -5,6 +5,7 @@ import type { PipelineAction } from '../state/pipelineReducer';
 import type { Dispatch } from 'react';
 
 const noop: Dispatch<PipelineAction> = () => {};
+const noopToast = () => {};
 
 function defaultProps(overrides: Partial<{
     buildRunning: boolean;
@@ -20,6 +21,7 @@ function defaultProps(overrides: Partial<{
         lastSuccessTimestamp: null,
         resumeStages: [],
         dispatch: noop,
+        onToast: noopToast,
         ...overrides,
     };
 }
@@ -91,13 +93,7 @@ describe('PipelineToolbar', () => {
         expect(call).toBeDefined();
     });
 
-    it('dropdown arrow toggles Build & Launch option', () => {
-        render(<PipelineToolbar {...defaultProps({ diagameName: 'cluichetest' })} />);
-        fireEvent.click(screen.getByTitle('More build options'));
-        expect(screen.getByText('Build & Launch')).toBeInTheDocument();
-    });
-
-    // T13: shows Cancel when build running, hides split-button
+    // T13: shows Cancel when build running, hides Build button
     it('shows Cancel button when build is running', () => {
         render(<PipelineToolbar {...defaultProps({ buildRunning: true })} />);
         expect(screen.getByText('Cancel')).toBeInTheDocument();

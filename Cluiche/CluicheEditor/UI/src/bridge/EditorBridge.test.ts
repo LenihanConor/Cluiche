@@ -284,7 +284,7 @@ describe("EditorBridge – notify()", () => {
 
 describe("EditorBridge – editor.notification topic (C++ push)", () => {
   it("editor.notification topic fires dispatch", async () => {
-    const { EditorBridge, setToastDispatch } = await import("./EditorBridge");
+    const { setToastDispatch } = await import("./EditorBridge");
     const dispatch = vi.fn();
     setToastDispatch(dispatch);
     window.DiaEditor_onDataChanged!({
@@ -299,7 +299,7 @@ describe("EditorBridge – editor.notification topic (C++ push)", () => {
 
 describe("EditorBridge – iframe editor.notify relay", () => {
   it("iframe editor.notify message triggers dispatch without calling C++", async () => {
-    const { EditorBridge, setToastDispatch } = await import("./EditorBridge");
+    const { setToastDispatch } = await import("./EditorBridge");
     const dispatch = vi.fn();
     setToastDispatch(dispatch);
     window.dispatchEvent(new MessageEvent("message", {
@@ -315,7 +315,7 @@ describe("EditorBridge – iframe editor.notify relay", () => {
   });
 
   it("iframe editor.notify with missing title is ignored", async () => {
-    const { EditorBridge, setToastDispatch } = await import("./EditorBridge");
+    const { setToastDispatch } = await import("./EditorBridge");
     const dispatch = vi.fn();
     setToastDispatch(dispatch);
     window.dispatchEvent(new MessageEvent("message", {

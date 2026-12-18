@@ -135,7 +135,7 @@ describe('ModulePresenceGrid', () => {
             manyModules.push(makeModule(`Mod${i}`, ['Boot']));
         }
         const bigManifest = makeManifest({
-            stages: [{ name: 'Boot', manifestPath: 'boot.json' }],
+            stages: [{ name: 'Boot', manifestPath: 'boot.json', transitions: [], autoAdvance: false }],
             processingUnits: [{
                 instanceId: 'BigPU',
                 frequencyHz: 60,
@@ -177,8 +177,8 @@ describe('ModulePresenceGrid', () => {
 
         const manifest = makeManifest({
             stages: [
-                { name: 'Boot', manifestPath: 'boot.json' },
-                { name: 'Play', manifestPath: 'play.json' },
+                { name: 'Boot', manifestPath: 'boot.json', transitions: [], autoAdvance: false },
+                { name: 'Play', manifestPath: 'play.json', transitions: [], autoAdvance: false },
             ],
             processingUnits: [{
                 instanceId: 'MainPU',

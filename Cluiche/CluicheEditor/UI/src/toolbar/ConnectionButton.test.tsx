@@ -3,7 +3,6 @@ import { render, screen, act, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 let gameConnectionCallback: ((data: unknown) => void) | null = null;
-let mockRequestResolve: (value: unknown) => void = () => {};
 
 vi.mock("../bridge/EditorBridge", () => ({
   EditorBridge: {
@@ -11,7 +10,7 @@ vi.mock("../bridge/EditorBridge", () => ({
       if (topic === "game_connection") gameConnectionCallback = cb;
       return vi.fn();
     }),
-    request: vi.fn(() => new Promise((resolve) => { mockRequestResolve = resolve; })),
+    request: vi.fn(() => new Promise(() => {})),
   },
 }));
 
@@ -21,7 +20,6 @@ import { ConnectionButton } from "./ConnectionButton";
 beforeEach(() => {
   vi.clearAllMocks();
   gameConnectionCallback = null;
-  mockRequestResolve = () => {};
   (EditorBridge.subscribe as ReturnType<typeof vi.fn>).mockImplementation(
     (topic: string, cb: (d: unknown) => void) => {
       if (topic === "game_connection") gameConnectionCallback = cb;

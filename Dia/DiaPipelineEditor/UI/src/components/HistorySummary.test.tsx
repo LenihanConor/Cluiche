@@ -13,6 +13,7 @@ describe('HistorySummary', () => {
             totalDurationMs: 3000,
             startTimestamp: 1714123456,
             interrupted: false,
+            stageDurationsMs: {},
         };
         render(<HistorySummary run={run} />);
         expect(screen.getByText('googletest')).toBeInTheDocument();
@@ -28,6 +29,7 @@ describe('HistorySummary', () => {
             totalDurationMs: 5000,
             startTimestamp: 1714120000,
             interrupted: false,
+            stageDurationsMs: {},
         };
         render(<HistorySummary run={run} />);
         expect(screen.getByText('3')).toBeInTheDocument();
@@ -43,6 +45,7 @@ describe('HistorySummary', () => {
             totalDurationMs: 500,
             startTimestamp: 1714116000,
             interrupted: true,
+            stageDurationsMs: {},
         };
         render(<HistorySummary run={run} />);
         expect(screen.getByText('interrupted')).toBeInTheDocument();
@@ -57,6 +60,7 @@ describe('HistorySummary', () => {
             totalDurationMs: 1500,
             startTimestamp: 1714123456,
             interrupted: false,
+            stageDurationsMs: {},
         };
         render(<HistorySummary run={run} />);
         expect(screen.getByText('1.5s')).toBeInTheDocument();

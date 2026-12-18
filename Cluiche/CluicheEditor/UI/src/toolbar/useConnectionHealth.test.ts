@@ -27,7 +27,7 @@ vi.mock("../bridge/EditorBridge", () => ({
   },
 }));
 
-import { useConnectionHealth, HealthBadge } from "./useConnectionHealth";
+import { useConnectionHealth } from "./useConnectionHealth";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -53,7 +53,7 @@ describe("useConnectionHealth", () => {
 
   it("polls immediately on connect", async () => {
     const { EditorBridge } = await import("../bridge/EditorBridge");
-    const { result } = renderHook(() => useConnectionHealth(true));
+    renderHook(() => useConnectionHealth(true));
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);

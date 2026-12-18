@@ -11,7 +11,7 @@ const mockManifest: ManifestV2 = {
     streams: [
         {
             id: 'stream-a',
-            kind: 'SPSC',
+            kind: 'EventStream',
             payloadType: 'int',
             fromPU: 'PU_Render',
             toPU: 'PU_Physics',
@@ -20,7 +20,7 @@ const mockManifest: ManifestV2 = {
         },
         {
             id: 'stream-b',
-            kind: 'SPMC',
+            kind: 'EventStream',
             payloadType: 'float',
             fromPU: 'PU_Physics',
             toPU: 'PU_Audio',

@@ -26,7 +26,7 @@ const mockUseLive = useLiveStoreV2 as unknown as ReturnType<typeof vi.fn>;
 function makeStream(overrides: Partial<StreamV2> = {}): StreamV2 {
     return {
         id: 'stream1',
-        kind: 'spsc',
+        kind: 'EventStream',
         payloadType: 'MyPayload',
         fromPU: 'pu1',
         toPU: 'pu2',

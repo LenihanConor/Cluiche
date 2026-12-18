@@ -186,6 +186,7 @@ Triaged 2026-11-19 ([triage](triage/loose-ends-triage-2026-11-19.md)): every row
 
 | Project | Item | Notes |
 |---------|------|-------|
+| DiaEditorUI | Flaky `src/cellPerf.test.ts` (CellGridCanvas draw perf) | Wall-clock budgets fail ~3/8 runs by <2 ms (e.g. 16.4 vs 16 ms; square vs hex ratio). Make deterministic: median of N runs + headroom, or move behind an opt-in perf flag. |
 
 ---
 
