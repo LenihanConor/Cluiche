@@ -100,7 +100,8 @@ namespace Dia::ValueSchema
 	{
 		Float, Int, Bool, Enum, String, Ref, RefList, Map,
 		EnumList,	// "enum[]": array of enum ids; needs `values` like enum. Appended so stored numeric values of earlier types do not move.
-		RefPairList	// "ref[2][]": array of [id, id] pairs, each id resolving as a ref
+		RefPairList,	// "ref[2][]": array of [id, id] pairs, each id resolving as a ref
+		Curve			// "curve": a ResponseCurve; `default` is a required object { "shape": ..., members } (appended, earlier values do not move)
 	};
 
 	struct EnumValue
@@ -211,6 +212,8 @@ namespace Dia::ValueSchema
 		ValueType							mMapValueType = ValueType::Float;
 		bool								mHasMapDefault = false;			// `default` was an object
 		ValueList<MapDefault>				mMapDefaults;					// object order
+
+		Json::Value							mDefaultCurve;	// curve type: the validated `default` object, kept as given
 
 		ValueList<BandInfo>					mBands;							// numeric types only
 

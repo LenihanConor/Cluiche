@@ -44,6 +44,7 @@ namespace Dia::ValueSchema
 			case ValueType::Map:		return "map";
 			case ValueType::EnumList:	return "enum[]";
 			case ValueType::RefPairList:	return "ref[2][]";
+			case ValueType::Curve:		return "curve";
 			}
 			return "float";
 		}
@@ -93,6 +94,8 @@ namespace Dia::ValueSchema
 			default:				e["default"] = info.mDefaultString.AsCStr(); break;
 			}
 		}
+
+		if (info.mType == ValueType::Curve && info.mDefaultCurve.isObject()) { e["default"] = info.mDefaultCurve; }
 
 		if (info.mEnumValues.Size() > 0)
 		{

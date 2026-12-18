@@ -123,6 +123,7 @@ namespace Dia::ValueSchema
 			if (s == "map")		{ out = ValueType::Map; return true; }
 			if (s == "enum[]")	{ out = ValueType::EnumList; return true; }
 			if (s == "ref[2][]")	{ out = ValueType::RefPairList; return true; }
+			if (s == "curve")	{ out = ValueType::Curve; return true; }
 			return false;
 		}
 
@@ -295,7 +296,7 @@ namespace Dia::ValueSchema
 				const char* vt = nullptr;
 				if (!RequireString(r, ctx, e, "valueType", vt)) { return false; }
 				ValueType t;
-				if (!ParseType(vt, t) || t == ValueType::Ref || t == ValueType::RefList || t == ValueType::RefPairList || t == ValueType::EnumList || t == ValueType::Map)
+				if (!ParseType(vt, t) || t == ValueType::Ref || t == ValueType::RefList || t == ValueType::RefPairList || t == ValueType::EnumList || t == ValueType::Map || t == ValueType::Curve)
 				{
 					return Fail(r, ctx, "field 'valueType' must be one of float, int, bool, string, enum");
 				}
@@ -318,6 +319,63 @@ namespace Dia::ValueSchema
 			{
 				return Fail(r, ctx, "enum and enum[] types require a 'values' array (or 'valuesFrom' on enum)");
 			}
+			return true;
+		}
+
+		// Curve `default` object: shape id plus the members that shape allows, each range-checked; `invert` is optional bool.
+		// Returns false with a reason naming the offending member. DiaAttribute has its own strict parser; the shared
+		// conformance fixtures keep the two in sync.
+		bool ValidateCurveObject(const Json::Value& d, std::string& why)
+		{
+			if (!d.isObject()) { why = "field 'default' must be an object with a 'shape' on a curve entry"; return false; }
+			if (!d.isMember("shape") || !d["shape"].isString()) { why = "curve default needs a string 'shape'"; return false; }
+			const std::string shape = d["shape"].asString();
+			struct Member { const char* mName; double mLo; double mHi; bool mLoExclusive; };
+			Member members[2] = {};
+			int count = 0;
+			if (shape == "linear" || shape == "sine") {}
+			else if (shape == "quadratic")		{ members[count++] = { "exponent", 0.0, 16.0, true }; }
+			else if (shape == "exponential")	{ members[count++] = { "k", -20.0, 20.0, false }; }
+			else if (shape == "logistic")		{ members[count++] = { "steepness", 0.0, 100.0, false }; }
+			else if (shape == "step")			{ members[count++] = { "threshold", 0.0, 1.0, false }; }
+			else if (shape == "bell")			{ members[count++] = { "centre", 0.0, 1.0, false }; members[count++] = { "width", 0.001, 1.0, false }; }
+			else { why = "curve default has unknown shape '" + shape + "'"; return false; }
+
+			for (const std::string& n : d.getMemberNames())
+			{
+				if (n == "shape" || n == "invert") { continue; }
+				bool allowed = false;
+				for (int i = 0; i < count; ++i) { allowed = allowed || n == members[i].mName; }
+				if (!allowed) { why = "curve member '" + n + "' is not valid for shape '" + shape + "'"; return false; }
+			}
+			if (d.isMember("invert") && !d["invert"].isBool()) { why = "curve member 'invert' must be a boolean"; return false; }
+			for (int i = 0; i < count; ++i)
+			{
+				const Member& m = members[i];
+				if (!d.isMember(m.mName)) { continue; }
+				const Json::Value& v = d[m.mName];
+				if (!v.isNumeric() || v.isBool()) { why = std::string("curve member '") + m.mName + "' must be a number"; return false; }
+				const double x = v.asDouble();
+				const bool low = m.mLoExclusive ? x > m.mLo : x >= m.mLo;
+				if (!std::isfinite(x) || !low || x > m.mHi)
+				{
+					why = std::string("curve member '") + m.mName + "' is out of range for shape '" + shape + "'";
+					return false;
+				}
+			}
+			return true;
+		}
+
+		bool ReadCurve(LoadResult& r, const EntryContext& ctx, ValueInfo& info, const Json::Value& e)
+		{
+			for (const char* banned : { "min", "max", "bands", "unit", "valueType" })
+			{
+				if (e.isMember(banned)) { return Fail(r, ctx, (std::string("field '") + banned + "' is not allowed on a curve entry").c_str()); }
+			}
+			if (!e.isMember("default")) { return Fail(r, ctx, "a curve entry requires a 'default' object (field 'default')"); }
+			std::string why;
+			if (!ValidateCurveObject(e["default"], why)) { return Fail(r, ctx, why.c_str()); }
+			info.mDefaultCurve = e["default"];
 			return true;
 		}
 
@@ -545,6 +603,7 @@ namespace Dia::ValueSchema
 			if (!ReadOpenBlock(r, ctx, warned, e, "ui", kUiKeys, info.mUi)) { return false; }
 			if (!ReadOpenBlock(r, ctx, warned, e, "history", kHistoryKeys, info.mHistory)) { return false; }
 
+			if (info.mType == ValueType::Curve && !ReadCurve(r, ctx, info, e)) { return false; }
 			if (!ReadBands(r, ctx, info, e)) { return false; }
 			if (!ReadStringList(r, ctx, info.mAffects, e, "affects")) { return false; }
 			if (!ReadStringList(r, ctx, info.mRelated, e, "related")) { return false; }
