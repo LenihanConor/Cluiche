@@ -126,7 +126,8 @@ uint8_t ParamCommandHelper::SourceOf(uint32_t index) const
 
 void ParamCommandHelper::MarkKey(const char* key, uint8_t source)
 {
-    const int32_t index = FindIndex(key);
+    const Dia::Attribute::CurveEntry* curve = mFile.Schema().FindCurve(Dia::Core::StringCRC(key));
+    const int32_t index = curve != nullptr ? static_cast<int32_t>(curve->firstIndex) : FindIndex(key);
     if (index < 0) { return; }
     if (mSources.size() < mFile.Schema().GetAttributeCount()) { mSources.resize(mFile.Schema().GetAttributeCount(), kSourceDefault); }
     mSources[static_cast<uint32_t>(index)] = source;
@@ -153,7 +154,7 @@ bool ParamCommandHelper::NotePackApplied(const char* packId, const Json::Value& 
     {
         if (name == "format" || name == "version" || name == "basedOn") { continue; }
         const Json::Value& v = pack[name];
-        if (v.isObject())
+        if (v.isObject() && mFile.Schema().FindCurve(Dia::Core::StringCRC(name.c_str())) == nullptr)
         {
             const Json::Value::Members sub = v.getMemberNames();   // a map: columns are "<key>.<mapKey>"
             for (const std::string& column : sub) { MarkKey((name + "." + column).c_str(), source); }
@@ -192,11 +193,36 @@ const char* KindText(AttributeKind kind)
     case AttributeKind::Int:  return "int";
     case AttributeKind::Bool: return "bool";
     case AttributeKind::Enum: return "enum";
+    case AttributeKind::Curve: return "curve";
     default:                  return "float";
     }
 }
 
 }  // namespace
+
+Json::Value ParamCommandHelper::DescribeCurve(const Dia::Attribute::CurveEntry& curve) const
+{
+    const Dia::Attribute::AttributeSchema& schema = mFile.Schema();
+    Dia::Maths::ResponseCurve current;
+    mFile.GetCurve(curve.key, current);
+    const Dia::Attribute::AttributeDefinition& shapeDef = schema.GetAttributeByIndex(curve.firstIndex);
+    const Dia::Attribute::AttributeDefinition& pDef = schema.GetAttributeByIndex(curve.firstIndex + 1);
+    const Dia::Attribute::AttributeDefinition& wDef = schema.GetAttributeByIndex(curve.firstIndex + 2);
+    const Dia::Attribute::AttributeDefinition& invDef = schema.GetAttributeByIndex(curve.firstIndex + 3);
+    const Dia::Maths::ResponseCurve def = Dia::Maths::ResponseCurve::FromParts(
+        static_cast<Dia::Maths::CurveShape>(static_cast<int>(shapeDef.default_value + 0.5f)), pDef.default_value, wDef.default_value,
+        invDef.default_value != 0.0f);
+    Json::Value r(Json::objectValue);
+    r["key"] = curve.fullKey.AsCStr();
+    r["value"] = Dia::Attribute::ParameterFile::CurveToJson(current);
+    r["default"] = Dia::Attribute::ParameterFile::CurveToJson(def);
+    r["kind"] = "curve";
+    const uint8_t source = SourceOf(curve.firstIndex);
+    if (source == kSourceDefault) { r["source"] = "default"; }
+    else if (source == kSourceSet) { r["source"] = "set"; }
+    else { r["source"] = std::string("pack:") + mPackIds[source - 1]; }
+    return r;
+}
 
 Json::Value ParamCommandHelper::Describe(uint32_t index) const
 {
@@ -220,8 +246,21 @@ Json::Value ParamCommandHelper::Get(const Json::Value& args) const
 {
     if (!args["key"].isString()) { return Error("missing 'key'", nullptr); }
     const std::string key = args["key"].asString();
+    if (mFile.IsLoaded())
+    {
+        const Dia::Attribute::CurveEntry* curve = mFile.Schema().FindCurve(Dia::Core::StringCRC(key.c_str()));
+        if (curve != nullptr)
+        {
+            Json::Value cr = DescribeCurve(*curve);
+            cr["success"] = true;
+            return cr;
+        }
+    }
     const int32_t index = mFile.IsLoaded() ? FindIndex(key.c_str()) : -1;
-    if (index < 0) { return Error("unknown parameter key", key.c_str()); }
+    if (index < 0 || mFile.Schema().GetAttributeByIndex(static_cast<uint32_t>(index)).curveRole != 0)
+    {
+        return Error("unknown parameter key", key.c_str());
+    }
     Json::Value r = Describe(static_cast<uint32_t>(index));
     r["success"] = true;
     return r;
@@ -241,6 +280,18 @@ Json::Value ParamCommandHelper::List(const Json::Value& args) const
         const uint32_t count = mFile.Schema().GetAttributeCount();
         for (uint32_t i = 0; i < count; ++i)
         {
+            if (mFile.Schema().GetAttributeByIndex(i).curveRole != 0)
+            {
+                // A curve's four columns are listed as one row, at the position of its first column.
+                if (mFile.Schema().GetAttributeByIndex(i).curveRole != 1) { continue; }
+                for (unsigned int c = 0; c < mFile.Schema().GetCurveCount(); ++c)
+                {
+                    const Dia::Attribute::CurveEntry& ce = mFile.Schema().GetCurve(c);
+                    if (ce.firstIndex != i || strncmp(ce.fullKey.AsCStr(), prefix.c_str(), prefix.size()) != 0) { continue; }
+                    params.append(DescribeCurve(ce));
+                }
+                continue;
+            }
             const char* key = mFile.Schema().GetAttributeByIndex(i).fullKey.AsCStr();
             if (strncmp(key, prefix.c_str(), prefix.size()) != 0) { continue; }
             params.append(Describe(i));
@@ -280,6 +331,39 @@ Json::Value ParamCommandHelper::SetAction(const Json::Value& args)
     const std::string key = args["key"].asString();
     if (!args.isMember("value")) { return Error("missing 'value'", key.c_str()); }
     if (!mEnqueue) { return Error("no mutation queue wired, cannot set", key.c_str()); }
+    if (mFile.IsLoaded())
+    {
+        const Dia::Core::StringCRC crc(key.c_str());
+        const Dia::Attribute::CurveEntry* curve = mFile.Schema().FindCurve(crc);
+        const int32_t columnIndex = curve == nullptr ? FindIndex(key.c_str()) : -1;
+        const bool isColumn = columnIndex >= 0 && mFile.Schema().GetAttributeByIndex(static_cast<uint32_t>(columnIndex)).curveRole != 0;
+        if (curve != nullptr || isColumn)
+        {
+            // Curves are set whole by their curve key; CheckSet gives the verdict (a column key is refused with a hint).
+            Dia::Attribute::ParamError cerr2;
+            if (!mFile.CheckSet(crc, args["value"], cerr2))
+            {
+                char buf[256];
+                snprintf(buf, sizeof(buf), "value refused (%s)", cerr2.reason.AsCStr());
+                return Error(buf, key.c_str());
+            }
+            if (curve == nullptr) { return Error("set the curve key, not a curve column", key.c_str()); }
+            ParamMutation cm;
+            cm.kind = ParamMutation::Kind::kSet;
+            snprintf(cm.key, sizeof(cm.key), "%s", key.c_str());
+            cm.value = args["value"];
+            if (!mEnqueue(cm)) { return Error("mutation queue full, try again after the next step", key.c_str()); }
+            Json::Value cr(Json::objectValue);
+            cr["success"] = true;
+            cr["queued"] = true;
+            cr["key"] = key;
+            cr["value"] = cm.value;
+            const ParamDayInfo cday = mDayProvider ? mDayProvider() : ParamDayInfo();
+            cr["effectiveDay"] = cday.effectiveDay;
+            if (cday.deferLag > 0) { cr["visibleDay"] = cday.effectiveDay + cday.deferLag; }
+            return cr;
+        }
+    }
     const int32_t found = mFile.IsLoaded() ? FindIndex(key.c_str()) : -1;
     if (found < 0) { return Error("unknown parameter key", key.c_str()); }
     const uint32_t index = static_cast<uint32_t>(found);
@@ -410,11 +494,12 @@ Json::Value ParamCommandHelper::SaveDefaultsAction()
 
     // Split each attribute's full key into sidecar entry key + optional map key, and collect the changed ones.
     const Dia::Attribute::AttributeSchema& schema = mFile.Schema();
-    struct Change { std::string key; std::string entry; std::string mapKey; bool isMap = false; AttributeKind kind; double number; std::string text; };
+    struct Change { std::string key; std::string entry; std::string mapKey; bool isMap = false; AttributeKind kind; double number; std::string text; Json::Value curve; };
     std::vector<Change> changes;
     for (uint32_t i = 0; i < schema.GetAttributeCount(); ++i)
     {
         const Dia::Attribute::AttributeDefinition& def = schema.GetAttributeByIndex(i);
+        if (def.curveRole != 0) { continue; }   // curves are handled whole, after the plain attributes
         const float base = mFile.Values().GetBaseValueByIndex(i);
         if (base == def.default_value) { continue; }
         Change c;
@@ -448,6 +533,32 @@ Json::Value ParamCommandHelper::SaveDefaultsAction()
         changes.push_back(c);
     }
 
+    for (unsigned int ci = 0; ci < schema.GetCurveCount(); ++ci)
+    {
+        const Dia::Attribute::CurveEntry& ce = schema.GetCurve(ci);
+        bool differs = false;
+        for (uint32_t k = 0; k < 4; ++k)
+        {
+            differs = differs || mFile.Values().GetBaseValueByIndex(ce.firstIndex + k) != schema.GetAttributeByIndex(ce.firstIndex + k).default_value;
+        }
+        if (!differs) { continue; }
+        Change c;
+        c.key = ce.fullKey.AsCStr();
+        c.kind = AttributeKind::Curve;
+        c.number = 0.0;
+        bool found = false;
+        for (unsigned int e = 0; e < sidecar.mEntries.Size() && !found; ++e)
+        {
+            const Dia::ValueSchema::ValueInfo& info = sidecar.mEntries[e];
+            if (info.mType != Dia::ValueSchema::ValueType::Map && c.key == info.mKey.AsCStr()) { c.entry = c.key; found = true; }
+        }
+        if (!found) { return Error("parameter has no sidecar entry", c.key.c_str()); }
+        Dia::Maths::ResponseCurve current;
+        mFile.GetCurve(ce.key, current);
+        c.curve = Dia::Attribute::ParameterFile::CurveToJson(current);
+        changes.push_back(c);
+    }
+
     Json::Value r(Json::objectValue);
     Json::Value changed(Json::arrayValue);
     for (const Change& c : changes) { changed.append(c.key); }
@@ -468,6 +579,7 @@ Json::Value ParamCommandHelper::SaveDefaultsAction()
         case AttributeKind::Int:  v.mKind = Dia::ValueSchema::DefaultKind::Int; break;
         case AttributeKind::Bool: v.mKind = Dia::ValueSchema::DefaultKind::Bool; break;
         case AttributeKind::Enum: v.mKind = Dia::ValueSchema::DefaultKind::String; v.mString = c.text.c_str(); break;
+        case AttributeKind::Curve: v.mKind = Dia::ValueSchema::DefaultKind::Curve; v.mCurve = &c.curve; break;
         default:                  v.mKind = Dia::ValueSchema::DefaultKind::Float32; break;
         }
     }

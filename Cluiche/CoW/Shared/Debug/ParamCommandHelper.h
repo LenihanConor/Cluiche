@@ -143,6 +143,7 @@ private:
     Json::Value ReloadAction();
     Json::Value SaveDefaultsAction();
     Json::Value Describe(uint32_t index) const;
+    Json::Value DescribeCurve(const Dia::Attribute::CurveEntry& curve) const;
     int32_t FindIndex(const char* key) const;
     uint8_t SourceOf(uint32_t index) const;
     void MarkKey(const char* key, uint8_t source);
