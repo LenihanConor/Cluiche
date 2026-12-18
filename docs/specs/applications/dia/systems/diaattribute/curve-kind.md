@@ -1,7 +1,7 @@
 # Feature Spec: DiaAttribute Curve Kind
 
 **Parent:** @docs/specs/applications/dia/systems/diaattribute/diaattribute.md
-**Status:** Approved (2026-12-18, user, batch approval U12)
+**Status:** Done (2026-12-18, user, batch approval U12)
 **Design source:** DraoiHexWorldEcology readiness audit decision U2 (@docs/specs/applications/cow/systems/draoihexworldecology/ecology-readiness-audit.md); Parameter Files @docs/specs/applications/dia/systems/diaattribute/parameter-files.md (the machinery this extends). No GDD section: this is engine capability.
 **Depends on:** DiaAttribute Parameter Files (Done: `ParameterFile`, `ParamBinding`, sidecar `kind: parameter` entries); `ResponseCurve` (today `Dia::UtilityAI::ResponseCurve`, `Dia/DiaUtilityAI/ResponseCurve.h`, built), which this feature moves to DiaMaths.
 

@@ -29,8 +29,8 @@ Succ:                          F1 ─► F2 ─► F3 (after Eco F5 + F4)      F
 
 | # | Feature | Spec | Plan | Status | Model | Notes |
 |---|---------|------|------|--------|-------|-------|
-| D1 | DiaAttribute Curve kind (Dia) | @docs/specs/applications/dia/systems/diaattribute/curve-kind.md | @docs/specs/applications/dia/systems/diaattribute/curve-kind.plan.md | Not Started | sonnet | U2. Gates Eco F1 curve rows |
-| D2 | DiaRules counter rules (Dia) | @docs/specs/applications/dia/systems/diarules/counter-rules.md | @docs/specs/applications/dia/systems/diarules/counter-rules.plan.md | Not Started | sonnet | U6. Gates Eco F1 rule loader, Eco F5 evaluation |
+| D1 | DiaAttribute Curve kind (Dia) | @docs/specs/applications/dia/systems/diaattribute/curve-kind.md | @docs/specs/applications/dia/systems/diaattribute/curve-kind.plan.md | Done | sonnet | U2. Built 2026-12-18; Eco F1 curve rows unblocked |
+| D2 | DiaRules counter rules (Dia) | @docs/specs/applications/dia/systems/diarules/counter-rules.md | @docs/specs/applications/dia/systems/diarules/counter-rules.plan.md | Built | sonnet | U6. Code and tests Done 2026-12-18 (tasks 0-12, 14); spec not Done: task 13 (observation) needs a user decision on a `dia.observation` dependency. Eco F1 rule loader and F5 evaluation unblocked |
 | 1 | Data & Flow Graph | ecology-data.md | ecology-data.plan.md | Not Started | sonnet | First tasks: hydro slot extension (A1), WorldAssetKinds (A7) |
 | 2 | Cell State & Initialise | ecology-cell-state.md | ecology-cell-state.plan.md | Not Started | sonnet | Owns `EcologyBand`, `EcologyView`, `kMaxFields` raise (U7) |
 | 3 | Cell Equations | ecology-cell-equations.md | ecology-cell-equations.plan.md | Not Started | sonnet | Steps 5–7 every Season (U5) |
