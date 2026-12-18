@@ -288,6 +288,7 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | Dia | **Crash in `ProcessingUnitTrace.DedicatedThreadTraceZonesAreRecorded`** | 2026-12-16 | Done 2026-12-16: threads exiting without Unregister left dangling TLS rings in Tracer; exit guard unregisters and flushes; regression test added; Dia layer green Debug and Release |
 | draoihexworldhydrology | [spec](specs/) | 2026-12-16 | Marked done by `dia docs spec-done` |
 | draoihexworldweather | [spec](specs/) | 2026-12-16 | Marked done by `dia docs spec-done` |
+| Dia | **CluicheEditor stability: native crashes and connection hang** (raised 2026-12-16, found by EditorAutomation F7 stability runs) | 2026-12-18 | Moved by `dia docs backlog move` |
 
 ---
 
