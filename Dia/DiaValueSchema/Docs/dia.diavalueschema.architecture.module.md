@@ -48,15 +48,16 @@ public_api:
     - DescribeSession
 responsibilities:
   - Sidecar *.schema.json format definition and parsing
-  - ValueInfo registry for storing and querying schema metadata
+  - ValueInfo registry for storing and querying schema metadata including ValueType::Curve
   - ValueSchemaRegistry for managing schema registrations
   - ValueSchemaModule and ValueSchemaService lifecycle integration
   - valueschema.get DiaDebugServer query and snapshot Version() (Feature 3); result also carries the full `ramps` array (Feature 5); Feature 6 adds an exact-key `keys` filter (wins over `prefix`) and `origin` on every entry
   - ClampAndWarn utility for value validation and warning logging
+  - Curve value type (kind: parameter, type: curve) — object default with shape, parameter and width members; validation of shape ids, member ranges and invert bool; DefaultKind::Curve writer support
 non_responsibilities:
   - Validation CLI tooling
   - Tooltip UI and visualization
-  - Ramp/curve animation systems
+  - Response curve animation or evaluation systems
   - Data export and serialization
 ---
 # DiaValueSchema

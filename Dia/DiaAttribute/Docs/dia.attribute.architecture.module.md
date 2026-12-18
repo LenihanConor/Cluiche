@@ -66,14 +66,23 @@ responsibilities:
   - ParamBinding<T> — template to bind C++ struct members to parameter file entries by name once per step;
     Resolve reports unbound parameters and entries with no binding; Snapshot copies resolved values (modifiers
     included) by index with zero allocations; template specializations for float, int32_t, bool; BindEnum and
-    BindMap for enum ordinals and multi-value maps; max 256 bindings per instance
+    BindMap for enum ordinals and multi-value maps; BindCurve for Dia::Maths::ResponseCurve members; max 256 bindings per instance
   - AttributeSchema::FromValueSchema — builds a schema from a DiaValueSchema sidecar (kind: parameter entries);
-    expands map entries to one definition per key from an IMapKeySource; resolves constraints to indices;
+    expands map entries to one definition per key from an IMapKeySource; expands curve entries to four storage
+    columns (shape enum, param float, width float, invert bool); resolves constraints to indices;
     checks defaults and constraints on the sidecar; reports all failures by key
   - AttributeSchema::CheckConstraints — validates numeric-field constraints (a op b, op ∈ {<,<=,>,>=,==,!=});
     names both keys on violation; used by FromValueSchema, ParameterFile strict load/Set, and ApplyPack (atomic)
   - AttributeSchema additions — GetBandSchemaVersion() returning the optional sidecar field bandSchemaVersion
-    (default 1); AttributeKind enum (Float, Int, Bool, Enum) in kind-aware modifiers and ParameterFile snapshot
+    (default 1); AttributeKind enum (Float, Int, Bool, Enum, Curve) in kind-aware modifiers and ParameterFile snapshot;
+    GetCurveCount/GetCurve/FindCurve for curve entry metadata; AttributeDefinition::curveRole for column classification
+  - Curve entries — a sidecar entry type:curve with four storage columns (key.shape, key.p, key.w, key.invert) in Enum/Float/Float/Bool;
+    one curve entry = one column shape (linear, quadratic, exponential, logistic, sine, step, bell), one param float, one width float,
+    one invert bool; validated as a whole unit per sidecar default; Set/ApplyPack/CheckSet by curve key with whole-object replace;
+    curve ToJson with shape-specific member names, Diff returns whole object when any column differs from default
+  - Curve defaults in SchemaHash — curve entry contributes its key, a curve tag byte and the canonical default to the hash
+  - ParamBinding::BindCurve — snapshots four resolved values (modifiers included) into a Dia::Maths::ResponseCurve member via
+    FromParts with zero allocations and no by-key lookup; Resolve reports an unbound curve entry once by curve key
   - IMapKeySource / MapKeys — registry interface for resolving parameter map entries (keyRef) to numeric IDs
     and string names; null source allowed when there are no maps
 
@@ -110,6 +119,7 @@ public_api:
     - Dia/DiaAttribute/ParamBinding.h
     - Dia/DiaAttribute/IMapKeySource.h
     - Dia/DiaAttribute/AssetEnvelope.h
+    - Dia/DiaAttribute/CurveShapeTable.h
   namespaces:
     - Dia::Attribute
   entry_points:
@@ -127,6 +137,16 @@ public_api:
     - EnvelopeLoads
     - WriteEnvelope
     - SerialiseStable
+    - CurveEntry
+    - AttributeKind::Curve
+    - AttributeDefinition::curveRole
+    - AttributeSchema::GetCurveCount
+    - AttributeSchema::GetCurve
+    - AttributeSchema::FindCurve
+    - ParameterFile::CheckSet
+    - ParameterFile::GetCurve
+    - ParameterFile::CurveToJson
+    - ParamBinding<T>::BindCurve
 
 dependencies:
   required:
@@ -143,6 +163,7 @@ dependencies:
     - dia.streams
     - dia.graphics
     - dia.application
+    - dia.utilityai
 ---
 
 ## Removed API (Feature 8, 2026-11-18)
