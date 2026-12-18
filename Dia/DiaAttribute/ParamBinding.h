@@ -13,6 +13,7 @@
 //   b.BindEnum(StringCRC("sea.mode"), &TerrainRules::mode);           // enum ordinal
 //   b.BindMap(StringCRC("biome.wetness"), &TerrainRules::wetness);    // float[N] / int32_t[N] / bool[N] / E[N]
 //   b.BindMap(StringCRC("biome.base"), &Rules::base, biomeCount);      // float[N] capacity, first biomeCount bound (run-time count)
+//   b.BindCurve(StringCRC("fit.water"), &Rules::waterCurve);          // ResponseCurve from the four curve columns
 //   BindingReport report;  b.Resolve(schema, report);                 // keys -> indices, once per schema
 //   b.Snapshot(attributeSet, rules);                                  // no allocation, no hash lookup
 //
@@ -46,6 +47,8 @@
 
 #include <DiaAttribute/AttributeSchema.h>
 #include <DiaAttribute/AttributeSet.h>
+#include <DiaAttribute/CurveShapeTable.h>
+#include <DiaMaths/Core/ResponseCurve.h>
 
 namespace Dia::Attribute {
 
@@ -103,6 +106,11 @@ namespace Dia::Attribute {
             Add(key, Kind::Enum, OffsetOf(m), 1, static_cast<uint8_t>(sizeof(E)));
         }
 
+        // A curve entry `<key>` (four columns `.shape .p .w .invert`) into a ResponseCurve member, built with
+        // ResponseCurve::FromParts from the four RESOLVED values. Resolve maps the key to its columns once; an unbound
+        // curve entry is reported once by its curve key; a non-curve key is a kind mismatch.
+        void BindCurve(Dia::Core::StringCRC key, Dia::Maths::ResponseCurve T::* m) { Add(key, Kind::Curve, OffsetOf(m), 1, 0); }
+
         // ---- maps: one array element per map key, key-source order -----------------------------------------
         template<size_t N> void BindMap(Dia::Core::StringCRC key, float   (T::* arr)[N]) { Add(key, Kind::FloatMap, OffsetOf(arr), N, 0); }
         template<size_t N> void BindMap(Dia::Core::StringCRC key, int32_t (T::* arr)[N]) { Add(key, Kind::IntMap,   OffsetOf(arr), N, 0); }
@@ -141,6 +149,25 @@ namespace Dia::Attribute {
                 e.resolved = false;
                 e.index = 0;
 
+                if (e.kind == Kind::Curve)
+                {
+                    const CurveEntry* curve = schema.FindCurve(e.key);
+                    if (curve != nullptr)
+                    {
+                        covered[curve->firstIndex] = 1;
+                        e.index = curve->firstIndex;
+                        e.resolved = true;
+                        continue;
+                    }
+                }
+                else if (const CurveEntry* curveKey = schema.FindCurve(e.key))
+                {
+                    // A scalar binding onto a curve key.
+                    covered[curveKey->firstIndex] = 1;
+                    Push(report.kindMismatches, report.droppedKindMismatches, e.key.AsChar());
+                    continue;
+                }
+
                 if (!IsMap(e.kind))
                 {
                     bool found = false;
@@ -152,7 +179,7 @@ namespace Dia::Attribute {
                             e.resolved = true;
                             covered[i] = 1;
                             found = true;
-                            if (schema.GetAttributeByIndex(i).kind != ExpectedAttributeKind(e.kind))
+                            if (e.kind == Kind::Curve || schema.GetAttributeByIndex(i).kind != ExpectedAttributeKind(e.kind))
                             {
                                 e.resolved = false;
                                 Push(report.kindMismatches, report.droppedKindMismatches, e.key.AsChar());
@@ -195,8 +222,25 @@ namespace Dia::Attribute {
 
             for (uint32_t i = 0; i < n; ++i)
             {
-                if (covered[i] == 0)
-                    Push(report.unboundParameters, report.droppedUnbound, schema.GetAttributeByIndex(i).fullKey.AsCStr());
+                if (covered[i] != 0) continue;
+                const AttributeDefinition& def = schema.GetAttributeByIndex(i);
+                if (def.curveRole != 0)
+                {
+                    // A curve entry is reported once, by its curve key, at its first column.
+                    if (def.curveRole == kCurveRoleShape)
+                    {
+                        for (uint32_t c = 0; c < schema.GetCurveCount(); ++c)
+                        {
+                            if (schema.GetCurve(c).firstIndex == i)
+                            {
+                                Push(report.unboundParameters, report.droppedUnbound, schema.GetCurve(c).fullKey.AsCStr());
+                                break;
+                            }
+                        }
+                    }
+                    continue;
+                }
+                Push(report.unboundParameters, report.droppedUnbound, schema.GetAttributeByIndex(i).fullKey.AsCStr());
             }
             return report.IsClean();
         }
@@ -210,6 +254,16 @@ namespace Dia::Attribute {
                 const Entry& e = mEntries[b];
                 if (!e.resolved) continue;
                 char* const dst = base + e.offset;
+                if (e.kind == Kind::Curve)
+                {
+                    int32_t shape = ToInt(values.GetValueByIndex(e.index));
+                    shape = shape < 0 ? 0 : (shape > static_cast<int32_t>(Dia::Maths::CurveShape::kBell) ? static_cast<int32_t>(Dia::Maths::CurveShape::kBell) : shape);
+                    const Dia::Maths::ResponseCurve c = Dia::Maths::ResponseCurve::FromParts(
+                        static_cast<Dia::Maths::CurveShape>(shape), values.GetValueByIndex(e.index + 1),
+                        values.GetValueByIndex(e.index + 2), values.GetValueByIndex(e.index + 3) != 0.0f);
+                    *reinterpret_cast<Dia::Maths::ResponseCurve*>(dst) = c;
+                    continue;
+                }
                 for (uint32_t k = 0; k < e.count; ++k)
                 {
                     const float v = values.GetValueByIndex(e.index + k);
@@ -227,7 +281,8 @@ namespace Dia::Attribute {
         uint32_t BindingCount() const { return mEntries.Size(); }
 
     private:
-        enum class Kind : uint8_t { Float, Int, Bool, Enum, IntFromFloat, FloatMap, IntMap, BoolMap, EnumMap };
+        // Curve sits before FloatMap: IsMap(k) is k >= FloatMap and a curve is not a map.
+        enum class Kind : uint8_t { Float, Int, Bool, Enum, IntFromFloat, Curve, FloatMap, IntMap, BoolMap, EnumMap };
 
         struct Entry
         {
@@ -253,6 +308,7 @@ namespace Dia::Attribute {
             switch (k)
             {
             case Kind::Float: case Kind::IntFromFloat: case Kind::FloatMap: return AttributeKind::Float;
+            case Kind::Curve:                                               return AttributeKind::Curve;
             case Kind::Int:   case Kind::IntMap:                            return AttributeKind::Int;
             case Kind::Bool:  case Kind::BoolMap:                           return AttributeKind::Bool;
             default:                                                        return AttributeKind::Enum;
