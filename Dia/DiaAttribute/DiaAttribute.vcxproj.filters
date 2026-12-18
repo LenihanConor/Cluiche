@@ -25,6 +25,7 @@
     <ClInclude Include="Testing\EnvelopeTestHelpers.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="CurveShapeTable.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AttributeSchema.cpp" />

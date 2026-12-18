@@ -2991,5 +2991,17 @@
     <ClCompile Include="DiaCondition\TestConditionLeafTrace.cpp">
       <Filter>DiaCondition</Filter>
     </ClCompile>
+    <ClCompile Include="DiaMaths\TestResponseCurveBell.cpp">
+      <Filter>DiaMaths</Filter>
+    </ClCompile>
+    <ClCompile Include="DiaValueSchema\TestValueSchemaCurve.cpp">
+      <Filter>DiaValueSchema</Filter>
+    </ClCompile>
+    <ClCompile Include="DiaAttribute\TestDiaAttributeCurveKind.cpp">
+      <Filter>DiaAttribute</Filter>
+    </ClCompile>
+    <ClCompile Include="DiaAttribute\TestDiaAttributeCurveBinding.cpp">
+      <Filter>DiaAttribute</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

@@ -86,6 +86,7 @@
     <ClInclude Include="Testing\AttributeTestHelpers.h" />
     <ClInclude Include="AssetEnvelope.h" />
     <ClInclude Include="Testing\EnvelopeTestHelpers.h" />
+    <ClInclude Include="CurveShapeTable.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AttributeSchema.cpp" />
