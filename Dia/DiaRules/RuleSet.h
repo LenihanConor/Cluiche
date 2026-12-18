@@ -2,6 +2,7 @@
 
 #include <DiaRules/RuleActionRegistry.h>
 #include <DiaRules/RuleDef.h>
+#include <DiaRules/RuleBatch.h>
 #include <DiaCondition/IConditionContext.h>
 #include <DiaCore/Containers/Arrays/DynamicArrayC.h>
 #include <DiaCore/Json/external/json/json.h>
@@ -80,6 +81,15 @@ namespace Dia
 
             // ruleCount * instanceCount.
             uint32_t StateSize(uint32_t instanceCount) const;
+
+            // Evaluate every rule over a range of instances, keeping per-(rule, instance) counters in
+            // caller-owned state. Triggers are appended to outTriggers (up to triggerCapacity); a trigger
+            // that does not fit is counted in triggerOverflow and not fired. registry may be null.
+            // Does not touch GetLastFireReport.
+            BatchResult EvaluateBatch(Dia::Condition::IConditionContext& context, IInstanceCursor& cursor,
+                                      const BatchState& state, const BatchOptions& options,
+                                      RuleTrigger* outTriggers, uint32_t triggerCapacity,
+                                      const RuleActionRegistry* registry, void* actionContext) const;
 
 #ifdef DIA_DEBUG
             // -----------------------------------------------------------------------

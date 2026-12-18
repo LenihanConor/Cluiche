@@ -335,6 +335,115 @@ namespace Dia
         }
 
         // -----------------------------------------------------------------------
+        // EvaluateBatch
+        // -----------------------------------------------------------------------
+        BatchResult RuleSet::EvaluateBatch(Dia::Condition::IConditionContext& context, IInstanceCursor& cursor,
+                                           const BatchState& state, const BatchOptions& options,
+                                           RuleTrigger* outTriggers, uint32_t triggerCapacity,
+                                           const RuleActionRegistry* registry, void* actionContext) const
+        {
+            BatchResult result;
+            if (!mImpl) return result;
+
+            const uint32_t ruleCount = static_cast<uint32_t>(mImpl->rules.size());
+            const uint32_t instanceCount = state.instanceCount;
+            const uint32_t end = (options.endInstance == 0 || options.endInstance > instanceCount)
+                                     ? instanceCount : options.endInstance;
+
+            for (uint32_t instance = options.firstInstance; instance < end; ++instance)
+            {
+                if (options.instanceMask && options.instanceMask[instance] == 0)
+                    continue;
+
+                cursor.SetInstance(instance);
+
+                for (uint32_t ruleIndex = 0; ruleIndex < ruleCount; ++ruleIndex)
+                {
+                    if (options.ruleMask && options.ruleMask[ruleIndex] == 0)
+                        continue;
+
+                    const RuleDef& rule = mImpl->rules[ruleIndex];
+                    const bool pass = rule.guard.Evaluate(context);
+                    ++result.evaluated;
+
+                    float* slot = nullptr;
+                    float c = 0.f;
+                    if (rule.hasCounter)
+                    {
+                        slot = &state.counters[ruleIndex * instanceCount + instance];
+                        c = *slot;
+                        if (!std::isfinite(c) || c < 0.f)
+                            c = 0.f;
+                    }
+
+                    if (!pass)
+                    {
+                        ++result.failed;
+                        if (slot)
+                        {
+                            c -= rule.counter.decay;
+                            *slot = c > 0.f ? c : 0.f;
+                        }
+                        if (registry)
+                        {
+                            for (unsigned int i = 0; i < rule.onFail.Size(); ++i)
+                            {
+                                RuleActionFn fn = registry->Find(rule.onFail[i]);
+                                if (fn != nullptr)
+                                    fn(actionContext);
+                            }
+                        }
+                        continue;
+                    }
+
+                    ++result.passed;
+
+                    if (slot)
+                    {
+                        float scale = options.incrementScale;
+                        if (options.instanceScaleRuleMask && options.instanceScaleRuleMask[ruleIndex] != 0
+                            && options.instanceIncrementScale)
+                            scale *= options.instanceIncrementScale[instance];
+                        c += rule.counter.increment * scale;
+                        if (c < rule.counter.threshold)
+                        {
+                            *slot = c;
+                            continue;
+                        }
+                    }
+
+                    // Trigger (stateless rules always; counter rules at threshold).
+                    if (result.triggered >= triggerCapacity || !outTriggers)
+                    {
+                        ++result.triggerOverflow;
+                        if (slot)
+                            *slot = rule.counter.threshold;
+                        continue;
+                    }
+
+                    outTriggers[result.triggered].instance = instance;
+                    outTriggers[result.triggered].ruleIndex = ruleIndex;
+                    ++result.triggered;
+
+                    if (registry)
+                    {
+                        for (unsigned int i = 0; i < rule.actions.Size(); ++i)
+                        {
+                            RuleActionFn fn = registry->Find(rule.actions[i]);
+                            if (fn != nullptr)
+                                fn(actionContext);
+                        }
+                    }
+
+                    if (slot)
+                        *slot = rule.counter.holdOnTrigger ? rule.counter.threshold : 0.f;
+                }
+            }
+
+            return result;
+        }
+
+        // -----------------------------------------------------------------------
         // GetRuleCount
         // -----------------------------------------------------------------------
         int RuleSet::GetRuleCount() const
