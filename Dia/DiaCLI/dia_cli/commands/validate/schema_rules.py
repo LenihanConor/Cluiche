@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import math
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from dia_cli.commands.validate.schema_cmd import Finding
 
@@ -145,31 +145,40 @@ CURVE_SHAPES = {
 }
 
 
-def _check_curve_object(d: object) -> None:
-    bad = "schema.bad-curve"
+def curve_object_fault(d: object, noun: str = "curve default") -> Optional[Tuple[str, str]]:
+    """First fault of a curve object as ("type" | "range", message), or None. Shared by schema defaults and data values."""
     if not isinstance(d, dict):
-        raise _Stop(bad, "field 'default' must be an object with a 'shape' on a curve entry")
+        return "type", f"{noun} must be an object with a 'shape'"
     if not isinstance(d.get("shape"), str):
-        raise _Stop(bad, "curve default needs a string 'shape'")
+        return "type", f"{noun} needs a string 'shape'"
     shape = d["shape"]
     if shape not in CURVE_SHAPES:
-        raise _Stop(bad, f"curve default has unknown shape '{shape}'")
+        return "type", f"{noun} has unknown shape '{shape}'"
     members = CURVE_SHAPES[shape]
     names = [m[0] for m in members]
     for n in d:
         if n not in ("shape", "invert") and n not in names:
-            raise _Stop(bad, f"curve member '{n}' is not valid for shape '{shape}'")
+            return "type", f"curve member '{n}' is not valid for shape '{shape}'"
     if "invert" in d and not isinstance(d["invert"], bool):
-        raise _Stop(bad, "curve member 'invert' must be a boolean")
+        return "type", "curve member 'invert' must be a boolean"
     for name, lo, hi, lo_excl in members:
         if name not in d:
             continue
         v = d[name]
         if not _is_number(v):
-            raise _Stop(bad, f"curve member '{name}' must be a number")
+            return "type", f"curve member '{name}' must be a number"
         low_ok = v > lo if lo_excl else v >= lo
         if not _is_finite_number(v) or not low_ok or v > hi:
-            raise _Stop(bad, f"curve member '{name}' is out of range for shape '{shape}'")
+            return "range", f"curve member '{name}' is out of range for shape '{shape}'"
+    return None
+
+
+def _check_curve_object(d: object) -> None:
+    if not isinstance(d, dict):
+        raise _Stop("schema.bad-curve", "field 'default' must be an object with a 'shape' on a curve entry")
+    fault = curve_object_fault(d)
+    if fault:
+        raise _Stop("schema.bad-curve", fault[1])
 
 
 def _check_curve(e: dict) -> None:

@@ -11,6 +11,7 @@ import math
 from typing import Dict, Iterable, List, Mapping, Optional, Set, Tuple
 
 from dia_cli.commands.validate.schema_cmd import Finding
+from dia_cli.commands.validate.schema_rules import curve_object_fault
 from dia_cli.commands.validate.schema_suggest import format_suggestion, suggest
 
 ENVELOPE_KEYS = ("format", "version")
@@ -311,7 +312,9 @@ class _Walker:
             key = f"{key_prefix}{name}"
             path = f"{path_prefix}{name}"
             entry = self.entries.get(key)
-            if isinstance(val, dict) and (entry is None or entry["type"] != "map"):
+            if isinstance(val, dict) and entry is not None and entry["type"] == "curve":
+                self.check_curve(key, path, record, val)
+            elif isinstance(val, dict) and (entry is None or entry["type"] != "map"):
                 if entry is not None:
                     self._add("data.wrong-type", key, path, record,
                               f"'{key}' must be {entry['type']}, found an object")
@@ -383,6 +386,15 @@ class _Walker:
                     else:
                         seen[v] = i
 
+    def check_curve(self, key: str, path: str, record: Optional[str], val: object) -> bool:
+        """A curve value is an object passing the same checks as a curve default; a bad range is out-of-range."""
+        fault = curve_object_fault(val, f"'{key}' curve value")
+        if fault is None:
+            return True
+        self._add("data.out-of-range" if fault[0] == "range" else "data.wrong-type", key, path, record,
+                  f"'{key}': {fault[1]}")
+        return False
+
     def check_map(self, key: str, path: str, record: Optional[str], val: dict, entry: dict) -> None:
         key_enum = entry.get("keyEnum")
         if isinstance(key_enum, str):
@@ -416,6 +428,9 @@ class _Walker:
         t = entry["type"]
         if t == "map":
             self._add("data.wrong-type", key, path, record, f"'{key}' must be map (an object), found {val}")
+            return
+        if t == "curve":
+            self.check_curve(key, path, record, val)   # non-object (a dict never reaches leaf for a curve)
             return
         if not self.check_value(key, path, record, val, entry, f"'{key}'"):
             return

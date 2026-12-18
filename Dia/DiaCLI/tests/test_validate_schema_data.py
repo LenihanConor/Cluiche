@@ -341,3 +341,42 @@ def test_parameter_file_to_json_diff_fixture_is_a_clean_pack():
     ctx = DataContext.from_files([(fl["name"], fl["content"], fl["pack"]) for fl in case["files"]])
     findings = validate_data_document(content, packs[0]["name"], index, is_pack=True, context=ctx)
     assert [(f.severity, f.rule, f.key) for f in findings] == []
+
+
+# ---- curve parameter values (curve-kind task 11 follow-up) ---------------------------------------------------
+
+def _curve_index():
+    return build_schema_index([_sch(
+        _e("fit.water", "curve", default={"shape": "bell"}),
+        _e("other", min=0, max=10, default=1))])
+
+
+def _curve_findings(value, is_pack=True):
+    doc = {"format": "f.x", "version": 1, "fit.water": value}
+    out = validate_data_document(doc, "p.json", _curve_index(), is_pack=is_pack)
+    return [(f.rule, f.key, f.path) for f in out], [f.message for f in out]
+
+
+def test_curve_object_value_is_clean():
+    assert _curve_findings({"shape": "logistic", "steepness": 25.5, "invert": False})[0] == []
+    assert _curve_findings({"shape": "linear"})[0] == []
+
+
+def test_curve_value_absent_is_covered_like_a_float():
+    doc = {"format": "f.x", "version": 1, "other": 2}
+    assert validate_data_document(doc, "p.json", _curve_index(), is_pack=True) == []
+
+
+@pytest.mark.parametrize("value, rule, fragment", [
+    (3, "data.wrong-type", "'fit.water' curve value must be an object"),
+    ({"shape": "wobble"}, "data.wrong-type", "unknown shape 'wobble'"),
+    ({"steepness": 3}, "data.wrong-type", "string 'shape'"),
+    ({"shape": "bell", "steepness": 3}, "data.wrong-type", "'steepness' is not valid for shape 'bell'"),
+    ({"shape": "bell", "width": "x"}, "data.wrong-type", "'width' must be a number"),
+    ({"shape": "bell", "invert": 1}, "data.wrong-type", "'invert' must be a boolean"),
+    ({"shape": "bell", "width": 5}, "data.out-of-range", "'width' is out of range for shape 'bell'"),
+])
+def test_bad_curve_value(value, rule, fragment):
+    found, msgs = _curve_findings(value)
+    assert found == [(rule, "fit.water", "fit.water")]
+    assert "'fit.water'" in msgs[0] and fragment in msgs[0]
