@@ -14,6 +14,7 @@
 #include <DiaAttribute/AttributeSchema.h>
 #include <DiaAttribute/AttributeSet.h>
 #include <DiaAttribute/IMapKeySource.h>
+#include <DiaMaths/Core/ResponseCurve.h>
 
 namespace Dia::Attribute
 {
@@ -95,10 +96,21 @@ namespace Dia::Attribute
         // order (jsoncpp sorts keys): schema order is not observable in the result. Unloaded: an empty object.
         // Caveat: jsoncpp's text writer prints -0.0 as "-0", which its reader parses back as +0, so a -0.0 base
         // value survives the in-memory Json::Value but not a text round trip.
+        // A curve is ONE object under its curve key (`shape` first, the shape's member names, `invert` always
+        // present); its four column keys are never emitted. Diff writes the whole object when any of the four
+        // columns differs from its default (bits), else nothing.
         Json::Value ToJson(JsonShape shape) const;
 
-        // FNV-1a 64 over the base values in schema order: each value's IEEE-754 float32 bit pattern as 4
-        // little-endian bytes, -0.0 normalised to +0.0. Modifiers are excluded. Not loaded: the empty-input hash.
+        // The curve under `key` built from its four BASE values (modifiers excluded). False for a missing key or
+        // a key that is not a curve (a column key such as `fit.water.p` is not a curve key).
+        bool GetCurve(Dia::Core::StringCRC key, Dia::Maths::ResponseCurve& out) const;
+
+        // The pack/Set object form of a curve (same shape as ToJson writes). Needs no loaded file.
+        static Json::Value CurveToJson(const Dia::Maths::ResponseCurve& c);
+
+        // FNV-1a 64 over the base values in schema order (a curve's four columns shape, p, w, invert are ordinary
+        // values): each value's IEEE-754 float32 bit pattern as 4 little-endian bytes, -0.0 normalised to +0.0.
+        // Modifiers are excluded. Not loaded: the empty-input hash.
         uint64_t Hash() const;
 
         bool IsLoaded() const { return mLoaded; }

@@ -89,6 +89,10 @@ namespace Dia::Attribute
         //         then per map default, in loader (object) order: str mapKey, f64 number, str string
         //     u32 enumCount, then per enum value in file order: str id   (enum ids AND their order)
         //     u32 bandCount, then per band in loader order: str name, f64 lo, f64 hi
+        //     curve entries (type Curve) only, after the bands: u8 'c' (curve tag), u32 shape ordinal
+        //         (CurveShape order: linear 0 .. bell 6), f64 p, f64 w, u8 invert -- the canonical default
+        //         columns after the shape's defaults are filled in (unused members are +0.0). Other types write
+        //         nothing here, so existing hashes do not move.
         //   then u8 'C', u32 constraintCount, then per constraint in file order: str a, u8 op, str b
         //     (op: Lt 0, Le 1, Gt 2, Ge 3, Eq 4, Ne 5)
         //
@@ -127,7 +131,7 @@ namespace Dia::Attribute
             uint64_t mHash = 14695981039346656037ull;
         };
 
-        uint64_t ComputeSchemaHash(const Dia::ValueSchema::LoadResult& r)
+        uint64_t ComputeSchemaHash(const Dia::ValueSchema::LoadResult& r, const AttributeSchema& schema)
         {
             Fnv64 h;
             for (unsigned int i = 0; i < r.mEntries.Size(); ++i)
@@ -175,6 +179,19 @@ namespace Dia::Attribute
                     h.F64(e.mBands[b].mLo);
                     h.F64(e.mBands[b].mHi);
                 }
+                if (e.mType == ValueType::Curve)
+                {
+                    const CurveEntry* ce = schema.FindCurve(Dia::Core::StringCRC(e.mKey.AsCStr()));
+                    DIA_ASSERT(ce != nullptr, "ComputeSchemaHash: curve entry missing from the built schema");
+                    h.Byte('c');
+                    if (ce != nullptr)
+                    {
+                        h.U32(static_cast<uint32_t>(std::lround(schema.GetAttributeByIndex(ce->firstIndex).default_value)));
+                        h.F64(static_cast<double>(schema.GetAttributeByIndex(ce->firstIndex + 1).default_value));
+                        h.F64(static_cast<double>(schema.GetAttributeByIndex(ce->firstIndex + 2).default_value));
+                        h.Byte(schema.GetAttributeByIndex(ce->firstIndex + 3).default_value != 0.0f ? 1 : 0);
+                    }
+                }
             }
             h.Byte('C');
             h.U32(r.mConstraints.Size());
@@ -200,6 +217,18 @@ namespace Dia::Attribute
                 if (memcmp(&back, &f, sizeof(float)) == 0) return d;
             }
             return static_cast<double>(f);   // exact; 9 digits always suffice, so this is not reached for finite values
+        }
+
+        // The one curve object writer: `shape`, the shape's member names, `invert` (always present).
+        Json::Value CurveObject(int shape, float p, float w, bool invert)
+        {
+            Json::Value o(Json::objectValue);
+            o["shape"] = kCurveShapeIds[shape];
+            const CurveShapeInfo& info = kCurveShapes[shape];
+            if (info.memberCount >= 1) o[info.members[0].name] = FloatToPackDouble(p);
+            if (info.memberCount >= 2) o[info.members[1].name] = FloatToPackDouble(w);
+            o["invert"] = invert;
+            return o;
         }
 
         bool SameBits(float a, float b) { return memcmp(&a, &b, sizeof(float)) == 0; }
@@ -296,7 +325,7 @@ namespace Dia::Attribute
             mMaps.Add(info);
         }
 
-        mSchemaHash = ComputeSchemaHash(r);
+        mSchemaHash = ComputeSchemaHash(r, mSchema);
         mMapKeys = mapKeys;
         SetText(mSidecarName, sidecarName != nullptr ? sidecarName : "");
         mLoaded = true;
@@ -699,6 +728,7 @@ namespace Dia::Attribute
         for (unsigned int i = 0; i < count; ++i)
         {
             const AttributeDefinition& def = mSchema.GetAttributeByIndex(i);
+            if (def.curveRole != 0) continue;   // curve columns are written as one object below
             const float v = mValues.GetBaseValueByIndex(i);
             if (shape == JsonShape::Diff && SameBits(v, def.default_value)) continue;
 
@@ -728,7 +758,44 @@ namespace Dia::Attribute
             else
                 out[def.fullKey.AsCStr()] = jv;
         }
+
+        for (unsigned int k = 0; k < mSchema.GetCurveCount(); ++k)
+        {
+            const CurveEntry& ce = mSchema.GetCurve(k);
+            float v[4];
+            bool changed = false;
+            for (unsigned int j = 0; j < 4; ++j)
+            {
+                v[j] = mValues.GetBaseValueByIndex(ce.firstIndex + j);
+                changed = changed || !SameBits(v[j], mSchema.GetAttributeByIndex(ce.firstIndex + j).default_value);
+            }
+            if (shape == JsonShape::Diff && !changed) continue;
+            int ord = static_cast<int>(std::lround(v[0]));
+            if (ord < 0) ord = 0;
+            if (ord > 6) ord = 6;
+            out[ce.fullKey.AsCStr()] = CurveObject(ord, v[1], v[2], v[3] != 0.0f);
+        }
         return out;
+    }
+
+    bool ParameterFile::GetCurve(Dia::Core::StringCRC key, Dia::Maths::ResponseCurve& out) const
+    {
+        if (!mLoaded) return false;
+        const CurveEntry* ce = mSchema.FindCurve(key);
+        if (ce == nullptr) return false;
+        int ord = static_cast<int>(std::lround(mValues.GetBaseValueByIndex(ce->firstIndex)));
+        if (ord < 0) ord = 0;
+        if (ord > 6) ord = 6;
+        out = Dia::Maths::ResponseCurve::FromParts(static_cast<Dia::Maths::CurveShape>(ord),
+                                                   mValues.GetBaseValueByIndex(ce->firstIndex + 1),
+                                                   mValues.GetBaseValueByIndex(ce->firstIndex + 2),
+                                                   mValues.GetBaseValueByIndex(ce->firstIndex + 3) != 0.0f);
+        return true;
+    }
+
+    Json::Value ParameterFile::CurveToJson(const Dia::Maths::ResponseCurve& c)
+    {
+        return CurveObject(static_cast<int>(c.GetShape()), c.GetParam(), c.GetWidth(), c.GetInvert());
     }
 
     uint64_t ParameterFile::Hash() const

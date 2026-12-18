@@ -16,6 +16,8 @@
 #include <DiaAttribute/ParameterFile.h>
 #include <DiaAttribute/Testing/AttributeTestHelpers.h>
 #include <DiaMaths/Core/ResponseCurve.h>
+#include <DiaSaveGame/LoadContext.h>
+#include <DiaSaveGame/SaveContext.h>
 
 using namespace Dia::Attribute;
 using namespace Dia::Attribute::Testing;
@@ -614,4 +616,234 @@ TEST(DiaAttributeCurveKind, ReloadEqualsFreshLoadPlusPacksSetDiscardedModifierKe
     ExpectCurve(pf, 6.0f, 0.25f, 0.25f, 0.0f);
     EXPECT_EQ(pf.Values().GetModifierCountForAttribute(StringCRC("fit.water.p")), 1u);
     EXPECT_FLOAT_EQ(pf.Values().GetValue(StringCRC("fit.water.p")), 0.375f);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Output side (curve-kind task 11): GetCurve, CurveToJson, ToJson, Hash, SchemaHash, save round trip (AC 14-16)
+// ---------------------------------------------------------------------------------------------------------------
+namespace
+{
+    std::string ThreeSidecar(const char* waterDefault = R"({"shape":"bell"})", const char* label = "l", const char* desc = "d")
+    {
+        std::string curve = SidecarCurve("fit.water", waterDefault);
+        auto rep = [&](const char* from, const char* to)
+        {
+            for (size_t at = curve.find(from); at != std::string::npos; at = curve.find(from, at + strlen(to)))
+                curve.replace(at, strlen(from), to);
+        };
+        rep("\"label\":\"l\"", (std::string("\"label\":\"") + label + "\"").c_str());
+        rep("\"description\":\"d\"", (std::string("\"description\":\"") + desc + "\"").c_str());
+        return MakeSidecarText({ curve, SidecarCurve("fit.heat", R"({"shape":"quadratic","exponent":3.0,"invert":true})"),
+                                 SidecarFloat("other", 0, 10, 1) }, nullptr);
+    }
+
+    const char* kSevenShapes[7] =
+    {
+        R"({"shape":"linear","invert":true})",
+        R"({"shape":"quadratic","exponent":5.5})",
+        R"({"shape":"exponential","k":-7.25})",
+        R"({"shape":"logistic","steepness":33.5})",
+        R"({"shape":"sine"})",
+        R"({"shape":"step","threshold":0.125,"invert":true})",
+        R"({"shape":"bell","centre":0.75,"width":0.0625})",
+    };
+}
+
+TEST(DiaAttributeCurveKind, GetCurveBuildsFromBaseValuesAndRefusesNonCurves)
+{
+    ParameterFile pf; LoadOrFail(pf, ThreeSidecar());
+    Dia::Maths::ResponseCurve c;
+    ASSERT_TRUE(pf.GetCurve(StringCRC("fit.water"), c));
+    EXPECT_EQ(c.GetShape(), Dia::Maths::CurveShape::kBell);
+    EXPECT_FLOAT_EQ(c.GetParam(), 0.5f);
+    EXPECT_FLOAT_EQ(c.GetWidth(), 0.25f);
+    EXPECT_FALSE(c.GetInvert());
+
+    // Modifiers are excluded: a modifier on .p does not change GetCurve.
+    AttributeModifier mod{};
+    mod.modifier_name = StringCRC("boost"); mod.attribute_name = StringCRC("fit.water.p");
+    mod.operation = ModifierOperation::Add; mod.value = 0.25f;
+    ASSERT_TRUE(pf.Values().AddModifier(mod).IsValid());
+    ASSERT_TRUE(pf.GetCurve(StringCRC("fit.water"), c));
+    EXPECT_FLOAT_EQ(c.GetParam(), 0.5f);
+
+    ASSERT_TRUE(pf.GetCurve(StringCRC("fit.heat"), c));
+    EXPECT_EQ(c.GetShape(), Dia::Maths::CurveShape::kQuadratic);
+    EXPECT_TRUE(c.GetInvert());
+
+    EXPECT_FALSE(pf.GetCurve(StringCRC("other"), c));
+    EXPECT_FALSE(pf.GetCurve(StringCRC("nope"), c));
+    EXPECT_FALSE(pf.GetCurve(StringCRC("fit.water.p"), c));
+}
+
+TEST(DiaAttributeCurveKind, CurveToJsonUsesShapeMemberNamesAndAlwaysWritesInvert)
+{
+    using Dia::Maths::ResponseCurve; using Dia::Maths::CurveShape;
+    const Json::Value lin = ParameterFile::CurveToJson(ResponseCurve::FromParts(CurveShape::kLinear, 0, 0, false));
+    EXPECT_EQ(lin, Obj(R"({"shape":"linear","invert":false})"));
+    const Json::Value bell = ParameterFile::CurveToJson(ResponseCurve::FromParts(CurveShape::kBell, 0.25f, 0.125f, true));
+    EXPECT_EQ(bell, Obj(R"({"shape":"bell","centre":0.25,"width":0.125,"invert":true})"));
+    const Json::Value ex = ParameterFile::CurveToJson(ResponseCurve::FromParts(CurveShape::kExponential, -6.5f, 0, false));
+    EXPECT_EQ(ex, Obj(R"({"shape":"exponential","k":-6.5,"invert":false})"));
+    // Usable on an unloaded instance too.
+    ParameterFile unloaded;
+    EXPECT_EQ(unloaded.CurveToJson(ResponseCurve::FromParts(CurveShape::kStep, 0.75f, 0, false)),
+              Obj(R"({"shape":"step","threshold":0.75,"invert":false})"));
+}
+
+TEST(DiaAttributeCurveKind, ToJsonFullEmitsOneObjectPerCurveAndNoColumnKeys)
+{
+    ParameterFile pf; LoadOrFail(pf, ThreeSidecar());
+    const Json::Value full = pf.ToJson(JsonShape::Full);
+    EXPECT_EQ(full["fit.water"], Obj(R"({"shape":"bell","centre":0.5,"width":0.25,"invert":false})"));
+    EXPECT_EQ(full["fit.heat"], Obj(R"({"shape":"quadratic","exponent":3.0,"invert":true})"));
+    EXPECT_FALSE(full.isMember("fit.water.shape"));
+    EXPECT_FALSE(full.isMember("fit.water.p"));
+    EXPECT_FALSE(full.isMember("fit.water.w"));
+    EXPECT_FALSE(full.isMember("fit.water.invert"));
+    EXPECT_FALSE(full.isMember("fit.heat.p"));
+    EXPECT_TRUE(full.isMember("other"));
+    // Full applied to a fresh load is the identity.
+    ParameterFile fresh; LoadOrFail(fresh, ThreeSidecar());
+    ParamWarnings w; ParamError err;
+    ASSERT_TRUE(fresh.ApplyPack(full, w, err));
+    EXPECT_EQ(w.items.Size(), 0u);
+    EXPECT_TRUE(SameAll(AllBase(pf), AllBase(fresh)));
+}
+
+TEST(DiaAttributeCurveKind, ToJsonDiffOmitsUnchangedCurvesAndEmitsWholeObjectOnAnyColumnChange)
+{
+    ParameterFile pf; LoadOrFail(pf, ThreeSidecar());
+    const Json::Value none = pf.ToJson(JsonShape::Diff);
+    EXPECT_FALSE(none.isMember("fit.water"));
+    EXPECT_FALSE(none.isMember("fit.heat"));
+
+    ParamError err;
+    ASSERT_TRUE(pf.Set(StringCRC("fit.water"), Obj(R"({"shape":"bell","centre":0.5,"width":0.25,"invert":true})"), err));   // invert only
+    const Json::Value d = pf.ToJson(JsonShape::Diff);
+    EXPECT_EQ(d["fit.water"], Obj(R"({"shape":"bell","centre":0.5,"width":0.25,"invert":true})"));
+    EXPECT_FALSE(d.isMember("fit.heat"));
+    EXPECT_FALSE(d.isMember("other"));
+}
+
+TEST(DiaAttributeCurveKind, DiffOutputIsAPackReproducingBaseValuesBitForBitForAllSevenShapes)
+{
+    for (int s = 0; s < 7; ++s)
+    {
+        const std::string text = ThreeSidecar();
+        ParameterFile pf; LoadOrFail(pf, text);
+        ParamError err;
+        ASSERT_TRUE(pf.Set(StringCRC("fit.water"), Obj(kSevenShapes[s]), err)) << s << " " << err.reason.AsCStr();
+        ASSERT_TRUE(pf.Set(StringCRC("other"), Json::Value(2.5), err));
+        if (s % 2 == 0) ASSERT_TRUE(pf.Set(StringCRC("fit.heat"), Obj(kSevenShapes[6 - s]), err));
+
+        const Json::Value diff = pf.ToJson(JsonShape::Diff);
+        // Through text as well: the committed form of a pack.
+        Json::Value reread; Json::Reader rd;
+        ASSERT_TRUE(rd.parse(Json::FastWriter().write(diff), reread));
+
+        ParameterFile fresh; LoadOrFail(fresh, text);
+        ParamWarnings w;
+        ASSERT_TRUE(fresh.ApplyPack(reread, w, err)) << err.reason.AsCStr();
+        EXPECT_EQ(w.items.Size(), 0u) << s;
+        EXPECT_TRUE(SameAll(AllBase(pf), AllBase(fresh))) << "shape index " << s;
+    }
+}
+
+TEST(DiaAttributeCurveKind, HashChangesWithAnyColumnIsStableAndPinned)
+{
+    ParameterFile a, b; LoadOrFail(a, ThreeSidecar()); LoadOrFail(b, ThreeSidecar());
+    EXPECT_EQ(a.Hash(), b.Hash());
+
+    ParamError err;
+    const uint64_t h0 = a.Hash();
+    ASSERT_TRUE(a.Set(StringCRC("fit.water"), Obj(R"({"shape":"bell","centre":0.4,"width":0.25})"), err));
+    const uint64_t hp = a.Hash(); EXPECT_NE(hp, h0);
+    ASSERT_TRUE(a.Set(StringCRC("fit.water"), Obj(R"({"shape":"bell","centre":0.4,"width":0.5})"), err));
+    const uint64_t hw = a.Hash(); EXPECT_NE(hw, hp);
+    ASSERT_TRUE(a.Set(StringCRC("fit.water"), Obj(R"({"shape":"bell","centre":0.4,"width":0.5,"invert":true})"), err));
+    const uint64_t hi = a.Hash(); EXPECT_NE(hi, hw);
+
+    // A shape change with an equal p: step threshold 0.5 vs bell centre 0.5 (w differs too), so use two shapes sharing p and w=0.
+    ParameterFile c; LoadOrFail(c, ThreeSidecar());
+    ASSERT_TRUE(c.Set(StringCRC("fit.water"), Obj(R"({"shape":"step","threshold":0.5})"), err));
+    ParameterFile d; LoadOrFail(d, ThreeSidecar());
+    ASSERT_TRUE(d.Set(StringCRC("fit.water"), Obj(R"({"shape":"logistic","steepness":0.5})"), err));
+    EXPECT_NE(c.Hash(), d.Hash());
+
+    // Cross-process pin for the fixed curve file (defaults).
+    // Pinned: FNV-1a 64 over the float32 LE bytes of the 12 base values (fit.water bell 0.5/0.25, fit.heat quadratic 3, other 1).
+    EXPECT_EQ(b.Hash(), 0x412f5e236adbe22bull);
+}
+
+TEST(DiaAttributeCurveKind, SchemaHashTracksCurveDefaultAndShapeButNotPresentation)
+{
+    ParameterFile base, relabel, newDefault, newShape, sameShapeNewMember;
+    LoadOrFail(base, ThreeSidecar());
+    LoadOrFail(relabel, ThreeSidecar(R"({"shape":"bell"})", "Another label", "Another description"));
+    LoadOrFail(newDefault, ThreeSidecar(R"({"shape":"bell","centre":0.6})"));
+    LoadOrFail(newShape, ThreeSidecar(R"({"shape":"step","threshold":0.5})"));
+    LoadOrFail(sameShapeNewMember, ThreeSidecar(R"({"shape":"bell","width":0.5})"));
+    EXPECT_EQ(base.SchemaHash(), relabel.SchemaHash());
+    EXPECT_NE(base.SchemaHash(), newDefault.SchemaHash());
+    EXPECT_NE(base.SchemaHash(), newShape.SchemaHash());
+    EXPECT_NE(base.SchemaHash(), sameShapeNewMember.SchemaHash());
+    ParameterFile inv; LoadOrFail(inv, ThreeSidecar(R"({"shape":"bell","invert":true})"));
+    EXPECT_NE(base.SchemaHash(), inv.SchemaHash());
+
+    // Pinned: layout in ParameterFile.cpp (curve entries add tag 'c', shape ordinal, p, w, invert).
+    EXPECT_EQ(base.SchemaHash(), 0xbef546b01addbc25ull);
+}
+
+TEST(DiaAttributeCurveKind, SaveRoundTripRestoresColumnsModifiersAndHash)
+{
+    const std::string text = ThreeSidecar();
+    ParameterFile src; LoadOrFail(src, text);
+    ParamError err;
+    ASSERT_TRUE(src.Set(StringCRC("fit.water"), Obj(R"({"shape":"logistic","steepness":33.5,"invert":true})"), err));
+    AttributeModifier add{};
+    add.modifier_name = StringCRC("boost"); add.attribute_name = StringCRC("fit.water.p");
+    add.operation = ModifierOperation::Add; add.value = 2.0f; add.when_condition[0] = '\0';
+    ASSERT_TRUE(src.Values().AddModifier(add).IsValid());
+
+    Dia::SaveGame::SaveContext save;
+    src.Values().Serialize(save);
+    static char buf[Dia::SaveGame::SaveContext::kBufferSize];
+    ASSERT_TRUE(save.Flush(buf, sizeof(buf)));
+    Json::Value root; Json::Reader reader;
+    ASSERT_TRUE(reader.parse(buf, root));
+
+    ParameterFile dst; LoadOrFail(dst, text);
+    ASSERT_NE(dst.Hash(), src.Hash());
+    Dia::SaveGame::LoadContext load(root);
+    dst.Values().Deserialize(load);
+
+    EXPECT_TRUE(SameAll(AllBase(src), AllBase(dst)));
+    EXPECT_EQ(dst.Hash(), src.Hash());
+    ExpectCurve(dst, 3.0f, 33.5f, 0.0f, 1.0f);
+    EXPECT_EQ(dst.Values().GetModifierCountForAttribute(StringCRC("fit.water.p")), 1u);
+    EXPECT_FLOAT_EQ(dst.Values().GetValue(StringCRC("fit.water.p")), 35.5f);
+    Dia::Maths::ResponseCurve c;
+    ASSERT_TRUE(dst.GetCurve(StringCRC("fit.water"), c));
+    EXPECT_EQ(c.GetShape(), Dia::Maths::CurveShape::kLogistic);
+}
+
+TEST(DiaAttributeCurveKind, DiffOfCurveFileMatchesPinnedPackText)
+{
+    // The would-be committed fixture, inline: the CLI data validator does not yet accept a curve object as a pack
+    // value (data.wrong-type), so no file under DiaValueSchema/Testing/Conformance/data/ carries it.
+    ParameterFile pf; LoadOrFail(pf, ThreeSidecar());
+    ParamError err;
+    ASSERT_TRUE(pf.Set(StringCRC("fit.water"), Obj(R"({"shape":"logistic","steepness":25.5})"), err));
+    ASSERT_TRUE(pf.Set(StringCRC("other"), Json::Value(2.5), err));
+    const Json::Value diff = pf.ToJson(JsonShape::Diff);
+    const Json::Value expected = Obj(R"({"format":"test.params","version":1,"basedOn":"bef546b01addbc25",
+        "fit.water":{"shape":"logistic","steepness":25.5,"invert":false},"other":2.5})");
+    EXPECT_EQ(diff, expected) << "actual: " << Json::FastWriter().write(diff);
+
+    ParameterFile fresh; LoadOrFail(fresh, ThreeSidecar());
+    ParamWarnings w;
+    ASSERT_TRUE(fresh.ApplyPack(expected, w, err));
+    EXPECT_EQ(w.items.Size(), 0u);
+    EXPECT_TRUE(SameAll(AllBase(pf), AllBase(fresh)));
 }

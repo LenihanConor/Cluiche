@@ -324,7 +324,7 @@ TEST(DiaValueSchemaConformance, EveryDataCaseSchemaLoadsAndReadsBackItsDeclaredS
 				const ValueInfo& v = r.mEntries[e];
 				EXPECT_STREQ(v.mKey.AsCStr(), je["key"].asCString());
 				EXPECT_EQ(v.mBands.Size(), je.isMember("bands") ? je["bands"].size() : 0u);
-				const bool objectDefault = je.isMember("default") && je["default"].isObject();
+				const bool objectDefault = je.isMember("default") && je["default"].isObject() && je["type"].asString() != "curve";   // a curve default is a curve object, not a map default
 				EXPECT_EQ(v.mHasMapDefault, objectDefault);
 				EXPECT_EQ(v.mMapDefaults.Size(), objectDefault ? je["default"].size() : 0u);
 			}
@@ -492,7 +492,7 @@ TEST(DiaValueSchemaConformance, EveryDataCaseEntryReadsBackWithItsDeclaredType)
 	const TypeRow rows[] = {
 		{ "float", ValueType::Float }, { "int", ValueType::Int }, { "bool", ValueType::Bool }, { "enum", ValueType::Enum },
 		{ "string", ValueType::String }, { "ref", ValueType::Ref }, { "ref[]", ValueType::RefList }, { "map", ValueType::Map },
-		{ "enum[]", ValueType::EnumList }, { "ref[2][]", ValueType::RefPairList } };
+		{ "enum[]", ValueType::EnumList }, { "ref[2][]", ValueType::RefPairList }, { "curve", ValueType::Curve } };
 	int enumLists = 0;
 	int pairLists = 0;
 	for (const fs::path& casePath : DataCases())
