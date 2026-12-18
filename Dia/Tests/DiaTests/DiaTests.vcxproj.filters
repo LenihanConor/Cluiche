@@ -2979,5 +2979,17 @@
     <ClCompile Include="Editor\TestQuietWindow.cpp">
       <Filter>Editor</Filter>
     </ClCompile>
+    <ClCompile Include="DiaRules\TestRuleCounterLoad.cpp">
+      <Filter>DiaRules</Filter>
+    </ClCompile>
+    <ClCompile Include="DiaRules\TestRuleBatch.cpp">
+      <Filter>DiaRules</Filter>
+    </ClCompile>
+    <ClCompile Include="DiaRules\TestRuleBatchPerf.cpp">
+      <Filter>DiaRules</Filter>
+    </ClCompile>
+    <ClCompile Include="DiaCondition\TestConditionLeafTrace.cpp">
+      <Filter>DiaCondition</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

@@ -18,6 +18,7 @@
     <ClInclude Include="Testing\RulesTestHelpers.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="RuleBatch.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="RuleActionRegistry.cpp" />

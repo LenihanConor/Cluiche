@@ -1254,6 +1254,10 @@
     <ClCompile Include="Core\TestFrameRetireQueue.cpp" />
     <ClCompile Include="Editor\TestEditorConsoleSink.cpp" />
     <ClCompile Include="Editor\TestQuietWindow.cpp" />
+    <ClCompile Include="DiaRules\TestRuleCounterLoad.cpp" />
+    <ClCompile Include="DiaRules\TestRuleBatch.cpp" />
+    <ClCompile Include="DiaRules\TestRuleBatchPerf.cpp" />
+    <ClCompile Include="DiaCondition\TestConditionLeafTrace.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
