@@ -5,6 +5,8 @@
 #include <DiaCore/Containers/Arrays/DynamicArrayC.h>
 #include <DiaCore/Json/external/json/json.h>
 
+#include <cmath>
+#include <cstdint>
 #include <vector>
 #include <unordered_set>
 
@@ -18,6 +20,7 @@ namespace Dia
         struct RuleSet::Impl
         {
             std::vector<RuleDef> rules;
+            Json::Value documentExtra;
 
 #ifdef DIA_DEBUG
             mutable std::vector<RuleFireEntry> lastFireReport;
@@ -57,9 +60,83 @@ namespace Dia
         // -----------------------------------------------------------------------
         // LoadFromJson
         // -----------------------------------------------------------------------
+        namespace
+        {
+            void LoadActionList(const Json::Value& node,
+                                Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 8>& out)
+            {
+                if (!node.isArray())
+                    return;
+                for (Json::ArrayIndex j = 0; j < node.size() && !out.IsFull(); ++j)
+                {
+                    if (node[j].isString())
+                    {
+                        const std::string& s = node[j].asString();
+                        if (!s.empty())
+                            out.Add(Dia::Core::StringCRC(s.c_str()));
+                    }
+                }
+            }
+
+            bool IsFiniteNumber(const Json::Value& v)
+            {
+                return v.isNumeric() && std::isfinite(v.asDouble());
+            }
+
+            // Returns false if the counter object is invalid (silently skipped by the old overload).
+            bool LoadCounter(const Json::Value& node, CounterDef& out)
+            {
+                if (!node.isObject())
+                    return false;
+                CounterDef c;
+                if (!node.isMember("increment") || !IsFiniteNumber(node["increment"]))
+                    return false;
+                c.increment = node["increment"].asFloat();
+                if (!(c.increment > 0.f))
+                    return false;
+                if (node.isMember("decay"))
+                {
+                    if (!IsFiniteNumber(node["decay"]))
+                        return false;
+                    c.decay = node["decay"].asFloat();
+                    if (c.decay < 0.f)
+                        return false;
+                }
+                if (node.isMember("threshold"))
+                {
+                    if (!IsFiniteNumber(node["threshold"]))
+                        return false;
+                    c.threshold = node["threshold"].asFloat();
+                    if (!(c.threshold > 0.f))
+                        return false;
+                }
+                if (node.isMember("on_trigger"))
+                {
+                    if (!node["on_trigger"].isString())
+                        return false;
+                    const std::string& t = node["on_trigger"].asString();
+                    if (t == "hold")
+                        c.holdOnTrigger = true;
+                    else if (t != "reset")
+                        return false;
+                }
+                out = c;
+                return true;
+            }
+        }
+
         RuleSet RuleSet::LoadFromJson(const Json::Value& root)
         {
             RuleSet rs;
+
+            if (root.isObject())
+            {
+                for (const std::string& name : root.getMemberNames())
+                {
+                    if (name != "rules")
+                        rs.mImpl->documentExtra[name] = root[name];
+                }
+            }
 
             const Json::Value& rulesArray = root["rules"];
             if (!rulesArray.isArray())
@@ -94,18 +171,21 @@ namespace Dia
                 }
 
                 // Actions array
-                if (ruleNode.isMember("actions") && ruleNode["actions"].isArray())
+                if (ruleNode.isMember("actions"))
+                    LoadActionList(ruleNode["actions"], def.actions);
+
+                if (ruleNode.isMember("on_fail"))
+                    LoadActionList(ruleNode["on_fail"], def.onFail);
+
+                if (ruleNode.isMember("counter"))
+                    def.hasCounter = LoadCounter(ruleNode["counter"], def.counter);
+
+                for (const std::string& name : ruleNode.getMemberNames())
                 {
-                    const Json::Value& actionsArray = ruleNode["actions"];
-                    for (Json::ArrayIndex j = 0; j < actionsArray.size() && !def.actions.IsFull(); ++j)
-                    {
-                        if (actionsArray[j].isString())
-                        {
-                            const std::string& actionStr = actionsArray[j].asString();
-                            if (!actionStr.empty())
-                                def.actions.Add(Dia::Core::StringCRC(actionStr.c_str()));
-                        }
-                    }
+                    if (name == "id" || name == "guard" || name == "actions" ||
+                        name == "on_fail" || name == "counter")
+                        continue;
+                    def.extra[name] = ruleNode[name];
                 }
 
                 rs.mImpl->rules.push_back(std::move(def));
@@ -126,7 +206,7 @@ namespace Dia
             // Check for empty action lists
             for (const RuleDef& rule : mImpl->rules)
             {
-                if (rule.actions.Size() == 0)
+                if (rule.actions.Size() == 0 && rule.onFail.Size() == 0 && !rule.hasCounter)
                 {
                     if (!outErrors.IsFull())
                         outErrors.Add("RuleDef has empty actions list");
@@ -212,6 +292,40 @@ namespace Dia
             if (!mImpl || index < 0 || index >= static_cast<int>(mImpl->rules.size()))
                 return nullptr;
             return &mImpl->rules[static_cast<std::size_t>(index)];
+        }
+
+        int RuleSet::FindRuleIndex(Dia::Core::StringCRC id) const
+        {
+            if (!mImpl || id.Value() == Dia::Core::StringCRC::kZero.Value())
+                return -1;
+            for (std::size_t i = 0; i < mImpl->rules.size(); ++i)
+            {
+                if (mImpl->rules[i].id.Value() == id.Value())
+                    return static_cast<int>(i);
+            }
+            return -1;
+        }
+
+        const Json::Value& RuleSet::GetRuleExtra(int index) const
+        {
+            const RuleDef* def = GetRuleAt(index);
+            return def ? def->extra : Json::Value::null;
+        }
+
+        const Json::Value& RuleSet::DocumentExtra() const
+        {
+            return mImpl ? mImpl->documentExtra : Json::Value::null;
+        }
+
+        const CounterDef* RuleSet::GetCounter(int index) const
+        {
+            const RuleDef* def = GetRuleAt(index);
+            return (def && def->hasCounter) ? &def->counter : nullptr;
+        }
+
+        uint32_t RuleSet::StateSize(uint32_t instanceCount) const
+        {
+            return static_cast<uint32_t>(GetRuleCount()) * instanceCount;
         }
 
 #ifdef DIA_DEBUG

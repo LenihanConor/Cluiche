@@ -3,11 +3,21 @@
 #include <DiaCondition/ConditionExpr.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Containers/Arrays/DynamicArrayC.h>
+#include <DiaCore/Json/external/json/json.h>
 
 namespace Dia
 {
     namespace Rules
     {
+        // Per-rule counter configuration (loaded from the "counter" JSON object).
+        struct CounterDef
+        {
+            float increment = 0.f;
+            float decay = 0.f;
+            float threshold = 1.f;
+            bool holdOnTrigger = false; // on_trigger: "hold" (true) or "reset" (false, default)
+        };
+
         //-------------------------------------------------------------------------------------------
         // RuleDef
         //
@@ -33,6 +43,16 @@ namespace Dia
 
             // Action IDs to fire when guard passes. Capacity 8 is sufficient for v1.
             Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 8> actions;
+
+            // Action IDs to fire when guard fails (same rules as actions).
+            Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 8> onFail;
+
+            // Optional per-rule counter. hasCounter false => stateless rule.
+            bool hasCounter = false;
+            CounterDef counter;
+
+            // Unrecognised rule members, preserved verbatim (null when none).
+            Json::Value extra;
 
             RuleDef() = default;
             ~RuleDef() = default;

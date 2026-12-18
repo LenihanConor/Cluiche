@@ -60,6 +60,21 @@ namespace Dia
             // Returns pointer to the RuleDef at the given index, or nullptr if out of range.
             const RuleDef* GetRuleAt(int index) const;
 
+            // Definition index of the named rule; -1 if absent or id is unnamed (kZero).
+            int FindRuleIndex(Dia::Core::StringCRC id) const;
+
+            // Unrecognised members of the rule at index; null value when none or out of range.
+            const Json::Value& GetRuleExtra(int index) const;
+
+            // Unrecognised top-level members (everything but "rules"); null when none.
+            const Json::Value& DocumentExtra() const;
+
+            // Counter config for the rule; nullptr for stateless rule or out of range.
+            const CounterDef* GetCounter(int index) const;
+
+            // ruleCount * instanceCount.
+            uint32_t StateSize(uint32_t instanceCount) const;
+
 #ifdef DIA_DEBUG
             // -----------------------------------------------------------------------
             // Debug-only fire report (SD-003, SD-001 DiaRulesVisualDebugger)
