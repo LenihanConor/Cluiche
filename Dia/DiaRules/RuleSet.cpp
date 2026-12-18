@@ -370,7 +370,7 @@ namespace Dia
                     float c = 0.f;
                     if (rule.hasCounter)
                     {
-                        slot = &state.counters[ruleIndex * instanceCount + instance];
+                        slot = &state.counters[static_cast<std::size_t>(ruleIndex) * instanceCount + instance];
                         c = *slot;
                         if (!std::isfinite(c) || c < 0.f)
                             c = 0.f;
@@ -404,7 +404,10 @@ namespace Dia
                         if (options.instanceIncrementScale
                             && (!options.instanceScaleRuleMask || options.instanceScaleRuleMask[ruleIndex] != 0))
                             scale *= options.instanceIncrementScale[instance];
-                        c += rule.counter.increment * scale;
+                        float add = rule.counter.increment * scale;
+                        if (!std::isfinite(add) || add < 0.f)
+                            add = 0.f;   // a bad scale must not poison or lower the counter (AC19)
+                        c += add;
                         if (c < rule.counter.threshold)
                         {
                             *slot = c;
