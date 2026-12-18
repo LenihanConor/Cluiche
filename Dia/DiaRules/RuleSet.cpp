@@ -401,8 +401,8 @@ namespace Dia
                     if (slot)
                     {
                         float scale = options.incrementScale;
-                        if (options.instanceScaleRuleMask && options.instanceScaleRuleMask[ruleIndex] != 0
-                            && options.instanceIncrementScale)
+                        if (options.instanceIncrementScale
+                            && (!options.instanceScaleRuleMask || options.instanceScaleRuleMask[ruleIndex] != 0))
                             scale *= options.instanceIncrementScale[instance];
                         c += rule.counter.increment * scale;
                         if (c < rule.counter.threshold)
